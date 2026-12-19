@@ -24,8 +24,10 @@ sys.path.insert(0, DOSSIER_SCRIPTS)
 import bpy  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
+import animations  # noqa: E402
 import armes  # noqa: E402
 import heros  # noqa: E402
+import heros_anime  # noqa: E402
 import outils_modele as om  # noqa: E402
 import rendu  # noqa: E402
 
@@ -52,12 +54,27 @@ def _poser_gantelets(pieces_par_main: dict) -> dict:
 
 
 def fabriquer_heros() -> None:
+    """Le heros avec son squelette et toutes ses animations, dans un seul .glb."""
     om.vider_scene()
-    pieces = heros.construire_heros()
-    entier = om.fusionner(pieces, "Heros")
-    print(f"[modeles] Heros : {om.compter_triangles(entier)} triangles")
-    om.exporter_glb([entier], chemin("heros", "heros.glb"))
-    om.supprimer([entier])
+    maillage, armature, anime, pieces = heros_anime.construire_heros_anime()
+    print(f"[modeles] Heros : {om.compter_triangles(maillage)} triangles")
+    heros_anime.enregistrer_les_animations(anime)
+    armature.animation_data.action = None
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    for o in (maillage, armature):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.export_scene.gltf(
+        filepath=chemin("heros", "heros.glb"), export_format="GLB", use_selection=True,
+        export_apply=True, export_yup=True, export_skins=True, export_animations=True,
+        export_animation_mode="ACTIONS", export_force_sampling=True,
+        export_optimize_animation_size=True, export_anim_single_armature=True,
+        export_frame_range=False, export_def_bones=False)
+    # La liste des animations, pour la retrouver facilement.
+    for nom, duree, _cles in animations.toutes_les_animations():
+        print(f"[modeles]   animation {nom} ({duree:.2f} s)")
+    # Le .blend garde les pieces detachees ET le heros colle au squelette.
     bpy.ops.wm.save_as_mainfile(filepath=chemin("sources_blender", "heros.blend"), compress=True)
 
 
@@ -78,7 +95,9 @@ def fabriquer_gantelets() -> None:
     entiers = [om.fusionner(par_main[nom], nom, places[nom]) for nom in par_main]
     total = sum(om.compter_triangles(e) for e in entiers)
     print(f"[modeles] gantelets : {total} triangles (les deux)")
-    om.exporter_glb(entiers, chemin("armes", "gantelets.glb"))
+    # Un fichier par main : chaque gantelet s'accroche a l'os de sa main.
+    for entier, fichier in zip(entiers, ("gantelet_gauche", "gantelet_droit")):
+        om.exporter_glb([entier], chemin("armes", f"{fichier}.glb"))
     om.supprimer(entiers)
     bpy.ops.wm.save_as_mainfile(filepath=chemin("sources_blender", "gantelets.blend"),
                                 compress=True)

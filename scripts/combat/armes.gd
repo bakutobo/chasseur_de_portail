@@ -15,9 +15,6 @@ class_name Armes
 
 const CONE: CoupArme.Forme = CoupArme.Forme.CONE
 const LIGNE: CoupArme.Forme = CoupArme.Forme.LIGNE
-const BALAYAGE: CoupArme.Geste = CoupArme.Geste.BALAYAGE
-const ESTOC: CoupArme.Geste = CoupArme.Geste.ESTOC
-const UPPERCUT: CoupArme.Geste = CoupArme.Geste.UPPERCUT
 
 
 ## Fabrique les 4 armes, dans l'ordre des touches 1 à 4.
@@ -35,7 +32,7 @@ static func _creer_poings() -> Arme:
 		_creer_coup({
 			"nom": "Direct", "forme": CONE, "ouverture": 0.3,
 			"force_recul": 14.0, "arret_image": 0.07,
-			"duree": 0.3, "moment_touche": 0.115, "pas": 0.45, "geste": ESTOC,
+			"duree": 0.3, "moment_touche": 0.115, "pas": 0.45,
 		}),
 		_creer_coup({
 			"nom": "Crochet", "forme": CONE, "ouverture": -0.3,
@@ -43,7 +40,6 @@ static func _creer_poings() -> Arme:
 			"force_recul": 17.0, "poussee_avant": 0.5, "poussee_cote": 1.0,
 			"etourdissement": 0.25, "arret_image": 0.07,
 			"duree": 0.3, "moment_touche": 0.115, "pas": 0.4,
-			"geste": BALAYAGE, "sens": -1.0,
 		}),
 		_creer_coup({
 			"nom": "Uppercut", "forme": CONE, "ouverture": 0.1,
@@ -51,7 +47,7 @@ static func _creer_poings() -> Arme:
 			"force_recul": 8.0, "arret_image": 0.11,
 			"hauteur_projection": 2.4, "duree_projection": 0.6,
 			"special": CoupArme.Special.ONDE_DE_CHOC,
-			"duree": 0.48, "moment_touche": 0.24, "pas": 0.35, "geste": UPPERCUT,
+			"duree": 0.48, "moment_touche": 0.24, "pas": 0.35,
 		}),
 	]
 	return arme
@@ -69,18 +65,18 @@ static func _creer_dague() -> Arme:
 		_creer_coup({
 			"nom": "Pique", "forme": CONE, "ouverture": 0.3,
 			"force_recul": 8.0, "arret_image": 0.02,
-			"duree": 0.26, "moment_touche": 0.095, "pas": 0.5, "geste": ESTOC,
+			"duree": 0.26, "moment_touche": 0.095, "pas": 0.5,
 		}),
 		_creer_coup({
 			"nom": "Pique", "forme": CONE, "ouverture": 0.3,
 			"force_recul": 8.0, "arret_image": 0.02,
-			"duree": 0.26, "moment_touche": 0.095, "pas": 0.4, "geste": ESTOC,
+			"duree": 0.26, "moment_touche": 0.095, "pas": 0.4,
 		}),
 		_creer_coup({
 			"nom": "Pas de l'ombre", "forme": LIGNE, "demi_largeur": 1.3,
 			"multiplicateur_degats": 1.8, "force_recul": 14.0, "arret_image": 0.05,
 			"special": CoupArme.Special.PAS_DE_L_OMBRE,
-			"duree": 0.46, "moment_touche": 0.22, "pas": 1.1, "geste": ESTOC,
+			"duree": 0.46, "moment_touche": 0.22, "pas": 1.1,
 		}),
 	]
 	return arme
@@ -97,14 +93,12 @@ static func _creer_katana() -> Arme:
 			"nom": "Diagonale", "forme": CONE, "ouverture": 0.1,
 			"force_recul": 12.0,
 			"duree": 0.46, "moment_touche": 0.18, "pas": 0.8,
-			"geste": BALAYAGE, "sens": 1.0,
 		}),
 		_creer_coup({
 			"nom": "Revers", "forme": CONE, "ouverture": 0.0,
 			"multiplicateur_portee": 1.15, "multiplicateur_degats": 1.1,
 			"force_recul": 14.0, "poussee_avant": 0.6, "poussee_cote": 0.4,
 			"duree": 0.44, "moment_touche": 0.165, "pas": 0.7,
-			"geste": BALAYAGE, "sens": -1.0,
 		}),
 		_creer_coup({
 			"nom": "Coup final", "forme": CONE, "ouverture": -0.1,
@@ -112,7 +106,6 @@ static func _creer_katana() -> Arme:
 			"force_recul": 22.0,
 			"special": CoupArme.Special.ONDE_DE_LAME,
 			"duree": 0.7, "moment_touche": 0.36, "pas": 1.3,
-			"geste": BALAYAGE, "sens": 1.0, "amplitude": 1.5,
 		}),
 	]
 	return arme
@@ -128,19 +121,18 @@ static func _creer_lance() -> Arme:
 		_creer_coup({
 			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
 			"force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9, "geste": ESTOC,
+			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9,
 		}),
 		_creer_coup({
 			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
 			"multiplicateur_degats": 1.15, "force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9, "geste": ESTOC,
+			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9,
 		}),
 		_creer_coup({
 			"nom": "Grand balayage", "forme": CONE, "ouverture": 0.2,
 			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
 			"force_recul": 26.0, "etourdissement": 0.7, "arret_image": 0.1,
 			"duree": 0.82, "moment_touche": 0.46, "pas": 0.6,
-			"geste": BALAYAGE, "sens": 1.0, "amplitude": 2.0,
 		}),
 	]
 	return arme

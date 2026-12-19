@@ -54,11 +54,9 @@ const ANGLE_CAMERA_MIN: float = deg_to_rad(-75.0)
 const ANGLE_CAMERA_MAX: float = deg_to_rad(30.0)
 const ANGLE_CAMERA_DEPART: float = deg_to_rad(-15.0)
 
-## Le modèle tourne vers sa direction, et se penche un peu en courant.
+## Le modèle tourne vers sa direction. Les gestes (courir, frapper, esquiver...)
+## sont dans les animations : voir `animation_heros.gd`.
 const VITESSE_ROTATION_MODELE: float = 14.0
-const PENCHE_SPRINT: float = deg_to_rad(8.0)
-const PENCHE_ESQUIVE: float = deg_to_rad(28.0)
-const VITESSE_PENCHE: float = 12.0
 
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
@@ -127,13 +125,15 @@ var _recul: Vector3 = Vector3.ZERO
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
 @onready var _combat: CombatHeros = $Modele/Combat
+@onready var _animation: AnimationHeros = $Modele/Animation
 @onready var _bouclier: MeshInstance3D = $Bouclier
 @onready var _pivot_camera: Node3D = $PivotCamera
 @onready var _bras_camera: SpringArm3D = $PivotCamera/BrasCamera
 @onready var _camera: Camera3D = $PivotCamera/BrasCamera/Camera
 # Les modèles des armes. Chacun porte le nom de son arme (« Katana »...).
 @onready var _modeles_armes: Array[Node3D] = [
-	$Modele/Visuel/Armes/Poings,
+	$Modele/Visuel/Armes/MainGauche/Poings,
+	$Modele/Visuel/Armes/MainDroite/Poings,
 	$Modele/Visuel/Armes/MainDroite/Dague,
 	$Modele/Visuel/Armes/MainDroite/Katana,
 	$Modele/Visuel/Armes/MainDroite/Lance,
@@ -254,6 +254,7 @@ func recevoir_coup(coup: Coup) -> bool:
 	_recul = coup.direction * coup.force_recul
 	_combat.annuler_attaque()
 	Rythme.secouer(SECOUSSE_BLESSE)
+	_animation.jouer_touche()
 
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
@@ -282,6 +283,7 @@ func immobiliser() -> void:
 	est_intouchable = false
 	_temps_esquive = 0.0
 	_temps_intouchable = 0.0
+	_animation.jouer_repos()
 
 
 # --- Chute et renaissance --------------------------------------------------
@@ -291,6 +293,7 @@ func _tomber() -> void:
 	est_intouchable = true
 	_combat.annuler_attaque()
 	Rythme.ralentir(RALENTI_MORT)
+	_animation.jouer_ko()
 	Evenements.heros_mort.emit()
 	# `true` en dernier : ce chrono ignore le ralenti, il dure 2,5 vraies secondes.
 	get_tree().create_timer(DELAI_RENAISSANCE, true, false, true).timeout.connect(_renaitre)
@@ -300,6 +303,7 @@ func _renaitre() -> void:
 	est_mort = false
 	points_de_vie = points_de_vie_max
 	_temps_intouchable = INTOUCHABLE_APRES_RENAISSANCE
+	_animation.jouer_releve()
 	est_intouchable = true
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 	Evenements.heros_renait.emit()
@@ -373,6 +377,7 @@ func _essayer_esquiver(direction: Vector3) -> void:
 	_temps_intouchable = maxf(_temps_intouchable, DUREE_INTOUCHABLE)
 	_temps_esquive_parfaite_possible = DUREE_INTOUCHABLE
 	_temps_recharge = RECHARGE_ESQUIVE
+	_animation.jouer_esquive()
 	esquive_commencee.emit()
 
 
@@ -408,17 +413,9 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, VITESSE_ROTATION_MODELE * delta))
 		_modele.rotation.y = _angle_modele
 
-	# Pas de squelette pour l'instant : on penche le corps pour sentir la vitesse.
-	var penche: float = 0.0
-	if est_en_esquive:
-		penche = PENCHE_ESQUIVE
-	elif est_en_sprint:
-		penche = PENCHE_SPRINT
-	_visuel.rotation.x = lerpf(_visuel.rotation.x, -penche, minf(1.0, VITESSE_PENCHE * delta))
-
-	# Le geste du coup : le combat calcule la pose, le héros la prend.
-	_visuel.rotation.y = _combat.torsion
-	_visuel.position = Vector3(0.0, _combat.elevation, -_combat.avancee)
+	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
+	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
+			velocity.y, _combat.est_en_garde)
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
@@ -444,6 +441,7 @@ func _mettre_a_jour_camera() -> void:
 func _on_combat_attaque_commencee(direction: Vector3) -> void:
 	_angle_modele = atan2(-direction.x, -direction.z)
 	_modele.rotation.y = _angle_modele
+	_animation.jouer_attaque(_combat.arme.nom, _combat.numero_coup)
 
 
 # On montre seulement le modèle de l'arme en main.

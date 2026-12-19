@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bfogs5bi4ygyw"
-path="res://.godot/imported/gantelets.glb-eae4a0275ab1a8163213ad4df557075d.scn"
+uid="uid://biu2jioxayg8p"
+path="res://.godot/imported/gantelet_gauche.glb-86c902c831062b6a888f30267e87a12c.scn"
 
 [deps]
 
-source_file="res://assets/modeles/armes/gantelets.glb"
-dest_files=["res://.godot/imported/gantelets.glb-eae4a0275ab1a8163213ad4df557075d.scn"]
+source_file="res://assets/modeles/armes/gantelet_gauche.glb"
+dest_files=["res://.godot/imported/gantelet_gauche.glb-86c902c831062b6a888f30267e87a12c.scn"]
 
 [params]
 

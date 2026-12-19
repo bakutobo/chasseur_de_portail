@@ -3,7 +3,10 @@
 [ext_resource type="Script" path="res://scenes/heros/heros.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/modeles/heros/heros.glb" id="2_modele"]
 [ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
-[ext_resource type="PackedScene" path="res://assets/modeles/armes/gantelets.glb" id="4_gantelets"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/gantelet_gauche.glb" id="4_gantelet_g"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/gantelet_droit.glb" id="4b_gantelet_d"]
+[ext_resource type="Script" path="res://scenes/heros/animation_heros.gd" id="8_animation"]
+[ext_resource type="AnimationNodeStateMachine" path="res://scenes/heros/arbre_animation.tres" id="9_arbre"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/dague.glb" id="5_dague"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/katana.glb" id="6_katana"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/lance.glb" id="7_lance"]
@@ -45,26 +48,43 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
 [node name="Armes" type="Node3D" parent="Modele/Visuel"]
 
-[node name="Poings" parent="Modele/Visuel/Armes" instance=ExtResource("4_gantelets")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+[node name="MainGauche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
+bone_name = "MainG"
+use_external_skeleton = true
+external_skeleton = NodePath("../../HerosGlb/Squelette/Skeleton3D")
 
-[node name="MainDroite" type="Node3D" parent="Modele/Visuel/Armes"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.67, 1.1, 0)
+[node name="Poings" parent="Modele/Visuel/Armes/MainGauche" instance=ExtResource("4_gantelet_g")]
+transform = Transform3D(0.41317597, 0.49240395, 0.76604426, 0.7660444, -0.6427876, 7.45058e-08, 0.49240386, 0.586824, -0.64278764, -0.893121, 0.24216974, -1.0643798)
+
+[node name="MainDroite" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
+bone_name = "MainD"
+use_external_skeleton = true
+external_skeleton = NodePath("../../HerosGlb/Squelette/Skeleton3D")
+
+[node name="Poings" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("4b_gantelet_d")]
+transform = Transform3D(0.41317597, -0.49240395, -0.76604426, -0.7660444, -0.6427876, 7.45058e-08, -0.49240386, 0.586824, -0.64278764, 0.893121, 0.24216974, -1.0643798)
 
 [node name="Dague" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("5_dague")]
-transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
 visible = false
 
 [node name="Katana" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("6_katana")]
-transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
 visible = false
 
 [node name="Lance" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("7_lance")]
-transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
 visible = false
 
 [node name="Combat" type="Node3D" parent="Modele"]
 script = ExtResource("3_combat")
+
+[node name="Animation" type="AnimationTree" parent="Modele"]
+tree_root = ExtResource("9_arbre")
+anim_player = NodePath("../Visuel/HerosGlb/AnimationPlayer")
+callback_mode_process = 0
+active = true
+script = ExtResource("8_animation")
 
 [node name="Bouclier" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)

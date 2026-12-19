@@ -1,0 +1,216 @@
+[gd_resource type="AnimationNodeStateMachine" format=3]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_403yh"]
+animation = &"atterrissage"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_74duc"]
+animation = &"chute"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_6mhsk"]
+animation = &"dague_1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_2xqaf"]
+animation = &"dague_2"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ik8l3"]
+animation = &"dague_3"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_8773m"]
+animation = &"esquive"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_y2w1k"]
+animation = &"garde"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_wf7t7"]
+animation = &"katana_1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_v2lor"]
+animation = &"katana_2"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_jq7uv"]
+animation = &"katana_3"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_xgleq"]
+animation = &"ko"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_p74nu"]
+animation = &"lance_1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_hgkg0"]
+animation = &"lance_2"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_l234t"]
+animation = &"lance_3"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_yhrjn"]
+animation = &"poings_1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_wxp4u"]
+animation = &"poings_2"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_om6vl"]
+animation = &"poings_3"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_j2vh6"]
+animation = &"releve"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ggo2g"]
+animation = &"saut"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_mwnp8"]
+animation = &"repos"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_88441"]
+animation = &"marche"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_kw5mw"]
+animation = &"course"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_cifwa"]
+min_space = 0.0
+max_space = 12.0
+blend_point_0/node = SubResource("AnimationNodeAnimation_mwnp8")
+blend_point_0/pos = 0.0
+blend_point_0/name = &"0"
+blend_point_1/node = SubResource("AnimationNodeAnimation_88441")
+blend_point_1/pos = 7.0
+blend_point_1/name = &"1"
+blend_point_2/node = SubResource("AnimationNodeAnimation_kw5mw")
+blend_point_2/pos = 12.0
+blend_point_2/name = &"2"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_4mk24"]
+animation = &"touche"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_ub0p4"]
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_xnmx7"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_tmioc"]
+xfade_time = 0.15
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_ifvcs"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_g6ny0"]
+xfade_time = 0.1
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_2mvuq"]
+xfade_time = 0.15
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_2n0hw"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_3vasr"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_bwa4c"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_vg8s3"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_825ki"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_3ml1q"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_isqhm"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_chi4e"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_finwq"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_vc6fa"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_3iebw"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_gtbb8"]
+xfade_time = 0.12
+switch_mode = 2
+advance_mode = 2
+
+[resource]
+states/atterrissage/node = SubResource("AnimationNodeAnimation_403yh")
+states/atterrissage/position = Vector2(300, -20)
+states/chute/node = SubResource("AnimationNodeAnimation_74duc")
+states/chute/position = Vector2(300, -160)
+states/dague_1/node = SubResource("AnimationNodeAnimation_6mhsk")
+states/dague_1/position = Vector2(560, 400)
+states/dague_2/node = SubResource("AnimationNodeAnimation_2xqaf")
+states/dague_2/position = Vector2(820, -300)
+states/dague_3/node = SubResource("AnimationNodeAnimation_ik8l3")
+states/dague_3/position = Vector2(820, -160)
+states/esquive/node = SubResource("AnimationNodeAnimation_8773m")
+states/esquive/position = Vector2(300, 120)
+states/garde/node = SubResource("AnimationNodeAnimation_y2w1k")
+states/garde/position = Vector2(300, 400)
+states/katana_1/node = SubResource("AnimationNodeAnimation_wf7t7")
+states/katana_1/position = Vector2(820, -20)
+states/katana_2/node = SubResource("AnimationNodeAnimation_v2lor")
+states/katana_2/position = Vector2(820, 120)
+states/katana_3/node = SubResource("AnimationNodeAnimation_jq7uv")
+states/katana_3/position = Vector2(820, 260)
+states/ko/node = SubResource("AnimationNodeAnimation_xgleq")
+states/ko/position = Vector2(560, -300)
+states/lance_1/node = SubResource("AnimationNodeAnimation_p74nu")
+states/lance_1/position = Vector2(820, 400)
+states/lance_2/node = SubResource("AnimationNodeAnimation_hgkg0")
+states/lance_2/position = Vector2(1080, -300)
+states/lance_3/node = SubResource("AnimationNodeAnimation_l234t")
+states/lance_3/position = Vector2(1080, -160)
+states/poings_1/node = SubResource("AnimationNodeAnimation_yhrjn")
+states/poings_1/position = Vector2(560, -20)
+states/poings_2/node = SubResource("AnimationNodeAnimation_wxp4u")
+states/poings_2/position = Vector2(560, 120)
+states/poings_3/node = SubResource("AnimationNodeAnimation_om6vl")
+states/poings_3/position = Vector2(560, 260)
+states/releve/node = SubResource("AnimationNodeAnimation_j2vh6")
+states/releve/position = Vector2(560, -160)
+states/saut/node = SubResource("AnimationNodeAnimation_ggo2g")
+states/saut/position = Vector2(300, -300)
+states/sol/node = SubResource("AnimationNodeBlendSpace1D_cifwa")
+states/sol/position = Vector2(0, 0)
+states/touche/node = SubResource("AnimationNodeAnimation_4mk24")
+states/touche/position = Vector2(300, 260)
+transitions = ["Start", "sol", SubResource("AnimationNodeStateMachineTransition_ub0p4"), "saut", "chute", SubResource("AnimationNodeStateMachineTransition_xnmx7"), "atterrissage", "sol", SubResource("AnimationNodeStateMachineTransition_tmioc"), "esquive", "sol", SubResource("AnimationNodeStateMachineTransition_ifvcs"), "touche", "sol", SubResource("AnimationNodeStateMachineTransition_g6ny0"), "releve", "sol", SubResource("AnimationNodeStateMachineTransition_2mvuq"), "poings_1", "sol", SubResource("AnimationNodeStateMachineTransition_2n0hw"), "poings_2", "sol", SubResource("AnimationNodeStateMachineTransition_3vasr"), "poings_3", "sol", SubResource("AnimationNodeStateMachineTransition_bwa4c"), "dague_1", "sol", SubResource("AnimationNodeStateMachineTransition_vg8s3"), "dague_2", "sol", SubResource("AnimationNodeStateMachineTransition_825ki"), "dague_3", "sol", SubResource("AnimationNodeStateMachineTransition_3ml1q"), "katana_1", "sol", SubResource("AnimationNodeStateMachineTransition_isqhm"), "katana_2", "sol", SubResource("AnimationNodeStateMachineTransition_chi4e"), "katana_3", "sol", SubResource("AnimationNodeStateMachineTransition_finwq"), "lance_1", "sol", SubResource("AnimationNodeStateMachineTransition_vc6fa"), "lance_2", "sol", SubResource("AnimationNodeStateMachineTransition_3iebw"), "lance_3", "sol", SubResource("AnimationNodeStateMachineTransition_gtbb8")]

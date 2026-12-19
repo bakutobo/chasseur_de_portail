@@ -7,9 +7,10 @@ Ici se trouvent le héros et ses 4 armes. Ils ne sont pas modelés à la souris 
 ```
 assets/modeles/
 ├── heros/
-│   └── heros.glb         Le héros en un seul objet, pour Godot
+│   └── heros.glb         Le héros, son squelette et ses 23 animations, pour Godot
 ├── armes/
-│   ├── gantelets.glb     L'arme « Poings » : un gantelet par main
+│   ├── gantelet_gauche.glb   L'arme « Poings » : un gantelet par main,
+│   ├── gantelet_droit.glb    chacun s'accroche à l'os de sa main
 │   ├── dague.glb
 │   ├── katana.glb
 │   └── lance.glb
@@ -71,7 +72,7 @@ Premiers réglages à essayer dans `heros.py` : `ECHELLE_TETE` (1.10 = tête un 
 
 - **1 unité = 1 mètre.** Le héros mesure 2,04 m avec les cheveux, pieds posés à la hauteur 0.
 - **Le héros regarde vers +Z dans le .glb.** C'est la convention du format glTF, et celle qu'attendent Blender, Rigify et Mixamo pour poser un squelette. `ARCHITECTURE.md` demande qu'un personnage regarde vers −Z : dans `heros.tscn`, on tourne donc le nœud du modèle de 180° autour de Y. Une seule ligne, et le squelette reste standard.
-- **Le héros n'a pas encore de squelette.** Il est en pose « bras en A », prêt pour la tâche suivante (Rigify ou Mixamo).
+- **Le héros a un squelette et des animations** (voir la section suivante). Le squelette est au repos en pose « bras en A ».
 - **Dague, katana, lance :** l'origine est là où la main tient l'arme, la pointe vers +Y, le tranchant du katana vers +Z. On accroche l'arme à la main sans calcul.
 - **Gantelets :** le fichier contient `GanteletGauche` et `GanteletDroit`. L'origine de chacun est au poignet, et ils sont déjà placés sur les poignets du héros en pose de repos.
 
@@ -95,3 +96,35 @@ Les images de `apercus/` ont des aplats de couleur et des contours noirs. Ce sty
 - Les doigts sont droits et simples.
 - Le bas du manteau est fendu devant et derrière, pour que chaque pan suive sa jambe une fois le squelette posé.
 - L'univers n'est pas encore choisi : ce héros est un chasseur original, sans rapport avec un personnage existant.
+
+
+## Le squelette et les animations
+
+Comme le modèle, tout est fabriqué par des scripts : pas de squelette posé à la souris, pas de Rigify ni de Mixamo. Le squelette est petit (20 os) et se règle par les chiffres du script.
+
+| Fichier | Rôle |
+| --- | --- |
+| `squelette.py` | Les 20 os (bassin, colonne, bras, jambes, cape...) et **quelle pièce du héros suit quel os**. Les « poids » sont calculés : plus un point est près d'un os, plus il le suit. Aux coudes et aux genoux, il suit les deux : c'est ce qui évite un membre qui se casse net. |
+| `animations.py` | **Toutes les animations**, écrites comme des suites de poses. Le début du fichier explique le langage (`E`, `Vd`, `Vise`). |
+| `heros_anime.py` | Enchaîne : fabriquer le héros, le coller au squelette, enregistrer les animations. |
+| `apercu_animations.py` | Prend des photos des poses d'une animation (dans `apercus/animations/`). |
+
+Les 23 animations : `repos`, `marche`, `course` (en boucle), `saut`, `chute`, `atterrissage`, `esquive`, `touche`, `garde`, `ko`, `releve`, et les 12 coups `poings_1` à `lance_3` (arme + numéro du coup du combo).
+
+**Les coups ont la durée exacte de `armes.gd`**, et le bras est tendu pile à l'instant `moment_touche`. Si on change ces chiffres dans `armes.gd`, il faut changer la même durée dans `animations.py` (les clés du coup) puis relancer.
+
+### Voir une animation sans ouvrir Blender
+
+```
+"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" -b --python assets/modeles/scripts_blender/apercu_animations.py -- katana_1 marche-loop
+```
+
+Ça écrit `katana_1_profil.png` et `katana_1_face.png` dans `apercus/animations/` : une pose par image-clé, de gauche à droite. `-- tout` photographie les 23 animations.
+
+### Retoucher un geste
+
+Ouvrir `animations.py`, trouver l'animation (par exemple `_attaques_katana`), changer un chiffre dans une pose, relancer `generer.py` (voir plus haut), puis photographier pour vérifier. Un nom d'animation qui finit par `-loop` tourne en boucle dans Godot (le suffixe disparaît à l'import : `marche-loop` devient `marche`).
+
+### Où sont accrochées les armes
+
+Dans Godot, `heros.tscn` accroche les armes aux mains avec des `BoneAttachment3D` (`Armes/MainGauche` et `Armes/MainDroite`) : l'arme suit l'os de la main, donc le geste. La dague, le katana et la lance sont tenus par la main droite ; les poings sont un gantelet par main.

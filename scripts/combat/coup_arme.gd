@@ -20,13 +20,6 @@ enum Special {
 	ONDE_DE_LAME,    ## Katana, final : un croissant part droit devant.
 }
 
-## Le mouvement du corps pendant le coup (en attendant les vraies animations).
-enum Geste {
-	BALAYAGE,  ## Le corps pivote : la lame balaie de côté.
-	ESTOC,     ## Le corps plonge vers l'avant.
-	UPPERCUT,  ## Le corps se baisse puis bondit vers le haut.
-}
-
 @export var nom: String = ""
 
 @export_group("Zone touchee")
@@ -58,14 +51,10 @@ enum Geste {
 @export var special: Special = Special.AUCUN
 
 @export_group("Rythme du geste")
-## Durée totale du geste, en secondes.
+## Durée totale du geste, en secondes. L'animation du coup (`poings_1`, `katana_3`...)
+## a la même durée : si on change ce chiffre, il faut refaire l'animation (voir `assets/modeles/LISEZMOI.md`).
 @export var duree: float = 0.3
 ## Le moment où le coup touche, compté depuis le début du geste.
 @export var moment_touche: float = 0.12
 ## Le petit pas en avant du héros pendant le coup, en unités.
 @export var pas: float = 0.5
-@export var geste: Geste = Geste.BALAYAGE
-## Pour un balayage : 1 = de droite à gauche, -1 = de gauche à droite.
-@export var sens: float = 1.0
-## Pour un balayage : de combien le corps pivote (en radians).
-@export var amplitude: float = 0.9

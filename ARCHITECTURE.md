@@ -15,7 +15,7 @@ chasseur_de_portail/
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
 │   ├── zones/             Un sous-dossier par zone (salle_test, qg, donjons)
-│   ├── heros/             Le héros (heros.gd) et ses coups (combat_heros.gd)
+│   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (la base commune) et un sous-dossier par créature
 │   └── effets/            Traînées de coup, étincelles, onde de lame, chiffres et mots volants
 ├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus)
@@ -218,6 +218,20 @@ Trois morceaux écoutent `Evenements` et ne connaissent ni le héros ni les enne
 La vie du héros est dans `heros.gd` (`points_de_vie`, `recevoir_coup`, `soigner`). À 0 PV il tombe (`heros_mort`), puis il se relève 2,5 s plus tard avec toute sa vie (`heros_renait`). C'est provisoire, en attendant l'écran de défaite.
 
 Le mannequin affiche sous ses PV le dernier coup, le total de la série et les dégâts par seconde (DPS).
+
+### Les animations du héros
+
+Le héros a un squelette (`assets/modeles/`, voir son `LISEZMOI.md`) et 23 animations. Trois morceaux se partagent le travail :
+
+| Morceau | Rôle |
+| --- | --- |
+| `scenes/heros/heros.gd` | Dit ce qui se passe : saut, esquive, coup reçu, chute. Il appelle `Modele/Animation`. |
+| `scenes/heros/animation_heros.gd` (nœud `Modele/Animation`) | Regarde le héros (vitesse, sol, garde) et choisit le geste. |
+| `scenes/heros/arbre_animation.tres` | L'arbre d'animation : une case par geste, des flèches pour les retours automatiques. À ouvrir dans l'éditeur (panneau Animation en bas). |
+
+Les coups durent exactement le temps de `armes.gd` : l'animation et la zone de touche partent ensemble, et le bras est tendu à l'instant du coup. Le nom de l'animation d'un coup est `arme_numero` (`katana_2`).
+
+Les armes en main sont accrochées à l'os de la main (`Armes/MainDroite`, un `BoneAttachment3D`). Pour ajouter une animation : l'écrire dans `animations.py`, relancer Blender, ajouter son nom dans `fabriquer_arbre_animation.gd`, relancer cet outil (la commande est en haut du fichier).
 
 ## 11. Plus tard : les données à part du code
 

@@ -368,11 +368,14 @@ def ellipse(cx: float, cz: float, rx: float, rz: float, y: float = -0.5,
 # Assemblage et export
 # --------------------------------------------------------------------------
 
-def fusionner(objets: list, nom: str, matrice=None):
+def fusionner(objets: list, nom: str, matrice=None, rangs: dict | None = None):
     """Colle plusieurs pieces en un seul objet, modificateurs appliques.
 
     Les pieces d'origine ne sont pas touchees : on travaille sur des copies.
     `matrice` donne la place de l'objet final (son origine et son orientation).
+    `rangs`, si on en donne un (un dict vide), est rempli avec le nom de chaque
+    piece et la place de ses points dans l'objet final : {nom: (debut, fin)}.
+    Le squelette s'en sert pour savoir quelle piece suit quel os.
     """
     graphe = bpy.context.evaluated_depsgraph_get()
     graphe.update()
@@ -390,7 +393,10 @@ def fusionner(objets: list, nom: str, matrice=None):
         if table:
             for poly in copie.polygons:
                 poly.material_index = table[min(poly.material_index, len(table) - 1)]
+        debut = len(bm.verts)
         bm.from_mesh(copie)
+        if rangs is not None:
+            rangs[objet.name] = (debut, len(bm.verts))
         bpy.data.meshes.remove(copie)
     maillage = bpy.data.meshes.new(nom)
     bm.to_mesh(maillage)

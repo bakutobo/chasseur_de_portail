@@ -98,12 +98,6 @@ const COULEUR_CRITIQUE: Color = Color("ffdd33")
 const HAUTEUR_IMPACT: float = 1.2
 const DEBUT_ANNEAU: float = 0.8
 
-## Le geste du corps (en attendant les vraies animations).
-const ELAN: float = 0.5              # De combien le corps part en arrière avant de frapper.
-const AVANCEE_ESTOC: float = 0.45    # De combien le corps plonge vers l'avant.
-const HAUTEUR_UPPERCUT: float = 0.5
-const TORSION_UPPERCUT: float = 0.6
-
 ## La statistique Force du héros : elle s'ajoute aux dégâts de chaque coup.
 @export var force: int = 1
 
@@ -117,15 +111,13 @@ var peut_attaquer: bool = true
 var est_en_garde: bool:
 	get:
 		return _temps_garde > 0.0
-## La pose du corps pendant le coup. Le script du héros les lit à chaque image.
-var torsion: float = 0.0    # Rotation du corps (radians, positif = vers la gauche).
-var avancee: float = 0.0    # Décalage vers l'avant (unités).
-var elevation: float = 0.0  # Décalage vers le haut (unités).
+## Le numéro du coup en cours dans le combo : 1, 2 ou 3 (0 = pas encore de combo).
+## L'animation s'en sert pour choisir le bon geste.
+var numero_coup: int = 0
 
 var _armes: Array[Arme] = []
 var _numero_arme: int = 0
 var _coup: CoupArme = null          # Le coup en train d'être donné.
-var _numero_coup: int = 0           # 1, 2 ou 3. 0 = pas encore de combo.
 var _temps_coup: float = 0.0        # Depuis combien de temps le geste a commencé.
 var _est_touche_faite: bool = false
 var _pas_fait: float = 0.0          # Part du pas en avant déjà faite (de 0 à 1).
@@ -180,7 +172,7 @@ func equiper(numero: int) -> void:
 	_numero_arme = posmod(numero, _armes.size())
 	arme = _armes[_numero_arme]
 	annuler_attaque()
-	_numero_coup = 0
+	numero_coup = 0
 	arme_changee.emit(arme)
 	Evenements.arme_changee.emit(arme)
 
@@ -189,9 +181,6 @@ func equiper(numero: int) -> void:
 func annuler_attaque() -> void:
 	est_en_attaque = false
 	_coup = null
-	torsion = 0.0
-	avancee = 0.0
-	elevation = 0.0
 	_deplacement_demande = Vector3.ZERO
 
 
@@ -259,14 +248,14 @@ func _essayer_attaquer() -> void:
 		return
 
 	# Assez vite après le coup précédent : on continue le combo. Sinon : coup 1.
-	if _temps_depuis_attaque < DELAI_COMBO and _numero_coup < NOMBRE_DE_COUPS:
-		_numero_coup += 1
+	if _temps_depuis_attaque < DELAI_COMBO and numero_coup < NOMBRE_DE_COUPS:
+		numero_coup += 1
 	else:
-		_numero_coup = 1
-	_coup = arme.coups[_numero_coup - 1]
+		numero_coup = 1
+	_coup = arme.coups[numero_coup - 1]
 
 	_attente = arme.attente
-	if _numero_coup == NOMBRE_DE_COUPS:
+	if numero_coup == NOMBRE_DE_COUPS:
 		_attente *= MULTIPLICATEUR_ATTENTE_FINAL
 	_temps_depuis_attaque = 0.0
 	_temps_depuis_appui = 999.0
@@ -289,7 +278,6 @@ func _direction_de_visee() -> Vector3:
 
 func _avancer_coup(delta: float) -> void:
 	_temps_coup += delta
-	_calculer_pose()
 	_demander_pas()
 
 	if not _est_touche_faite and _temps_coup >= _coup.moment_touche:
@@ -324,7 +312,7 @@ func _demander_pas() -> void:
 
 func _porter_coup() -> void:
 	var avant: Vector3 = _avant()
-	var est_final: bool = _numero_coup == NOMBRE_DE_COUPS
+	var est_final: bool = numero_coup == NOMBRE_DE_COUPS
 	var portee: float = arme.portee * _coup.multiplicateur_portee
 	var touches: Array[Node3D] = []
 
@@ -378,7 +366,7 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 	if arme.multiplicateur_dos > 1.0 and _est_dans_le_dos(ennemi):
 		degats *= arme.multiplicateur_dos
 	var chance: float = CHANCE_CRITIQUE + arme.bonus_critique
-	if _numero_coup == NOMBRE_DE_COUPS:
+	if numero_coup == NOMBRE_DE_COUPS:
 		chance = CHANCE_CRITIQUE + arme.bonus_critique_final
 	var est_critique: bool = randf() < chance
 	if est_critique:
@@ -468,32 +456,6 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	_recharge_garde = maxf(0.0, _recharge_garde - delta)
 	_temps_depuis_attaque += delta
 	_temps_depuis_appui += delta
-
-
-# La pose du corps selon l'avancement du geste : élan, frappe, retour.
-func _calculer_pose() -> void:
-	var fin_elan: float = _coup.moment_touche * 0.6
-	var fin_frappe: float = _coup.moment_touche * 1.1
-	# `elan` va de 0 à -ELAN (on arme le coup), file à 1 (on frappe), revient à 0.
-	var elan: float = 0.0
-	if _temps_coup < fin_elan:
-		elan = -ELAN * smoothstep(0.0, fin_elan, _temps_coup)
-	elif _temps_coup < fin_frappe:
-		elan = lerpf(-ELAN, 1.0, smoothstep(fin_elan, fin_frappe, _temps_coup))
-	else:
-		elan = 1.0 - smoothstep(fin_frappe, _coup.duree, _temps_coup)
-
-	torsion = 0.0
-	avancee = 0.0
-	elevation = 0.0
-	match _coup.geste:
-		CoupArme.Geste.BALAYAGE:
-			torsion = elan * _coup.amplitude * _coup.sens
-		CoupArme.Geste.ESTOC:
-			avancee = elan * AVANCEE_ESTOC
-		CoupArme.Geste.UPPERCUT:
-			elevation = elan * HAUTEUR_UPPERCUT
-			torsion = elan * TORSION_UPPERCUT
 
 
 func _avant() -> Vector3:
