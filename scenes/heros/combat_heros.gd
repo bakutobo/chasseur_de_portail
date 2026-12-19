@@ -159,6 +159,7 @@ var _temps_depuis_appui: float = 999.0
 var _temps_garde: float = 0.0
 var _recharge_garde: float = 0.0
 var _deplacement_demande: Vector3 = Vector3.ZERO
+var _pas_demande: Vector3 = Vector3.ZERO
 var _lames: Array[Lame] = []                # Les lames de l'arme en main.
 var _deja_touches: Array[Node3D] = []       # Ceux que ce geste a déjà touchés.
 
@@ -252,6 +253,24 @@ func prendre_deplacement() -> Vector3:
 	return deplacement
 
 
+## Le pas en avant du coup en cours (voir `pas` dans `coup_arme.gd`).
+## Le héros le fait lui-même, s'il n'y a pas de créature juste devant.
+func prendre_pas() -> Vector3:
+	var deplacement: Vector3 = _pas_demande
+	_pas_demande = Vector3.ZERO
+	return deplacement
+
+
+# Le pas se fait petit à petit, entre le début du geste et le moment où le
+# coup touche : `_pas_fait` va de 0 (rien de fait) à 1 (pas terminé).
+func _faire_le_pas() -> void:
+	if _coup == null or _coup.pas <= 0.0:
+		return
+	var part_voulue: float = clampf(_temps_coup / _coup.moment_touche, 0.0, 1.0)
+	_pas_demande += _avant() * _coup.pas * (part_voulue - _pas_fait)
+	_pas_fait = part_voulue
+
+
 ## Un coup vient d'arriver sur la garde : c'est un contre réussi.
 ## L'attaquant perd des PV, recule fort et reste sonné. Le temps ralentit.
 ## (Le contre sur un boss aura ses propres chiffres : étape des boss.)
@@ -331,6 +350,7 @@ func _direction_de_visee() -> Vector3:
 
 func _avancer_coup(delta: float) -> void:
 	_temps_coup += delta
+	_faire_le_pas()
 	_faire_toucher_les_lames()
 
 	if not _est_touche_faite and _temps_coup >= _coup.moment_touche:

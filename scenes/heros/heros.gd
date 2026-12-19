@@ -416,10 +416,11 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 			est_intouchable = false
 
 
-# Le pas que le geste en cours fait faire au héros. On ne marche pas dans une
+# Le pas que le coup en cours fait faire au héros : celui du geste de
+# l'animateur (épée), plus celui réglé dans la fiche du coup (poings). On ne marche pas dans une
 # créature : si elle est juste devant, le héros reste sur place.
 func _avancee_du_geste() -> Vector3:
-	var avancee: Vector3 = _animation.prendre_deplacement()
+	var avancee: Vector3 = _animation.prendre_deplacement() + _combat.prendre_pas()
 	if avancee.is_zero_approx():
 		return Vector3.ZERO
 	var genants: Array[Node3D] = ZonesTouche.cercle(get_world_3d(),

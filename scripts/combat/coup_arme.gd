@@ -63,5 +63,7 @@ enum Special {
 @export var fin_frappe: float = 0.2
 ## Le moment le plus fort du coup, compté depuis le début du geste.
 @export var moment_touche: float = 0.12
-## Le petit pas en avant du héros pendant le coup, en unités.
-@export var pas: float = 0.5
+## Le pas en avant que le héros fait pendant le coup, en mètres. Il le fait
+## entre le début du geste et le moment où le coup touche. À laisser à 0 si
+## le geste de l'animateur avance déjà tout seul (les coups d'épée).
+@export var pas: float = 0.0

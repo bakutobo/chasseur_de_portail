@@ -28,7 +28,9 @@ static func creer_toutes() -> Array[Arme]:
 # le geste de l'animateur : c'est le moment où le poing ou la lame passe
 # devant le héros. Si on change de geste, il faut les régler de nouveau.
 
-# Les poings : direct du gauche, direct du droit, puis crochet.
+# Les poings : direct du gauche, direct du droit, puis un coup de marteau, le
+# poing levé qui retombe de haut en bas. À chaque coup, le héros fait un pas
+# en avant (`pas`) : sans ça, il fallait être collé à l'ennemi pour le toucher.
 static func _creer_poings() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Poings", "couleur": Color("ffffff"),
@@ -39,19 +41,18 @@ static func _creer_poings() -> Arme:
 		_creer_coup({
 			"nom": "Direct", "animation": &"Punch_Jab",
 			"duree": 0.42, "debut_frappe": 0.12, "fin_frappe": 0.3, "moment_touche": 0.18,
-			"force_recul": 3.0, "arret_image": 0.04,
+			"force_recul": 3.0, "arret_image": 0.04, "pas": 0.7,
 		}),
 		_creer_coup({
 			"nom": "Direct du droit", "animation": &"Punch_Cross",
 			"duree": 0.5, "debut_frappe": 0.15, "fin_frappe": 0.36, "moment_touche": 0.22,
-			"multiplicateur_degats": 1.2, "force_recul": 4.0, "arret_image": 0.05,
+			"multiplicateur_degats": 1.2, "force_recul": 4.0, "arret_image": 0.05, "pas": 0.7,
 		}),
 		_creer_coup({
-			"nom": "Crochet", "animation": &"ual2/Melee_Hook",
-			"animation_retour": &"ual2/Melee_Hook_Rec",
-			"duree": 0.47, "debut_frappe": 0.2, "fin_frappe": 0.4, "moment_touche": 0.27,
+			"nom": "Marteau", "animation": &"Sword_Attack",
+			"duree": 0.8, "debut_frappe": 0.36, "fin_frappe": 0.58, "moment_touche": 0.46,
 			"multiplicateur_degats": 1.8, "force_recul": 6.0,
-			"etourdissement": 0.4, "arret_image": 0.07,
+			"etourdissement": 0.4, "arret_image": 0.07, "pas": 0.9,
 		}),
 	]
 	return arme
