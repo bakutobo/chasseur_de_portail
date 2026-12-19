@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bjueu48qph46"
-path="res://.godot/imported/heros_realiste.fbx-f90950339d15f160035d37890f49e5bb.scn"
+uid="uid://ck7krn5lqg5n8"
+path="res://.godot/imported/heros_realiste.glb-91a382e20a24200a1d80d689f5975bc0.scn"
 
 [deps]
 
-source_file="res://assets/modeles/heros_realiste/heros_realiste.fbx"
-dest_files=["res://.godot/imported/heros_realiste.fbx-f90950339d15f160035d37890f49e5bb.scn"]
+source_file="res://assets/modeles/heros_realiste/heros_realiste.glb"
+dest_files=["res://.godot/imported/heros_realiste.glb-91a382e20a24200a1d80d689f5975bc0.scn"]
 
 [params]
 
@@ -33,7 +33,7 @@ meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
-animation/trimming=true
+animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
 import_script/path=""
@@ -48,7 +48,6 @@ _subresources={
 }
 }
 }
-fbx/importer=0
-fbx/allow_geometry_helper_nodes=false
-fbx/embedded_image_handling=1
-fbx/naming_version=2
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

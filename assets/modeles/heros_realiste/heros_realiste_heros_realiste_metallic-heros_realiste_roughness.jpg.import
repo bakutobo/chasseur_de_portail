@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d23lxrwmdqk6f"
-path="res://.godot/imported/heros_realiste_2.png-3c263a2b03c83d6e483aaea3a4d8bf7e.ctex"
+uid="uid://b7xm2dymts5uf"
+path="res://.godot/imported/heros_realiste_heros_realiste_metallic-heros_realiste_roughness.jpg-0d338d7bfd196173f5eee15e5d9e2781.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "af448734550fcbc82ce7cdf3bec34733"
+"md5": "77a67dcfc4d894f86d04f0f2a88def9f"
 }
 
 [deps]
 
-source_file="res://assets/modeles/heros_realiste/heros_realiste_2.png"
-dest_files=["res://.godot/imported/heros_realiste_2.png-3c263a2b03c83d6e483aaea3a4d8bf7e.ctex"]
+source_file="res://assets/modeles/heros_realiste/heros_realiste_heros_realiste_metallic-heros_realiste_roughness.jpg"
+dest_files=["res://.godot/imported/heros_realiste_heros_realiste_metallic-heros_realiste_roughness.jpg-0d338d7bfd196173f5eee15e5d9e2781.ctex"]
 
 [params]
 

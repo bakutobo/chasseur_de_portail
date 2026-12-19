@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/heros/heros.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://assets/modeles/heros_realiste/heros_realiste.fbx" id="2_modele"]
+[ext_resource type="PackedScene" path="res://assets/modeles/heros_realiste/heros_realiste.glb" id="2_modele"]
 [ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
 [ext_resource type="Script" path="res://scenes/heros/animation_heros.gd" id="8_animation"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/katana.glb" id="6_katana"]
