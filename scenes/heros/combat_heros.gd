@@ -48,7 +48,7 @@ const DELAI_COMBO: float = 0.5
 const MULTIPLICATEUR_ATTENTE_FINAL: float = 1.6
 ## Un appui un tout petit peu trop tôt est gardé en mémoire ce temps-là.
 ## (Un appui donné PENDANT un coup est gardé jusqu'à la fin de ce coup.)
-const DELAI_MEMOIRE_APPUI: float = 0.15
+const DELAI_MEMOIRE_APPUI: float = 0.3
 ## Le coup suivant peut partir quand le geste en cours est fait à 75 % :
 ## la frappe est finie, il ne reste que le retour en garde. Le coup final,
 ## lui, doit se finir en entier.
@@ -168,6 +168,9 @@ func _input(evenement: InputEvent) -> void:
 		equiper(0)
 	elif evenement.is_action_pressed("equiper_dague") or evenement.is_action_pressed("equiper_katana"):
 		equiper(1)  # Touche 2 (ou 3) : l'épée.
+	elif evenement.is_action_pressed("rengainer"):
+		# Touche X : range l'épée au fourreau, ou la ressort.
+		equiper(1 if _numero_arme == 0 else 0)
 	elif evenement.is_action_pressed("equiper_arme_suivante"):
 		equiper(_numero_arme + 1)
 	elif evenement.is_action_pressed("equiper_arme_precedente"):
@@ -484,11 +487,13 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	_attente = maxf(0.0, _attente - delta)
 	_temps_garde = maxf(0.0, _temps_garde - delta)
 	_recharge_garde = maxf(0.0, _recharge_garde - delta)
-	# Pendant un coup, ces deux chronos sont à l'arrêt : un appui donné pendant
-	# le coup reste en mémoire, et le délai du combo ne commence qu'à la fin.
+	# Un appui s'oublie vite, même pendant un coup : pour enchaîner, il faut
+	# cliquer vers la fin du coup en cours. Si le joueur arrête de cliquer,
+	# le héros arrête donc de frapper tout de suite après ce coup.
+	_temps_depuis_appui += delta
+	# Le délai du combo ne commence qu'à la fin du coup.
 	if not est_en_attaque:
 		_temps_depuis_fin_du_coup += delta
-		_temps_depuis_appui += delta
 
 
 func _avant() -> Vector3:

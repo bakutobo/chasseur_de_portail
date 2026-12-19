@@ -324,7 +324,7 @@ def faire_la_ceinture():
     boite(bassin, (-0.120, -0.118, 1.000), (0.070, 0.045, 0.085), "Cuir", biseau=0.010)
     # Le fourreau de l'épée, sur la hanche gauche, pointé vers l'arrière.
     haut_fourreau = Vector((0.215, -0.070, 1.010))
-    bas_fourreau = Vector((0.250, 0.520, 0.520))
+    bas_fourreau = Vector((0.256, 0.620, 0.437))
     milieu = (haut_fourreau + bas_fourreau) / 2
     axe = (bas_fourreau - haut_fourreau)
     repere = Matrix.Translation(milieu) @ axe.to_track_quat('Z', 'Y').to_matrix().to_4x4()

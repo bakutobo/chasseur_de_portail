@@ -51,6 +51,14 @@ external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 [node name="Poings" type="Node3D" parent="Modele/Visuel/Armes/MainGauche"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
 
+[node name="Hanche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
+bone_name = "Hips"
+use_external_skeleton = true
+external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
+
+[node name="EpeeAuFourreau" parent="Modele/Visuel/Armes/Hanche" instance=ExtResource("6_katana")]
+transform = Transform3D(0, 0.045588, 0.99896, -0.769289, -0.638237, 0.029126, 0.638901, -0.768489, 0.035071, 0.210441, 0.157124, 0.196949)
+
 [node name="MainDroite" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
 bone_name = "RightHand"
 use_external_skeleton = true

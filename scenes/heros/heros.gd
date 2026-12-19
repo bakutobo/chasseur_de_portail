@@ -133,6 +133,7 @@ var _recul: Vector3 = Vector3.ZERO
 @onready var _pivot_camera: Node3D = $PivotCamera
 @onready var _bras_camera: SpringArm3D = $PivotCamera/BrasCamera
 @onready var _camera: Camera3D = $PivotCamera/BrasCamera/Camera
+@onready var _epee_au_fourreau: Node3D = $Modele/Visuel/Armes/Hanche/EpeeAuFourreau
 # Les modèles des armes. Chacun porte le nom de son arme (« Epee »...).
 @onready var _modeles_armes: Array[Node3D] = [
 	$Modele/Visuel/Armes/MainGauche/Poings,
@@ -461,6 +462,8 @@ func _on_combat_attaque_commencee(direction: Vector3) -> void:
 func _on_combat_arme_changee(arme: Arme) -> void:
 	for modele_arme: Node3D in _modeles_armes:
 		modele_arme.visible = modele_arme.name == arme.nom
+	# Quand l'épée n'est pas en main, on la voit rangée dans son fourreau.
+	_epee_au_fourreau.visible = arme.nom != "Epee"
 
 
 # Esquiver pile au moment où un coup arrive : le temps ralentit.
