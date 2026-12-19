@@ -129,8 +129,8 @@ var _deplacement_local: Vector3 = Vector3.ZERO
 
 @onready var _epee: Node3D = get_node(chemin_epee_en_main)
 @onready var _epee_rangee: Node3D = get_node(chemin_epee_au_fourreau)
-## Le bouclier, lui aussi en deux exemplaires : au bras quand l'épée est
-## sortie, dans le dos quand elle est rangée.
+## Le bouclier, lui aussi en deux exemplaires : dans le dos, ou au bras quand
+## le joueur l'a sorti (touche C).
 @onready var _bouclier_au_bras: Node3D = get_node(^"../Visuel/Armes/AvantBrasGauche/BouclierAuBras")
 @onready var _bouclier_au_dos: Node3D = get_node(^"../Visuel/Armes/Dos/BouclierAuDos")
 
@@ -159,23 +159,25 @@ func _ready() -> void:
 
 ## À appeler à chaque image de physique par le script du héros.
 func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
-		bouclier_leve: bool, est_arme: bool) -> void:
+		bouclier_leve: bool, est_arme: bool, bouclier_sorti: bool) -> void:
 	var delta: float = get_physics_process_delta_time()
 	_est_arme = est_arme
+	_bouclier_au_bras.visible = bouclier_sorti
+	_bouclier_au_dos.visible = not bouclier_sorti
 	_avancer_le_fourreau(delta)
 	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
 
 	# Bouclier levé : le bras gauche le tient devant lui, et il reste en garde.
-	var tient_le_bouclier: bool = bouclier_leve and _epee_en_main and etat != Etat.KO
+	var tient_le_bouclier: bool = bouclier_leve and etat != Etat.KO
 	if tient_le_bouclier:
 		_temps_depuis_le_combat = 0.0
-	# Épée sortie, il garde le bras du bouclier à moitié plié : un bouclier
+	# Bouclier sorti, il garde le bras à moitié plié : un bouclier
 	# sanglé au bras pend de travers si le bras tombe le long du corps.
 	var force_du_bras: float = 0.0
 	if tient_le_bouclier:
 		force_du_bras = 1.0
-	elif _epee_en_main and etat == Etat.DEPLACEMENT:
+	elif bouclier_sorti and etat == Etat.DEPLACEMENT:
 		force_du_bras = BOUCLIER_AU_REPOS
 	_bras_bouclier.influence = move_toward(_bras_bouclier.influence,
 			force_du_bras, VITESSE_BRAS_BOUCLIER * delta)
@@ -360,8 +362,6 @@ func _montrer_la_bonne_epee() -> void:
 	_epee_en_main = _fourreau >= MOMENT_MAIN_SUR_LA_POIGNEE
 	_epee.visible = _epee_en_main
 	_epee_rangee.visible = not _epee_en_main
-	_bouclier_au_bras.visible = _epee_en_main
-	_bouclier_au_dos.visible = not _epee_en_main
 
 
 # --- Préparation, une fois au lancement ------------------------------------
