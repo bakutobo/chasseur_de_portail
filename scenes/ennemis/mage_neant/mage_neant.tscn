@@ -20,7 +20,7 @@ experience = 2
 duree_attaque = 0.55
 vise_pendant_preparation = true
 rayon = 0.6
-vitesse_de_l_animation = 2.5
+vitesse_de_l_animation = 1.7
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
@@ -29,7 +29,7 @@ shape = SubResource("Capsule_corps")
 [node name="Modele" type="Node3D" parent="."]
 
 [node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
-transform = Transform3D(-1.0, 0, 0, 0, 1.0, 0, 0, 0, -1.0, 0, 0, 0)
+transform = Transform3D(-1.1, 0, 0, 0, 1.1, 0, 0, 0, -1.1, 0, 0, 0)
 
 [node name="Navigation" type="NavigationAgent3D" parent="."]
 path_desired_distance = 0.6

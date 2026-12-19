@@ -444,12 +444,276 @@ GESTES_COLOSSE = [
     ("repos-loop", 1, "Idle_Loop", 0, 60),
     ("marche-loop", 1, "Walk_Loop", 0, 32),
     # Le coup de masse est coupé en deux : il la lève, puis il l'abat.
-    ("preparation", 1, "Sword_Attack", 0, 9),
-    ("attaque", 1, "Sword_Attack", 9, 37),
+    # (La masse touche le sol vers l'image 21 du geste.)
+    ("preparation", 1, "Sword_Attack", 0, 19),
+    ("attaque", 1, "Sword_Attack", 19, 37),
     ("touche", 1, "Hit_Chest", 0, 8),
     ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
     ("mort", 1, "Death01", 0, 57),
     ("apparition", 1, "Jump_Land", 0, 30),
+]
+
+
+# --- Le Mage du néant ------------------------------------------------------
+# Un sorcier maigre en longue robe : capuchon profond, masque d'os à cornes,
+# et un bâton de bois tordu qui porte un cristal brillant.
+
+def mage_tete():
+    tete, haut = "DEF-head", "DEF-spine.003"
+    # Le capuchon profond, pointu derrière ; le visage reste dans le noir.
+    coque(tete, (0, 0.030, 1.730), (0.140, 0.165, 0.150), "Robe")
+    tube(tete, (0, 0.140, 1.800), (0, 0.330, 1.760), 0.080, 0.0, "Robe", cotes=10, lisse=True)
+    boite(tete, (0, -0.105, 1.700), (0.150, 0.030, 0.170), "Noir", biseau=0.020)
+    # Un masque d'os étroit, deux yeux ronds qui brillent, deux petites cornes.
+    boite(tete, (0, -0.126, 1.690), (0.090, 0.022, 0.190), "Os", biseau=0.016,
+          tourne=(-5, 0, 0), effile=(1.0, 1.0))
+    boite(tete, (0, -0.128, 1.590), (0.040, 0.018, 0.070), "Os", biseau=0.010, tourne=(-5, 0, 0))
+    def cote(c, suffixe):
+        coque(tete, (c * 0.024, -0.138, 1.722), (0.012, 0.008, 0.012), "Braise")
+        corne(tete, [(c * 0.060, -0.090, 1.800), (c * 0.110, -0.130, 1.870),
+                     (c * 0.120, -0.150, 1.950)], 0.026, "OsSombre")
+    gauche_et_droite(cote)
+    # Le grand col de la robe.
+    profil(haut, [((0, 0.026, 1.400), 0.215, 0.165), ((0, 0.024, 1.490), 0.170, 0.150),
+                  ((0, 0.016, 1.560), 0.120, 0.124)], "RobeClaire", cotes=18)
+
+
+def mage_torse():
+    haut, milieu, bassin = "DEF-spine.003", "DEF-spine.002", "DEF-hips"
+    profil(milieu, [((0, 0.004, 1.040), 0.168, 0.140), ((0, 0.006, 1.200), 0.178, 0.146),
+                    ((0, 0.012, 1.400), 0.200, 0.156)], "Robe", cotes=18)
+    # Une étole claire qui pend devant, avec un cristal en pendentif.
+    boite(milieu, (0, -0.152, 1.220), (0.090, 0.012, 0.420), "RobeClaire", biseau=0.004)
+    corne(haut, [(0, -0.166, 1.330), (0, -0.172, 1.290), (0, -0.166, 1.230)], 0.022, "CristalVif")
+    # La ceinture de corde, puis la robe : quatre grands pans jusqu'aux chevilles.
+    profil(bassin, [((0, 0.006, 0.990), 0.182, 0.156), ((0, 0.006, 1.035), 0.180, 0.154)],
+           "Corde", cotes=18)
+    boite(bassin, (0, -0.160, 0.620), (0.250, 0.014, 0.760), "Robe", biseau=0.004,
+          tourne=(4, 0, 0), effile=(0.75, 1.0))
+    boite(bassin, (0, -0.172, 0.640), (0.080, 0.012, 0.720), "RobeClaire", biseau=0.004,
+          tourne=(4, 0, 0))
+    boite(bassin, (0, 0.170, 0.600), (0.290, 0.014, 0.800), "Robe", biseau=0.004,
+          tourne=(-5, 0, 0), effile=(0.75, 1.0))
+    boite(bassin, (0.185, 0.005, 0.640), (0.014, 0.210, 0.720), "Robe", biseau=0.004,
+          tourne=(0, -4, 0), effile=(1.0, 0.75))
+    boite(bassin, (-0.185, 0.005, 0.640), (0.014, 0.210, 0.720), "Robe", biseau=0.004,
+          tourne=(0, 4, 0), effile=(1.0, 0.75))
+
+
+def mage_bras():
+    def cote(c, suffixe):
+        bras, avant_bras = "DEF-upper_arm" + suffixe, "DEF-forearm" + suffixe
+        y, z = 0.070, 1.441
+        # Des manches larges, qui s'évasent vers le poignet.
+        profil(bras, [((c * 0.230, y, z), 0.080, 0.080), ((c * 0.470, y, z), 0.066, 0.066)],
+               "Robe", axe='X', cotes=12)
+        profil(avant_bras, [((c * 0.500, y, z), 0.062, 0.062), ((c * 0.660, y, z - 0.020), 0.080, 0.100),
+                            ((c * 0.760, y, z - 0.040), 0.090, 0.130)], "Robe", axe='X', cotes=12)
+        profil(avant_bras, [((c * 0.745, y, z - 0.040), 0.092, 0.132), ((c * 0.765, y, z - 0.040), 0.092, 0.132)],
+               "RobeClaire", axe='X', cotes=12)
+    gauche_et_droite(cote)
+
+
+def mage_jambes():
+    def cote(c, suffixe):
+        cuisse, tibia = "DEF-thigh" + suffixe, "DEF-shin" + suffixe
+        x = c * 0.089
+        # Sous la robe : du tissu sombre jusqu'aux chevilles.
+        profil(cuisse, [((x, 0.000, 0.560), 0.084, 0.092), ((x, 0.000, 0.900), 0.100, 0.110)],
+               "Robe", cotes=12)
+        profil(tibia, [((x, 0.030, 0.100), 0.056, 0.062), ((x, 0.016, 0.480), 0.070, 0.076)],
+               "Robe", cotes=12)
+    gauche_et_droite(cote)
+
+
+def mage_baton():
+    """Un bâton de bois tordu ; au bout, des griffes de bois tiennent un cristal."""
+    main = "DEF-hand.R"
+    x, z = POING_X, POING_Z
+    points = [(x, 0.620, z), (x, 0.200, z + 0.010), (x, -0.300, z - 0.012), (x, -0.720, z + 0.014),
+              (x, -0.960, z)]
+    for depart, arrivee in zip(points, points[1:]):
+        tube(main, depart, arrivee, 0.022, 0.022, "Bois", cotes=8, lisse=True)
+    for y in (0.300, -0.200, -0.600):
+        tube(main, (x, y, z), (x, y - 0.050, z), 0.030, 0.030, "Corde", cotes=8)
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        corne(main, [(x, -0.940, z), (x + dx * 0.090, -1.020, z + dz * 0.090),
+                     (x + dx * 0.070, -1.180, z + dz * 0.070)], 0.022, "Bois")
+    corne(main, [(x, -1.000, z), (x, -1.120, z), (x, -1.290, z)], 0.052, "CristalVif")
+    corne(main, [(x, -1.130, z), (x, -1.060, z), (x, -0.990, z)], 0.050, "CristalVif")
+
+
+def faire_le_mage(corps):
+    colorier_le_corps(corps, ["Chair", "ChairSombre"],
+                      lambda nom_de_l_os, est_une_articulation:
+                      "ChairSombre" if est_une_articulation else "Chair")
+    mage_tete()
+    mage_torse()
+    mage_bras()
+    mage_jambes()
+    mage_baton()
+
+
+GESTES_MAGE = [
+    ("repos-loop", 1, "Idle_Loop", 0, 60),
+    ("marche-loop", 1, "Walk_Loop", 0, 32),
+    # Il lève la main pour préparer son sort, puis il le lance.
+    ("preparation", 1, "Spell_Simple_Enter", 0, 13),
+    ("attaque", 1, "Spell_Simple_Shoot", 0, 12),
+    ("touche", 1, "Hit_Chest", 0, 8),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("mort", 1, "Death01", 0, 57),
+    ("apparition", 1, "Spell_Simple_Idle_Loop", 0, 30),
+]
+
+
+# --- Le Chevalier du néant (le boss) ---------------------------------------
+# Un chevalier géant en armure noire : heaume à couronne de cornes, cape en
+# lambeaux, cristaux qui percent l'armure, et une épée plus grande qu'un homme.
+
+def boss_tete():
+    tete = "DEF-head"
+    profil(tete, [((0, 0.012, 1.580), 0.110, 0.126), ((0, 0.012, 1.700), 0.118, 0.134),
+                  ((0, 0.012, 1.800), 0.104, 0.120), ((0, 0.012, 1.850), 0.060, 0.072)],
+           "AcierNeant", cotes=16)
+    # La visière : une fente en T qui brille.
+    boite(tete, (0, -0.122, 1.722), (0.130, 0.012, 0.016), "Braise", biseau=0.003)
+    boite(tete, (0, -0.124, 1.655), (0.014, 0.012, 0.120), "Braise", biseau=0.003)
+    boite(tete, (0, -0.118, 1.690), (0.060, 0.020, 0.210), "AcierNeant", biseau=0.008)
+    # La couronne : un cercle doré et de longues cornes tout autour.
+    profil(tete, [((0, 0.012, 1.775), 0.116, 0.132), ((0, 0.012, 1.805), 0.112, 0.128)],
+           "OrTerni", cotes=16)
+    for i in range(7):
+        angle = math.radians(-90 + (i - 3) * 38)
+        dx, dy = math.cos(angle), math.sin(angle)
+        haut = 0.230 if i % 2 == 0 else 0.150
+        corne(tete, [(dx * 0.105, 0.012 + dy * 0.120, 1.800),
+                     (dx * 0.150, 0.012 + dy * 0.170, 1.800 + haut * 0.5),
+                     (dx * 0.135, 0.012 + dy * 0.155, 1.800 + haut)], 0.026, "OrTerni")
+
+
+def boss_torse():
+    haut, milieu, bassin = "DEF-spine.003", "DEF-spine.002", "DEF-hips"
+    profil(haut, [((0, 0.016, 1.240), 0.205, 0.165), ((0, 0.020, 1.370), 0.240, 0.185),
+                  ((0, 0.022, 1.480), 0.215, 0.170), ((0, 0.018, 1.560), 0.130, 0.128)],
+           "AcierNeant", cotes=18)
+    boite(haut, (0, -0.170, 1.380), (0.020, 0.020, 0.260), "OrTerni", biseau=0.006)
+    profil(milieu, [((0, 0.004, 1.040), 0.180, 0.150), ((0, 0.006, 1.150), 0.192, 0.158),
+                    ((0, 0.010, 1.240), 0.208, 0.166)], "AcierSombre", cotes=18)
+    # Un cristal du néant perce le plastron, à la place du coeur.
+    corne(haut, [(0.070, -0.160, 1.400), (0.090, -0.250, 1.440), (0.110, -0.320, 1.510)], 0.044,
+          "CristalVif")
+    corne(haut, [(0.100, -0.160, 1.350), (0.150, -0.220, 1.360), (0.200, -0.250, 1.390)], 0.030,
+          "CristalVif")
+    # La ceinture, les tassettes sur les hanches, le pan de tissu devant.
+    profil(bassin, [((0, 0.006, 0.985), 0.196, 0.166), ((0, 0.006, 1.040), 0.200, 0.170)],
+           "OrTerni", cotes=18)
+    boite(bassin, (0, -0.172, 0.800), (0.150, 0.014, 0.400), "TissuSombre", biseau=0.004,
+          tourne=(3, 0, 0), effile=(0.7, 1.0))
+    for c in (1, -1):
+        boite(bassin, (c * 0.190, 0.000, 0.880), (0.030, 0.230, 0.260), "AcierNeant", biseau=0.010,
+              tourne=(0, c * -8, 0), effile=(1.0, 0.8))
+    # La cape : trois longs lambeaux, de longueurs différentes.
+    for x, longueur, angle, couleur in ((-0.130, 0.720, -4, "TissuSombre"), (0.000, 0.840, 0, "Haillons"),
+                                        (0.130, 0.640, 5, "TissuSombre")):
+        boite(haut, (x, 0.200 + longueur * 0.07, 1.500 - longueur * 0.5), (0.130, 0.014, longueur),
+              couleur, biseau=0.004, tourne=(8, 0, angle))
+
+
+def boss_bras():
+    def cote(c, suffixe):
+        bras, avant_bras, main = "DEF-upper_arm" + suffixe, "DEF-forearm" + suffixe, "DEF-hand" + suffixe
+        y, z = 0.070, 1.441
+        # De grandes épaulières à étages, avec une corne.
+        coque(bras, (c * 0.250, y, 1.480), (0.150, 0.136, 0.110), "AcierNeant", coupe_sous=-0.020)
+        coque(bras, (c * 0.300, y, 1.445), (0.130, 0.120, 0.090), "AcierSombre", coupe_sous=-0.020)
+        profil(bras, [((c * 0.215, y, 1.470), 0.010, 0.010), ((c * 0.225, y, 1.470), 0.126, 0.126),
+                      ((c * 0.240, y, 1.470), 0.128, 0.128)], "OrTerni", axe='X', cotes=14)
+        corne(bras, [(c * 0.270, y, 1.560), (c * 0.360, y, 1.640), (c * 0.400, y - 0.020, 1.760)],
+              0.040, "OrTerni")
+        profil(bras, [((c * 0.350, y, z), 0.070, 0.070), ((c * 0.470, y, z), 0.062, 0.062)],
+               "AcierSombre", axe='X', cotes=12)
+        profil(avant_bras, [((c * 0.510, y, z), 0.066, 0.066), ((c * 0.640, y, z), 0.074, 0.074),
+                            ((c * 0.770, y, z), 0.058, 0.058)], "AcierNeant", axe='X', cotes=12)
+        profil(avant_bras, [((c * 0.750, y, z), 0.066, 0.066), ((c * 0.775, y, z), 0.066, 0.066)],
+               "OrTerni", axe='X', cotes=12)
+        coque(main, (c * 0.860, 0.070, z + 0.016), (0.062, 0.058, 0.034), "AcierNeant")
+    gauche_et_droite(cote)
+
+
+def boss_jambes():
+    def cote(c, suffixe):
+        cuisse, tibia, pied = "DEF-thigh" + suffixe, "DEF-shin" + suffixe, "DEF-foot" + suffixe
+        x = c * 0.089
+        profil(cuisse, [((x, 0.000, 0.580), 0.086, 0.094), ((x, 0.000, 0.760), 0.100, 0.110),
+                        ((x, 0.000, 0.880), 0.098, 0.108)], "AcierSombre", cotes=12)
+        coque(tibia, (x, -0.050, 0.520), (0.070, 0.058, 0.080), "AcierNeant")
+        tube(tibia, (x, -0.070, 0.540), (x, -0.150, 0.620), 0.030, 0.0, "OrTerni", cotes=8, lisse=True)
+        profil(tibia, [((x, 0.030, 0.090), 0.062, 0.070), ((x, 0.022, 0.300), 0.076, 0.084),
+                       ((x, 0.012, 0.450), 0.072, 0.078)], "AcierNeant", cotes=12)
+    gauche_et_droite(cote)
+
+
+def boss_epee():
+    """Une épée à deux mains : lame large et noire, tranchants de cristal."""
+    main = "DEF-hand.R"
+    x, z = POING_X, POING_Z
+    tube(main, (x, 0.300, z), (x, -0.130, z), 0.022, 0.022, "CuirSombre", cotes=10, lisse=True)
+    coque(main, (x, 0.330, z), (0.044, 0.050, 0.044), "OrTerni")
+    # La garde : large, avec deux pointes qui remontent vers la lame.
+    boite(main, (x, -0.150, z), (0.040, 0.044, 0.420), "OrTerni", biseau=0.012)
+    for c in (1, -1):
+        corne(main, [(x, -0.150, z + c * 0.200), (x, -0.200, z + c * 0.260),
+                     (x, -0.300, z + c * 0.270)], 0.030, "OrTerni")
+    debut = -0.170
+    for longueur, largeur in ((0.500, 0.130), (0.500, 0.118), (0.300, 0.100)):
+        fin = debut - longueur
+        boite(main, (x, (debut + fin) * 0.5, z), (0.020, longueur, largeur), "AcierNeant", biseau=0.006)
+        boite(main, (x, (debut + fin) * 0.5, z), (0.026, longueur, 0.024), "AcierSombre", biseau=0.006)
+        for c in (1, -1):
+            boite(main, (x, (debut + fin) * 0.5, z + c * largeur * 0.5), (0.012, longueur, 0.016),
+                  "CristalVif", biseau=0.004)
+        debut = fin
+    for c in (1, -1):
+        boite(main, (x, debut - 0.075, z + c * 0.024), (0.014, 0.170, 0.052), "AcierNeant",
+              biseau=0.004, tourne=(c * 17, 0, 0))
+    # Un éclat de cristal pris dans la lame, près de la garde.
+    corne(main, [(x, -0.300, z), (x + 0.030, -0.340, z), (x + 0.070, -0.400, z)], 0.030, "CristalVif")
+
+
+def faire_le_boss(corps):
+    colorier_le_corps(corps, ["Maille", "Noir"],
+                      lambda nom_de_l_os, est_une_articulation:
+                      "Noir" if est_une_articulation else "Maille")
+    boss_tete()
+    boss_torse()
+    boss_bras()
+    boss_jambes()
+    boss_epee()
+
+
+# Le boss a plus de gestes que les autres : un par attaque (voir
+# `scenes/ennemis/chevalier_neant/chevalier_neant.gd`).
+GESTES_BOSS = [
+    ("repos-loop", 1, "Sword_Idle", 0, 40),
+    ("marche-loop", 1, "Jog_Fwd_Loop", 0, 22),
+    # Le grand coup : l'épée touche 3 images après le début de « attaque ».
+    ("preparation", 1, "Sword_Attack", 0, 18),
+    ("attaque", 1, "Sword_Attack", 18, 37),
+    # Le combo : un coup en travers, le revers, puis le coup de haut en bas.
+    ("combo_1", 2, "Sword_Regular_A", 0, 10),
+    ("combo_2", 2, "Sword_Regular_B", 0, 13),
+    ("combo_3", 1, "Sword_Attack", 11, 37),
+    ("charge_prep", 1, "Punch_Enter", 0, 18),
+    ("charge-loop", 1, "Sprint_Loop", 0, 16),
+    ("saut_prep", 1, "Jump_Start", 0, 12),
+    ("saut", 1, "Jump_Loop", 0, 40),
+    ("rugissement", 2, "Idle_Rail_Call", 0, 38),
+    ("genoux-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("touche", 1, "Hit_Chest", 0, 8),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("mort", 1, "Death01", 0, 57),
+    ("apparition", 1, "Jump_Land", 0, 28),
 ]
 
 
@@ -472,6 +736,8 @@ CREATURES = {
     "rodeur": (faire_le_rodeur, GESTES_RODEUR, vues(6, 3)),
     "ombre_rapide": (faire_l_ombre, GESTES_OMBRE, vues(4, 2)),
     "colosse": (faire_le_colosse, GESTES_COLOSSE, vues(8, 3)),
+    "mage_neant": (faire_le_mage, GESTES_MAGE, vues(8, 4)),
+    "chevalier_neant": (faire_le_boss, GESTES_BOSS, vues(6, 3)),
 }
 
 

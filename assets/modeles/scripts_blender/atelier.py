@@ -52,10 +52,16 @@ COULEURS = {
     "Ombre":      ((0.016, 0.015, 0.024), 0.70, 0.0),
     "OmbreClaire": ((0.050, 0.046, 0.070), 0.80, 0.0),
     "Voile":      ((0.075, 0.032, 0.095), 0.95, 0.0),
+    "Robe":       ((0.045, 0.020, 0.070), 0.95, 0.0),
+    "RobeClaire": ((0.120, 0.060, 0.170), 0.95, 0.0),
+    "Bois":       ((0.070, 0.045, 0.030), 0.85, 0.0),
+    "AcierNeant": ((0.030, 0.028, 0.045), 0.38, 1.0),
+    "OrTerni":    ((0.300, 0.210, 0.080), 0.45, 1.0),
 }
 # Les couleurs qui brillent toutes seules : (rouge, vert, bleu), force.
 LUEURS = {
     "Braise":     ((0.75, 0.25, 1.00), 6.0),
+    "CristalVif": ((0.38, 0.08, 0.95), 1.5),
 }
 MATERIAUX = {}
 PIECES = []        # Les pièces d'équipement, avant de les réunir.
