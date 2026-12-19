@@ -165,7 +165,7 @@ GESTES_RODEUR = [
     ("preparation", 2, "Zombie_Scratch", 0, 12),
     ("attaque", 2, "Zombie_Scratch", 12, 43),
     ("touche", 1, "Hit_Chest", 0, 8),
-    ("etourdi", 2, "Idle_Shield_Break", 0, 25),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
     ("mort", 1, "Death01", 0, 57),
     ("apparition", 2, "Zombie_Walk_Fwd_Loop", 0, 17),
 ]
