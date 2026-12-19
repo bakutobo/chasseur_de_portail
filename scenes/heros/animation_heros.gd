@@ -49,8 +49,8 @@ const OS_DU_BRAS_BOUCLIER: Array[StringName] = [
 ]
 const GESTE_DU_BOUCLIER: StringName = &"ual2/Idle_Shield"
 const VITESSE_BRAS_BOUCLIER: float = 5.0
-## À quel point le bras reste plié quand le bouclier n'est pas levé (0 à 1).
-const BOUCLIER_AU_REPOS: float = 0.55
+## Le bouclier passe du dos au bras quand le bras est levé à ce point (0 à 1).
+const BOUCLIER_PRIS: float = 0.3
 const GESTES_BRAS_ARME: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint", &"Jump", &"Jump_Land"]
 ## La vitesse à laquelle le bras passe d'une tenue à l'autre (par seconde).
 const VITESSE_BRAS_ARME: float = 6.0
@@ -132,7 +132,7 @@ var _deplacement_local: Vector3 = Vector3.ZERO
 @onready var _epee: Node3D = get_node(chemin_epee_en_main)
 @onready var _epee_rangee: Node3D = get_node(chemin_epee_au_fourreau)
 ## Le bouclier, lui aussi en deux exemplaires : dans le dos, ou au bras quand
-## l'épée est sortie (ils sortent ensemble).
+## le joueur tient la garde (clic droit).
 @onready var _bouclier_au_bras: Node3D = get_node(^"../Visuel/Armes/AvantBrasGauche/BouclierAuBras")
 @onready var _bouclier_au_dos: Node3D = get_node(^"../Visuel/Armes/Dos/BouclierAuDos")
 
@@ -173,15 +173,13 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 	var tient_le_bouclier: bool = bouclier_leve and etat != Etat.KO
 	if tient_le_bouclier:
 		_temps_depuis_le_combat = 0.0
-	# Bouclier sorti, il garde le bras à moitié plié : un bouclier
-	# sanglé au bras pend de travers si le bras tombe le long du corps.
-	var force_du_bras: float = 0.0
-	if tient_le_bouclier:
-		force_du_bras = 1.0
-	elif _epee_en_main and etat == Etat.DEPLACEMENT:
-		force_du_bras = BOUCLIER_AU_REPOS
 	_bras_bouclier.influence = move_toward(_bras_bouclier.influence,
-			force_du_bras, VITESSE_BRAS_BOUCLIER * delta)
+			1.0 if tient_le_bouclier else 0.0, VITESSE_BRAS_BOUCLIER * delta)
+	# Le bouclier quitte le dos dès que le bras a commencé à se lever, et y
+	# retourne quand le bras est presque retombé.
+	var est_au_bras: bool = _bras_bouclier.influence > BOUCLIER_PRIS
+	_bouclier_au_bras.visible = est_au_bras
+	_bouclier_au_dos.visible = not est_au_bras
 
 	var vient_d_atterrir: bool = est_au_sol and _duree_du_vol > DUREE_MINIMALE_EN_L_AIR
 	_duree_du_vol = 0.0 if est_au_sol else _duree_du_vol + delta
@@ -367,9 +365,6 @@ func _montrer_la_bonne_epee() -> void:
 	_epee_en_main = _fourreau >= MOMENT_MAIN_SUR_LA_POIGNEE
 	_epee.visible = _epee_en_main
 	_epee_rangee.visible = not _epee_en_main
-	# Le bouclier suit l'épée : au bras quand elle est en main, sinon dans le dos.
-	_bouclier_au_bras.visible = _epee_en_main
-	_bouclier_au_dos.visible = not _epee_en_main
 
 
 # --- Préparation, une fois au lancement ------------------------------------

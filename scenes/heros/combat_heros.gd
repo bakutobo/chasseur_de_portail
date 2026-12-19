@@ -26,8 +26,8 @@ class_name CombatHeros
 ##
 ## Le contre : `contrer` lève une garde de 0,3 seconde. Si un coup arrive
 ## pendant la garde, c'est l'attaquant qui le paie (voir `reussir_contre`).
-## Si le bouclier est sorti (il sort avec l'épée, touche X) et que le joueur garde le bouton enfoncé,
-## le héros tient ensuite son bouclier levé (`leve_le_bouclier`) : les coups de face sont arrêtés, sans riposte.
+## Si le joueur garde le bouton enfoncé, le héros sort son bouclier de son
+## dos et le tient levé (`leve_le_bouclier`) : les coups de face sont arrêtés, sans riposte.
 ##
 ## Ce nœud ne déplace jamais le héros lui-même. Il annonce ce qu'il veut
 ## (signaux, valeurs à lire) et le script du héros décide : c'est la règle
@@ -132,20 +132,14 @@ var peut_attaquer: bool = true
 var est_en_garde: bool:
 	get:
 		return _temps_garde > 0.0
-## Vrai quand le bouclier est au bras. Pour l'instant, l'épée et le bouclier
-## sortent et se rangent ensemble (touche X). Plus tard, d'autres armes
-## (massue, deux sabres...) n'auront pas de bouclier.
-var bouclier_sorti: bool:
-	get:
-		return arme != null and arme.nom == "Epee"
-## Vrai tant que le joueur garde le bouton `contrer` enfoncé, bouclier sorti :
-## le héros tient son bouclier devant lui. Un coup qui arrive de face est
-## arrêté (voir `recevoir_coup` dans heros.gd). Les tout premiers instants
-## sont la garde ci-dessus : là, c'est un contre.
+## Vrai tant que le joueur garde le bouton `contrer` enfoncé : le héros sort
+## son bouclier de son dos et le tient devant lui, quelle que soit son arme.
+## Un coup qui arrive de face est arrêté (voir `recevoir_coup` dans
+## heros.gd). Les tout premiers instants sont la garde ci-dessus : là, c'est
+## un contre. Quand le joueur relâche, le bouclier retourne dans le dos.
 var leve_le_bouclier: bool:
 	get:
-		return bouclier_sorti and not est_en_attaque \
-				and Input.is_action_pressed("contrer")
+		return not est_en_attaque and Input.is_action_pressed("contrer")
 ## Le numéro du coup en cours dans le combo : 1, 2 ou 3 (0 = pas encore de combo).
 ## L'animation s'en sert pour choisir le bon geste.
 var numero_coup: int = 0
