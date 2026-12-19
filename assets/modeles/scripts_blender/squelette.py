@@ -79,6 +79,7 @@ for _noms, _os in (
     (("SangleCuisse", "Etui", "EtuiRabat"), ["CuisseS"]),
     (("Manche", "Brassard", "BrassardLueur"), ["BrasS", "AvantBrasS"]),
     (("Paume", "Doigt", "Pouce"), ["MainS"]),
+    (("Manchette",), ["AvantBrasS", "MainS"]),
     (("EpauliereHaut", "EpauliereBas", "EpauliereGemme"), ["Torse", "BrasS"]),
     (("ManteauPan", "ManteauLisere"), ["Bassin", "CuisseS"]),
     (("Cape",), ["Torse", "Cape1", "Cape2"]),

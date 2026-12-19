@@ -86,8 +86,16 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, vitesse_haut: float,
 
 
 ## Un coup commence : `nom_arme` est le nom de l'arme (« Katana »), `numero` le coup du combo (1 à 3).
+## Depuis la garde ou depuis le coup précédent du combo, on fond doucement vers le
+## nouveau coup ; dans tous les autres cas (après une esquive...), on coupe net.
 func jouer_attaque(nom_arme: String, numero: int) -> void:
-	_machine.start(StringName("%s_%d" % [nom_arme.to_lower(), numero]))
+	var coup: StringName = StringName("%s_%d" % [nom_arme.to_lower(), numero])
+	var precedent: StringName = StringName("%s_%d" % [nom_arme.to_lower(), (numero + 1) % 3 + 1])
+	var etat: StringName = _machine.get_current_node()
+	if etat == &"sol" or etat == precedent:
+		_machine.travel(coup)
+	else:
+		_machine.start(coup)
 
 
 func jouer_esquive() -> void:

@@ -27,7 +27,7 @@ ANGLE_BRAS: float = 40.0
 # Le poing : ou commencent les doigts (apres le poignet) et le rayon du creux ou
 # se loge un manche d'arme. Le centre du creux est `P(LONGUEUR_BRAS + DEBUT_DOIGTS, 0, RAYON_POING)`.
 DEBUT_DOIGTS: float = 0.098
-RAYON_POING: float = 0.030
+RAYON_POING: float = 0.027
 
 EPAULE_X: float = 0.225
 EPAULE_Z: float = 1.625
@@ -382,21 +382,37 @@ def _main(A, M, P, d, paume) -> None:
         S(P(poignet + 0.108), 0.012, 0.042, n=2.6),
     ], M["bottes"], seg=12, subdiv=1))
     # Les doigts s'enroulent autour d'un manche : chacun suit un arc de cercle
-    # (rayon RAYON_POING) dont le centre est le creux du poing, la ou l'arme se tient.
-    doigts = ((0.031, 0.062), (0.0105, 0.070), (-0.010, 0.064), (-0.030, 0.052))
+    # (rayon RAYON_POING) dont le centre est le creux du poing, la ou l'arme se
+    # tient. Les doigts sont assez longs pour faire un demi-tour : le bout du
+    # doigt revient vers la paume, comme dans un vrai poing ferme.
+    t0 = poignet + DEBUT_DOIGTS
+    doigts = ((0.031, 0.075), (0.0105, 0.084), (-0.010, 0.077), (-0.030, 0.062))
+    # Les articulations : le doigt est un peu plus gros aux 3 jointures.
+    rayons = ((0.0, 0.0118), (0.18, 0.0112), (0.32, 0.0120), (0.52, 0.0108),
+              (0.68, 0.0114), (0.86, 0.0100), (1.0, 0.0070))
     for avant, longueur in doigts:
         sections = []
-        for q, r in ((0.0, 0.0118), (0.40, 0.0114), (0.75, 0.0104), (1.0, 0.0070)):
+        for q, r in rayons:
             angle = q * longueur / RAYON_POING
-            sections.append(S(P(poignet + DEBUT_DOIGTS + RAYON_POING * math.sin(angle), avant,
+            sections.append(S(P(t0 + RAYON_POING * math.sin(angle), avant,
                                 RAYON_POING * (1.0 - math.cos(angle))), r))
         A(loft("Doigt", sections, M["bottes"], seg=6, subdiv=1))
-    base = P(poignet + 0.028, 0.038)
-    sens = (d * 0.60 + DEVANT * 0.72 + paume * 0.25).normalized()
-    A(loft("Pouce", [
-        S(base, 0.0140), S(base + sens * 0.026, 0.0135),
-        S(base + sens * 0.048, 0.0120), S(base + sens * 0.062, 0.0075),
-    ], M["bottes"], seg=6, subdiv=1, ref=paume))
+
+    # Le pouce passe par-dessus, du cote de l'index, et se referme sur les doigts.
+    cote_pouce = 0.052
+    chemin = [P(poignet + 0.030, cote_pouce - 0.006, 0.000), P(poignet + 0.060, cote_pouce, 0.004)]
+    for angle in (0.55 * math.pi, 0.80 * math.pi, 1.02 * math.pi):
+        chemin.append(P(t0 + RAYON_POING * math.sin(angle), cote_pouce - 0.004,
+                        RAYON_POING * (1.0 - math.cos(angle))))
+    rayons_pouce = (0.0150, 0.0142, 0.0132, 0.0120, 0.0080)
+    A(loft("Pouce", [S(point, r) for point, r in zip(chemin, rayons_pouce)],
+           M["bottes"], seg=6, subdiv=1, ref=paume))
+
+    # Une manchette en cuir au poignet, qui cache la jonction avec l'avant-bras.
+    A(loft("Manchette", [
+        S(P(poignet - 0.040), 0.050, 0.047), S(P(poignet - 0.030), 0.052, 0.049),
+        S(P(poignet - 0.006), 0.050, 0.047),
+    ], M["cuir"], seg=14, subdiv=0))
 
 
 def _manteau(A, M, torse) -> None:

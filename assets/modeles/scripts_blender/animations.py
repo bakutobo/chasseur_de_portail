@@ -72,24 +72,34 @@ G, D = 1, -1                 # les deux cotes
 LETTRE = {G: "G", D: "D"}
 
 
-def bras(cote: int, haut_bras: tuple, avant_bras: tuple, main=None) -> dict:
-    """Un bras entier. Chaque tuple est (dehors, avant, haut)."""
+def _lacet(spec: tuple, degres: float) -> tuple:
+    """Tourne une direction autour de la verticale (positif = vers la gauche du heros)."""
+    a = math.radians(degres)
+    x, y, z = spec[1:]
+    return (spec[0], x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), z)
+
+
+def bras(cote: int, haut_bras: tuple, avant_bras: tuple, main=None, lacet: float = 0.0) -> dict:
+    """Un bras entier. Chaque tuple est (dehors, avant, haut).
+    `lacet` : de combien le tronc est tourne (degres). Le bras est decrit comme
+    si le tronc regardait droit devant, et suit le tronc tourne."""
     lettre = LETTRE[cote]
-    pose = {"Bras" + lettre: Vd(cote, *haut_bras),
-            "AvantBras" + lettre: Vd(cote, *avant_bras)}
+    pose = {"Bras" + lettre: _lacet(Vd(cote, *haut_bras), lacet),
+            "AvantBras" + lettre: _lacet(Vd(cote, *avant_bras), lacet)}
     if main is not None:
-        pose["Main" + lettre] = Vise(cote, *main)
+        pose["Main" + lettre] = _lacet(Vise(cote, *main), lacet)
     return pose
 
 
 def jambe(cote: int, hanche: float, genou: float, ecart: float = 0.0,
-          talon: float = 0.0) -> dict:
+          talon: float = 0.0, pivot: float = 0.0) -> dict:
     """Une jambe. `hanche` : la cuisse part vers l'avant de tant de degres
     (negatif = vers l'arriere). `genou` : le genou se plie de tant de degres.
-    `ecart` : la jambe s'ouvre vers le cote. `talon` : le talon se leve (degres)."""
+    `ecart` : la jambe s'ouvre vers le cote. `talon` : le talon se leve (degres).
+    `pivot` : le pied tourne sur lui-meme (positif = vers la gauche)."""
     lettre = LETTRE[cote]
     h, k = math.radians(hanche), math.radians(genou)
-    pied = V((0.0, -1.0, -0.33 - math.tan(math.radians(talon)))).normalized()
+    pied = V(_lacet(("v", 0.0, -1.0, -0.33 - math.tan(math.radians(talon))), pivot)[1:]).normalized()
     return {
         "Cuisse" + lettre: ("v",) + tuple(V((cote * ecart, -math.sin(h), -math.cos(h))).normalized()),
         "Tibia" + lettre: ("v",) + tuple(V((cote * ecart, -math.sin(h - k), -math.cos(h - k))).normalized()),
@@ -98,8 +108,9 @@ def jambe(cote: int, hanche: float, genou: float, ecart: float = 0.0,
 
 
 def jambes(hg: float, kg: float, hd: float, kd: float, ecart: float = 0.05,
-           talon_g: float = 0.0, talon_d: float = 0.0) -> dict:
-    return {**jambe(G, hg, kg, ecart, talon_g), **jambe(D, hd, kd, ecart, talon_d)}
+           talon_g: float = 0.0, talon_d: float = 0.0, pivot_g: float = 0.0,
+           pivot_d: float = 0.0) -> dict:
+    return {**jambe(G, hg, kg, ecart, talon_g, pivot_g), **jambe(D, hd, kd, ecart, talon_d, pivot_d)}
 
 
 def pose(*morceaux: dict, **os_: tuple) -> dict:
@@ -408,60 +419,89 @@ def toutes_les_animations() -> list:
 # Pour chaque coup : la duree du geste et le "moment du coup" viennent de
 # armes.gd. Les poses des cles tombent pile sur ces instants.
 
+def _corps_boxe(lacet: float, penche: float = 0.0, incline: float = 0.0) -> dict:
+    """Le tronc d'un boxeur : les hanches et les epaules tournent ensemble, la
+    tete reste tournee vers la cible et le menton est rentre."""
+    return dict(
+        Bassin=E(0, 0, lacet * 0.30),
+        Colonne=E(penche * 0.5, incline, lacet * 0.35),
+        Torse=E(penche * 0.5, 0, lacet * 0.35),
+        Tete=E(9 - penche * 0.3, 0, -lacet * 0.85),
+    )
+
+
+# La garde de boxe (droitier) : le pied gauche devant, le tronc tourne de 28 degres
+# vers la droite, le poing gauche devant, le droit pres du menton, les coudes rentres.
+GARDE_LACET = -28.0
+
+
+def _bras_garde(lacet: float, gauche_haut: float = 0.65, droit_haut: float = 0.80) -> dict:
+    return {**bras(G, (0.35, 0.30, -0.85), (0.05, 0.75, gauche_haut), lacet=lacet),
+            **bras(D, (0.20, -0.05, -0.95), (-0.25, 0.55, droit_haut), lacet=lacet)}
+
+
+def garde_boxe(souffle: float = 0.0) -> dict:
+    return pose(
+        jambes(16, 28, -12, 30, 0.09, 0, 12, -12, -42),
+        _bras_garde(GARDE_LACET), _corps_boxe(GARDE_LACET, 6 + souffle))
+
+
 def _attaques_poings() -> list:
-    pas_avant = jambes(24, 34, -16, 22, 0.08)
-    garde_haute = bras(G, (0.3, 0.3, -0.5), (0.0, 0.9, 0.5))
-    # 1. Direct du droit : le coup part de l'epaule, tout le corps tourne.
-    direct = [
-        cle(0.0, garde(0.0)),
-        cle(0.05, pose(jambes(14, 26, -12, 24, 0.08), garde_haute,
-                       bras(D, (0.5, -0.2, -0.7), (0.0, 0.4, 0.9)),
-                       Colonne=E(6, 0, -10), Torse=E(4, 0, -22), Tete=E(-6, 0, 18), Bassin=E(0, 0, -8))),
-        cle(0.115, pose(pas_avant, bras(G, (0.4, 0.0, -0.6), (-0.4, 0.5, 0.7)),
-                        bras(D, (-0.1, 0.9, 0.3), (-0.1, 1.0, 0.25)),
-                        Colonne=E(10, 0, 8), Torse=E(8, 0, 26), Tete=E(-10, 0, -22), Bassin=E(0, 0, 10))),
-        cle(0.18, pose(pas_avant, bras(G, (0.4, 0.0, -0.6), (-0.4, 0.5, 0.7)),
-                       bras(D, (-0.1, 0.9, 0.3), (-0.1, 1.0, 0.25)),
-                       Colonne=E(10, 0, 8), Torse=E(8, 0, 26), Tete=E(-10, 0, -22), Bassin=E(0, 0, 10))),
-        cle(0.3, garde(0.0)),
+    # 1. Direct du droit (le cross) : on charge un peu, puis la hanche et l'epaule
+    # tournent d'un bloc, le poing part tout droit, la jambe arriere pivote.
+    cross = [
+        cle(0.0, garde_boxe()),
+        cle(0.05, pose(jambes(10, 34, -10, 40, 0.09, 0, 14, -14, -50),
+                       bras(G, (0.30, 0.30, -0.85), (0.05, 0.75, 0.70), lacet=-40),
+                       bras(D, (0.30, -0.50, -0.80), (-0.10, 0.45, 0.85), lacet=-40),
+                       _corps_boxe(-40, 4)), deplace=(0.0, -0.04)),
+        cle(0.115, pose(jambes(30, 38, -22, 12, 0.09, 0, 38, 0, 16),
+                        bras(G, (0.25, 0.10, -0.95), (0.00, 0.50, 0.85), lacet=8),
+                        bras(D, (-0.05, 0.95, 0.30), (-0.05, 1.00, 0.28), lacet=8),
+                        _corps_boxe(8, 12)), deplace=(0.0, 0.10)),
+        cle(0.17, pose(jambes(30, 38, -22, 12, 0.09, 0, 38, 0, 16),
+                       bras(G, (0.25, 0.10, -0.95), (0.00, 0.50, 0.85), lacet=10),
+                       bras(D, (-0.05, 0.95, 0.30), (-0.05, 1.00, 0.28), lacet=10),
+                       _corps_boxe(10, 12)), deplace=(0.0, 0.10)),
+        cle(0.3, garde_boxe()),
     ]
-    # 2. Crochet du gauche : le poing arrive de cote, en arc.
+    # 2. Crochet du gauche : le coude monte a hauteur d'epaule, le poing decrit un
+    # arc de la gauche vers le centre, tout le tronc fouette vers la droite.
     crochet = [
-        cle(0.0, garde(0.0)),
-        cle(0.05, pose(jambes(12, 26, -10, 26, 0.09),
-                       bras(G, (1.0, -0.2, 0.2), (0.3, 0.6, 0.2)),
-                       bras(D, (0.4, 0.2, -0.6), (0.0, 0.8, 0.6)),
-                       Colonne=E(6, 0, 12), Torse=E(4, 0, 26), Tete=E(-6, 0, -18), Bassin=E(0, 0, 8))),
-        cle(0.115, pose(pas_avant,
-                        bras(G, (0.9, 0.4, 0.15), (-0.8, 0.9, 0.1)),
-                        bras(D, (0.4, 0.2, -0.6), (0.0, 0.8, 0.6)),
-                        Colonne=E(8, 0, -10), Torse=E(8, 0, -30), Tete=E(-8, 0, 26), Bassin=E(0, 0, -10))),
-        cle(0.18, pose(pas_avant,
-                       bras(G, (0.7, 0.5, 0.1), (-0.9, 0.7, 0.0)),
-                       bras(D, (0.4, 0.2, -0.6), (0.0, 0.8, 0.6)),
-                       Colonne=E(8, 0, -12), Torse=E(8, 0, -34), Tete=E(-8, 0, 28), Bassin=E(0, 0, -12))),
-        cle(0.3, garde(0.0)),
+        cle(0.0, garde_boxe()),
+        cle(0.05, pose(jambes(22, 42, -12, 28, 0.09, 0, 18, 10, -40),
+                       bras(G, (1.00, 0.00, 0.15), (0.45, 0.70, 0.15), lacet=4),
+                       bras(D, (0.20, -0.05, -0.95), (-0.25, 0.55, 0.80), lacet=4),
+                       _corps_boxe(4, 6)), deplace=(0.0, 0.02)),
+        cle(0.115, pose(jambes(30, 44, -14, 24, 0.09, 0, 24, -34, -30),
+                        bras(G, (0.75, 0.55, 0.15), (-0.25, 0.95, 0.00), lacet=0),
+                        bras(D, (0.10, 0.15, -0.95), (-0.35, 0.60, 0.75), lacet=-40),
+                        _corps_boxe(-44, 8)), deplace=(0.0, 0.08)),
+        cle(0.17, pose(jambes(30, 44, -14, 24, 0.09, 0, 24, -34, -30),
+                       bras(G, (0.60, 0.65, 0.10), (-0.45, 0.85, -0.05), lacet=0),
+                       bras(D, (0.10, 0.15, -0.95), (-0.35, 0.60, 0.75), lacet=-42),
+                       _corps_boxe(-48, 8)), deplace=(0.0, 0.08)),
+        cle(0.3, garde_boxe()),
     ]
-    # 3. Uppercut : on s'accroupit, puis tout le corps jaillit vers le haut.
+    # 3. Uppercut du droit : on plie les jambes, l'epaule droite plonge, puis les
+    # jambes poussent et le poing monte du hanche au menton, le corps decolle un peu.
     uppercut = [
-        cle(0.0, garde(0.0)),
-        cle(0.12, pose(jambes(52, 100, 30, 96, 0.12),
-                       bras(G, (0.4, 0.3, -0.4), (0.1, 0.9, 0.3)),
-                       bras(D, (0.5, -0.4, -0.9), (0.1, 0.3, -0.9)),
-                       Colonne=E(26, 0, -6), Torse=E(12, 0, -18), Tete=E(-26), Bassin=E(0, 0, -6))),
-        cle(0.24, pose(jambes(-8, 6, -14, 14, 0.07, 30, 40),
-                       bras(G, (0.5, -0.3, -0.7), (0.4, -0.2, -0.8)),
-                       bras(D, (0.1, 0.5, 0.9), (0.0, 0.2, 1.0)),
-                       Colonne=E(-8, 0, 8), Torse=E(-12, 0, 24), Tete=E(10, 0, -20), Bassin=E(0, 0, 8),
-                       traine=-10),
-            sol=False, haut=0.5),
-        cle(0.34, pose(jambes(14, 30, -6, 30, 0.1),
-                       bras(G, (0.5, 0.0, -0.7), (0.2, 0.6, -0.1)),
-                       bras(D, (0.1, 0.5, 0.8), (0.0, 0.5, 0.9)),
-                       Colonne=E(0, 0, 6), Torse=E(0, 0, 16), Tete=E(-4, 0, -12))),
-        cle(0.48, garde(0.0)),
+        cle(0.0, garde_boxe()),
+        cle(0.12, pose(jambes(34, 78, 6, 84, 0.12, 0, 0, -14, -38),
+                       bras(G, (0.35, 0.30, -0.85), (0.05, 0.75, 0.70), lacet=-36),
+                       bras(D, (0.30, -0.25, -0.95), (0.05, 0.45, -0.85), lacet=-36),
+                       _corps_boxe(-38, 20, -10)), deplace=(0.0, -0.03)),
+        cle(0.24, pose(jambes(6, 10, -8, 8, 0.07, 40, 40, 0, 10),
+                       bras(G, (0.50, -0.20, -0.75), (0.30, -0.10, -0.90), lacet=8),
+                       bras(D, (0.05, 0.80, -0.35), (0.00, 0.35, 0.90), lacet=8),
+                       _corps_boxe(10, -8, 8), traine=-8), sol=False, haut=0.15),
+        cle(0.33, pose(jambes(22, 34, -6, 26, 0.09, 0, 0, 0, 0),
+                       bras(G, (0.40, 0.20, -0.85), (0.05, 0.60, 0.70), lacet=4),
+                       bras(D, (0.05, 0.50, 0.75), (0.00, 0.40, 0.90), lacet=4),
+                       _corps_boxe(4, 4))),
+        cle(0.48, garde_boxe()),
     ]
-    return [("poings_1", 0.3, direct), ("poings_2", 0.3, crochet), ("poings_3", 0.48, uppercut)]
+    return [("poings_1", 0.3, cross), ("poings_2", 0.3, crochet), ("poings_3", 0.48, uppercut)]
 
 
 def _attaques_dague() -> list:

@@ -35,6 +35,9 @@ const ENCHAINEMENTS: Dictionary = {
 ## Le temps (secondes) pour fondre d'un geste dans le suivant.
 const FONDU: Dictionary = {"atterrissage": 0.15, "touche": 0.1, "releve": 0.15}
 const FONDU_PAR_DEFAUT: float = 0.12
+## Le fondu entre deux coups (court : le coup doit rester sec).
+const FONDU_COUP: float = 0.07
+const ARMES: Array[String] = ["poings", "dague", "katana", "lance"]
 
 
 func _init() -> void:
@@ -60,6 +63,14 @@ func _init() -> void:
 		if suite != "":
 			machine.add_transition(nom, suite, _transition(true, FONDU.get(nom, FONDU_PAR_DEFAUT)))
 
+	# Les coups s'enchainent en douceur : de la garde (« sol ») vers un coup, et d'un
+	# coup au suivant du combo (1 -> 2 -> 3 -> 1). Sans ces flèches, la pose sauterait.
+	for arme: String in ARMES:
+		for numero: int in range(1, 4):
+			var suivant: String = "%s_%d" % [arme, numero % 3 + 1]
+			machine.add_transition("sol", "%s_%d" % [arme, numero], _transition(false, FONDU_COUP, false))
+			machine.add_transition("%s_%d" % [arme, numero], suivant, _transition(false, FONDU_COUP, false))
+
 	var erreur: Error = ResourceSaver.save(machine, SORTIE)
 	print("Arbre d'animation écrit dans ", SORTIE, " (code ", erreur, ")")
 	quit()
@@ -73,10 +84,14 @@ func _animation(nom: String) -> AnimationNodeAnimation:
 
 # Une flèche entre deux cases. `automatique` : elle se prend toute seule à la fin
 # de l'animation. `fondu` : la durée du mélange entre les deux gestes.
-func _transition(automatique: bool, fondu: float) -> AnimationNodeStateMachineTransition:
+func _transition(automatique: bool, fondu: float, auto_avance: bool = true) -> AnimationNodeStateMachineTransition:
 	var transition: AnimationNodeStateMachineTransition = AnimationNodeStateMachineTransition.new()
 	transition.xfade_time = fondu
-	transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	# Une flèche « manuelle » ne se prend que quand le script le demande (travel).
+	if auto_avance:
+		transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	else:
+		transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
 	if automatique:
 		transition.switch_mode = AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END
 	return transition

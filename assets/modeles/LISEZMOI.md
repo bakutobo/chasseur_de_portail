@@ -174,3 +174,9 @@ Chaque créature a les 8 mêmes animations, et le script Godot `scenes/ennemis/c
 Les images sont dans `apercus/monstres/` : `rodeur.png` montre la créature sous quatre angles, `rodeur_attaque.png` les poses d'une animation de gauche à droite.
 
 Comme pour le héros, ces créatures sont un premier jet : les formes sont simples, et le style dessin animé des images n'existe pas encore dans Godot. Les premiers endroits à retoucher : la tête du Rôdeur, les mains du Mage, les articulations (des boules cachent les coudes et les genoux).
+
+## Mains et coups de poing
+
+- La main (`heros.py`, `_main`) a quatre doigts enroulés autour du manche, un pouce par-dessus et une manchette en cuir au poignet : elle est fermée dans toutes les animations.
+- Les coups de poing (`animations.py`, `_attaques_poings`) forment un vrai enchaînement de boxe : garde de boxeur, direct du droit, crochet du gauche, uppercut du droit. Hanches et épaules tournent avec le coup (`lacet`) et le pied arrière pivote (`pivot`).
+- Dans Godot, les coups d'un même combo se fondent l'un dans l'autre (voir `fabriquer_arbre_animation.gd`).

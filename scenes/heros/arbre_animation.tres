@@ -170,6 +170,78 @@ xfade_time = 0.12
 switch_mode = 2
 advance_mode = 2
 
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_o86xu"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_jbp3e"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_vn5xd"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_raj0t"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_xdmux"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_q8mqe"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_afp75"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_x7q1u"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_4jtph"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_1tbk3"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_aipn1"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_yqkss"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_8i2sj"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_vwxt8"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_1l71n"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_0ivgo"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_itehd"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_txh58"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_7eyak"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_1rhpm"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_l86vf"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_o8c0y"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_jcrf3"]
+xfade_time = 0.07
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_461x6"]
+xfade_time = 0.07
+
 [resource]
 states/atterrissage/node = SubResource("AnimationNodeAnimation_403yh")
 states/atterrissage/position = Vector2(300, -20)
@@ -213,4 +285,4 @@ states/sol/node = SubResource("AnimationNodeBlendSpace1D_cifwa")
 states/sol/position = Vector2(0, 0)
 states/touche/node = SubResource("AnimationNodeAnimation_4mk24")
 states/touche/position = Vector2(300, 260)
-transitions = ["Start", "sol", SubResource("AnimationNodeStateMachineTransition_ub0p4"), "saut", "chute", SubResource("AnimationNodeStateMachineTransition_xnmx7"), "atterrissage", "sol", SubResource("AnimationNodeStateMachineTransition_tmioc"), "esquive", "sol", SubResource("AnimationNodeStateMachineTransition_ifvcs"), "touche", "sol", SubResource("AnimationNodeStateMachineTransition_g6ny0"), "releve", "sol", SubResource("AnimationNodeStateMachineTransition_2mvuq"), "poings_1", "sol", SubResource("AnimationNodeStateMachineTransition_2n0hw"), "poings_2", "sol", SubResource("AnimationNodeStateMachineTransition_3vasr"), "poings_3", "sol", SubResource("AnimationNodeStateMachineTransition_bwa4c"), "dague_1", "sol", SubResource("AnimationNodeStateMachineTransition_vg8s3"), "dague_2", "sol", SubResource("AnimationNodeStateMachineTransition_825ki"), "dague_3", "sol", SubResource("AnimationNodeStateMachineTransition_3ml1q"), "katana_1", "sol", SubResource("AnimationNodeStateMachineTransition_isqhm"), "katana_2", "sol", SubResource("AnimationNodeStateMachineTransition_chi4e"), "katana_3", "sol", SubResource("AnimationNodeStateMachineTransition_finwq"), "lance_1", "sol", SubResource("AnimationNodeStateMachineTransition_vc6fa"), "lance_2", "sol", SubResource("AnimationNodeStateMachineTransition_3iebw"), "lance_3", "sol", SubResource("AnimationNodeStateMachineTransition_gtbb8")]
+transitions = ["Start", "sol", SubResource("AnimationNodeStateMachineTransition_ub0p4"), "saut", "chute", SubResource("AnimationNodeStateMachineTransition_xnmx7"), "atterrissage", "sol", SubResource("AnimationNodeStateMachineTransition_tmioc"), "esquive", "sol", SubResource("AnimationNodeStateMachineTransition_ifvcs"), "touche", "sol", SubResource("AnimationNodeStateMachineTransition_g6ny0"), "releve", "sol", SubResource("AnimationNodeStateMachineTransition_2mvuq"), "poings_1", "sol", SubResource("AnimationNodeStateMachineTransition_2n0hw"), "poings_2", "sol", SubResource("AnimationNodeStateMachineTransition_3vasr"), "poings_3", "sol", SubResource("AnimationNodeStateMachineTransition_bwa4c"), "dague_1", "sol", SubResource("AnimationNodeStateMachineTransition_vg8s3"), "dague_2", "sol", SubResource("AnimationNodeStateMachineTransition_825ki"), "dague_3", "sol", SubResource("AnimationNodeStateMachineTransition_3ml1q"), "katana_1", "sol", SubResource("AnimationNodeStateMachineTransition_isqhm"), "katana_2", "sol", SubResource("AnimationNodeStateMachineTransition_chi4e"), "katana_3", "sol", SubResource("AnimationNodeStateMachineTransition_finwq"), "lance_1", "sol", SubResource("AnimationNodeStateMachineTransition_vc6fa"), "lance_2", "sol", SubResource("AnimationNodeStateMachineTransition_3iebw"), "lance_3", "sol", SubResource("AnimationNodeStateMachineTransition_gtbb8"), "sol", "poings_1", SubResource("AnimationNodeStateMachineTransition_o86xu"), "poings_1", "poings_2", SubResource("AnimationNodeStateMachineTransition_jbp3e"), "sol", "poings_2", SubResource("AnimationNodeStateMachineTransition_vn5xd"), "poings_2", "poings_3", SubResource("AnimationNodeStateMachineTransition_raj0t"), "sol", "poings_3", SubResource("AnimationNodeStateMachineTransition_xdmux"), "poings_3", "poings_1", SubResource("AnimationNodeStateMachineTransition_q8mqe"), "sol", "dague_1", SubResource("AnimationNodeStateMachineTransition_afp75"), "dague_1", "dague_2", SubResource("AnimationNodeStateMachineTransition_x7q1u"), "sol", "dague_2", SubResource("AnimationNodeStateMachineTransition_4jtph"), "dague_2", "dague_3", SubResource("AnimationNodeStateMachineTransition_1tbk3"), "sol", "dague_3", SubResource("AnimationNodeStateMachineTransition_aipn1"), "dague_3", "dague_1", SubResource("AnimationNodeStateMachineTransition_yqkss"), "sol", "katana_1", SubResource("AnimationNodeStateMachineTransition_8i2sj"), "katana_1", "katana_2", SubResource("AnimationNodeStateMachineTransition_vwxt8"), "sol", "katana_2", SubResource("AnimationNodeStateMachineTransition_1l71n"), "katana_2", "katana_3", SubResource("AnimationNodeStateMachineTransition_0ivgo"), "sol", "katana_3", SubResource("AnimationNodeStateMachineTransition_itehd"), "katana_3", "katana_1", SubResource("AnimationNodeStateMachineTransition_txh58"), "sol", "lance_1", SubResource("AnimationNodeStateMachineTransition_7eyak"), "lance_1", "lance_2", SubResource("AnimationNodeStateMachineTransition_1rhpm"), "sol", "lance_2", SubResource("AnimationNodeStateMachineTransition_l86vf"), "lance_2", "lance_3", SubResource("AnimationNodeStateMachineTransition_o8c0y"), "sol", "lance_3", SubResource("AnimationNodeStateMachineTransition_jcrf3"), "lance_3", "lance_1", SubResource("AnimationNodeStateMachineTransition_461x6")]
