@@ -1,0 +1,481 @@
+extends Ennemi
+class_name Creature
+## Creature : le « cerveau » commun des créatures (Rôdeur, Ombre rapide, Colosse, Mage).
+##
+## `Ennemi` (ennemi.gd) sait ENCAISSER : perdre des PV, reculer, être sonné.
+## Ce script ajoute tout ce qu'il faut pour ATTAQUER : choisir une cible, la
+## rejoindre en contournant les obstacles, prévenir, frapper, mourir.
+##
+## Le cerveau est une « machine à états ». La créature est toujours dans UN
+## seul état, et chaque état a sa propre petite fonction :
+##
+##     APPARITION    elle sort du portail (0,7 s)
+##          ↓
+##     POURSUITE     elle marche vers sa cible  ←──────────────┐
+##          ↓  (la cible est à portée)                         │
+##     PREPARATION   elle s'arrête, devient rouge, affiche « ! » │
+##          ↓  (fin de l'avertissement)                        │
+##     ATTAQUE       le coup part, puis elle se replace ───────┘
+##
+##     ETOURDIE      de n'importe où, si elle est sonnée ; puis retour à POURSUITE
+##     MORTE         de n'importe où, à 0 PV ; elle tombe puis disparaît
+##
+## Pour changer d'état, on appelle toujours `_changer_etat` : c'est le seul
+## endroit qui lance les animations et remet le chrono de l'état à zéro.
+##
+## La PREPARATION est le moment de contrer ou d'esquiver. La créature ne
+## tourne plus pendant ce temps : on peut passer dans son dos, ou s'éloigner
+## pour que le coup rate.
+##
+## Chaque créature a sa scène et un petit script qui commence par
+## `extends Creature`. Elle règle ses chiffres dans l'inspecteur (PV, dégâts,
+## vitesse...) et peut réécrire trois fonctions : `_frapper`,
+## `_vitesse_de_poursuite` et `_pendant_attaque`. Le Rôdeur est l'exemple le
+## plus court.
+##
+## La scène d'une créature doit contenir : `Collision`, `Modele/Glb` (le
+## modèle .glb avec son AnimationPlayer), `Navigation` (un NavigationAgent3D)
+## et `Alerte` (un Label3D « ! »).
+
+enum Etat { APPARITION, POURSUITE, PREPARATION, ATTAQUE, ETOURDIE, MORTE }
+
+const SCENE_TRACE: PackedScene = preload("res://scenes/effets/trace_coup/trace_coup.tscn")
+const SCENE_IMPACT: PackedScene = preload("res://scenes/effets/impact/impact.tscn")
+
+## Le choix de la cible (cahier des charges, « Le comportement des créatures »).
+const DELAI_CHOIX_CIBLE: float = 0.6
+## Le héros est « un peu prioritaire » : sa distance compte pour 80 %.
+const PRIORITE_HEROS: float = 0.8
+## Après un coup, elle attend entre 1,5 et 2,5 secondes avant d'en préparer un autre.
+const PAUSE_MIN: float = 1.5
+const PAUSE_MAX: float = 2.5
+
+## Le coup touche à cet instant de l'animation `attaque` (voir animations_monstres.py).
+const MOMENT_TOUCHE: float = 0.07
+## Elle prépare son coup quand la cible est à cette part de sa portée.
+const PART_PORTEE_POUR_PREPARER: float = 0.85
+## Elle s'arrête d'avancer quand la cible est à cette part de sa portée.
+const PART_PORTEE_POUR_S_ARRETER: float = 0.7
+## Largeur du coup de base (même sens que dans `ZonesTouche.cone`).
+const OUVERTURE_COUP: float = 0.2
+
+## La sortie du portail.
+const DUREE_APPARITION: float = 0.7
+const VITESSE_SORTIE: float = 3.5
+const TAILLE_AU_DEPART: float = 0.2
+
+## Déplacement.
+const VITESSE_ROTATION: float = 8.0
+## On redemande le chemin toutes les 0,25 s (pas à chaque image : inutile).
+const DELAI_CHEMIN: float = 0.25
+## Au-delà de sa portée + cette marge, elle regarde son chemin ; en dessous, sa cible.
+const MARGE_REGARD: float = 3.0
+## La force avec laquelle deux créatures trop proches se repoussent.
+const FORCE_ECART: float = 4.0
+## Sous cette vitesse, elle joue l'animation de repos.
+const VITESSE_MINIMALE: float = 0.3
+
+## Ce qui se voit.
+const FONDU_ANIMATION: float = 0.12
+const DUREE_FLASH: float = 0.12
+const DUREE_SURSAUT: float = 0.25
+const COULEUR_FLASH: Color = Color(1.0, 1.0, 1.0, 0.85)
+const COULEUR_ALERTE: Color = Color("ff3020")
+const OPACITE_ALERTE: float = 0.55
+const VITESSE_PULSATION: float = 26.0
+const DEBUT_ANNEAU: float = 0.8
+const HAUTEUR_IMPACT: float = 1.0
+
+## La mort : elle reste au sol un moment, puis rétrécit et disparaît.
+const DELAI_DISPARITION: float = 1.4
+const DUREE_DISPARITION: float = 0.45
+const ETINCELLES_DISPARITION: int = 14
+const COULEUR_DISPARITION: Color = Color("8a5cff")
+
+## Les élites (cahier des charges, « Les créatures »).
+const ELITE_TAILLE: float = 1.3
+const ELITE_VIE: float = 2.6
+const ELITE_DEGATS: float = 1.5
+const ELITE_EXPERIENCE: int = 4
+const ELITE_OPACITE: float = 0.22
+
+@export_group("Chiffres du cahier des charges")
+## Les PV retirés au héros par un coup.
+@export var degats: int = 15
+## Vitesse de marche, en mètres par seconde.
+@export var vitesse: float = 3.0
+## À quelle distance son coup touche.
+@export var portee_attaque: float = 2.0
+## Combien de temps elle prévient avant de frapper (rouge + « ! »).
+@export var duree_avertissement: float = 0.6
+## L'expérience donnée au héros quand elle meurt (servira à l'étape de la progression).
+@export var experience: int = 1
+
+@export_group("Réglages")
+## La vitesse à laquelle le héros est repoussé par son coup.
+@export var recul_du_coup: float = 6.0
+## Combien de temps dure le geste du coup, après l'avertissement.
+@export var duree_attaque: float = 0.5
+## Vrai : elle continue de viser sa cible pendant l'avertissement (le Mage).
+@export var vise_pendant_preparation: bool = false
+## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
+@export var rayon: float = 0.5
+## À cette vitesse de marche, l'animation de marche est jouée à sa vitesse normale.
+@export var vitesse_de_l_animation: float = 3.0
+
+## L'état en cours de la machine à états.
+var etat: Etat = Etat.POURSUITE
+## Celui qu'elle poursuit (le héros, plus tard une ombre). `null` = personne.
+var cible: Node3D = null
+var est_elite: bool = false
+
+var _temps_etat: float = 0.0          # Depuis combien de temps elle est dans cet état.
+var _temps_avant_choix: float = 0.0   # Avant de rechoisir sa cible.
+var _temps_avant_chemin: float = 0.0  # Avant de redemander son chemin.
+var _pause_attaque: float = 0.0       # Avant de pouvoir préparer un nouveau coup.
+var _a_frappe: bool = false           # Le coup de cette attaque est-il déjà parti ?
+var _temps_flash: float = 0.0
+var _temps_sursaut: float = 0.0       # Elle sursaute un instant quand elle est touchée.
+var _direction_sortie: Vector3 = Vector3.ZERO
+var _est_en_disparition: bool = false
+var _taille: float = 1.0
+# Un voile de couleur posé par-dessus le modèle : blanc quand elle est touchée,
+# rouge quand elle va frapper.
+var _voile: StandardMaterial3D = null
+
+@onready var _modele: Node3D = $Modele
+@onready var _animation: AnimationPlayer = $Modele/Glb/AnimationPlayer
+@onready var _navigation: NavigationAgent3D = $Navigation
+@onready var _alerte: Label3D = $Alerte
+
+
+func _ready() -> void:
+	super()  # Fait d'abord le `_ready` d'Ennemi (remplit les points de vie).
+	_voile = StandardMaterial3D.new()
+	_voile.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_voile.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_voile.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+	for maillage: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
+		maillage.material_overlay = _voile
+	_alerte.visible = false
+	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
+	_jouer(&"repos")
+
+
+func _process(delta: float) -> void:
+	_temps_flash = maxf(0.0, _temps_flash - delta)
+	_voile.albedo_color = _couleur_du_voile()
+
+
+# --- Ce que les autres peuvent demander ------------------------------------
+
+## Fait sortir la créature d'un portail : elle avance vers `direction` en grandissant.
+## À appeler juste après l'avoir ajoutée à la scène.
+func apparaitre(direction: Vector3) -> void:
+	_direction_sortie = _a_plat(direction)
+	if not _direction_sortie.is_zero_approx():
+		_direction_sortie = _direction_sortie.normalized()
+		rotation.y = atan2(-_direction_sortie.x, -_direction_sortie.z)
+	_changer_etat(Etat.APPARITION)
+	_modele.scale = Vector3.ONE * TAILLE_AU_DEPART * _taille
+	var grandir: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	grandir.tween_property(_modele, "scale", Vector3.ONE * _taille, DUREE_APPARITION * 0.8)
+
+
+## Rend la créature plus solide et plus forte (salles suivantes d'un donjon, difficulté).
+## À appeler après l'avoir ajoutée à la scène.
+func renforcer(facteur_vie: float, facteur_degats: float) -> void:
+	points_de_vie_max = maxi(1, roundi(points_de_vie_max * facteur_vie))
+	points_de_vie = points_de_vie_max
+	degats = maxi(1, roundi(degats * facteur_degats))
+
+
+## Transforme la créature en élite : plus grosse, voilée de rouge, 2,6 fois plus
+## de PV, et elle frappe 1,5 fois plus fort.
+func devenir_elite() -> void:
+	est_elite = true
+	_taille = ELITE_TAILLE
+	_modele.scale = Vector3.ONE * _taille
+	experience *= ELITE_EXPERIENCE
+	renforcer(ELITE_VIE, ELITE_DEGATS)
+
+
+# --- La machine à états (appelée à chaque image par Ennemi) ----------------
+
+func _agir(delta: float) -> void:
+	vitesse_voulue = Vector3.ZERO
+	_temps_etat += delta
+	_pause_attaque = maxf(0.0, _pause_attaque - delta)
+
+	if etat != Etat.MORTE and etat != Etat.ETOURDIE and est_etourdi:
+		_changer_etat(Etat.ETOURDIE)
+
+	match etat:
+		Etat.APPARITION:
+			_agir_en_apparition()
+		Etat.POURSUITE:
+			_agir_en_poursuite(delta)
+		Etat.PREPARATION:
+			_agir_en_preparation(delta)
+		Etat.ATTAQUE:
+			_agir_en_attaque(delta)
+		Etat.ETOURDIE:
+			if not est_etourdi:
+				_changer_etat(Etat.POURSUITE)
+		Etat.MORTE:
+			_agir_morte()
+
+	if etat != Etat.MORTE and etat != Etat.APPARITION:
+		vitesse_voulue += _ecart_avec_les_autres()
+
+
+# Le seul endroit où l'état change. Il lance l'animation du nouvel état.
+func _changer_etat(nouvel_etat: Etat) -> void:
+	etat = nouvel_etat
+	_temps_etat = 0.0
+	_alerte.visible = etat == Etat.PREPARATION
+	match etat:
+		Etat.APPARITION:
+			_jouer(&"apparition")
+		Etat.POURSUITE:
+			_jouer(&"repos")
+		Etat.PREPARATION:
+			# L'animation est accélérée ou ralentie pour durer pile l'avertissement.
+			var duree: float = _animation.get_animation(&"preparation").length
+			_jouer(&"preparation", duree / maxf(0.05, duree_avertissement))
+		Etat.ATTAQUE:
+			_a_frappe = false
+			_jouer(&"attaque")
+		Etat.ETOURDIE:
+			_jouer(&"etourdi")
+		Etat.MORTE:
+			_jouer(&"mort")
+
+
+func _agir_en_apparition() -> void:
+	vitesse_voulue = _direction_sortie * VITESSE_SORTIE
+	if _temps_etat >= DUREE_APPARITION:
+		_changer_etat(Etat.POURSUITE)
+
+
+func _agir_en_poursuite(delta: float) -> void:
+	if _temps_sursaut > 0.0:
+		_temps_sursaut -= delta
+		return  # Elle vient d'être touchée : elle marque un temps d'arrêt.
+
+	_temps_avant_choix -= delta
+	if _temps_avant_choix <= 0.0 or not is_instance_valid(cible):
+		_temps_avant_choix = DELAI_CHOIX_CIBLE
+		cible = _choisir_cible()
+	if cible == null:
+		_jouer(&"repos")
+		return
+
+	var vers_cible: Vector3 = _a_plat(cible.global_position - global_position)
+	var distance: float = vers_cible.length()
+
+	if distance <= portee_attaque * PART_PORTEE_POUR_PREPARER and _pause_attaque <= 0.0:
+		_tourner_vers(vers_cible, 1.0)  # Elle fait face d'un coup, puis ne tourne plus.
+		_changer_etat(Etat.PREPARATION)
+		return
+
+	_temps_avant_chemin -= delta
+	vitesse_voulue = _vitesse_de_poursuite(vers_cible, distance)
+
+	# De loin, elle regarde où elle va. De près, elle regarde sa cible.
+	var regarde_son_chemin: bool = distance > portee_attaque + MARGE_REGARD \
+			and vitesse_voulue.length() > VITESSE_MINIMALE
+	_tourner_vers(vitesse_voulue if regarde_son_chemin else vers_cible, VITESSE_ROTATION * delta)
+
+	if vitesse_voulue.length() > VITESSE_MINIMALE:
+		_jouer(&"marche", vitesse_voulue.length() / vitesse_de_l_animation)
+	else:
+		_jouer(&"repos")
+
+
+func _agir_en_preparation(delta: float) -> void:
+	if vise_pendant_preparation and is_instance_valid(cible):
+		_tourner_vers(_a_plat(cible.global_position - global_position), VITESSE_ROTATION * delta)
+	if _temps_etat >= duree_avertissement:
+		_changer_etat(Etat.ATTAQUE)
+
+
+func _agir_en_attaque(delta: float) -> void:
+	_pendant_attaque(delta)
+	if not _a_frappe and _temps_etat >= MOMENT_TOUCHE:
+		_a_frappe = true
+		_frapper()
+	if _temps_etat >= duree_attaque:
+		_pause_attaque = randf_range(PAUSE_MIN, PAUSE_MAX)
+		_changer_etat(Etat.POURSUITE)
+
+
+func _agir_morte() -> void:
+	if _temps_etat >= DELAI_DISPARITION and not _est_en_disparition:
+		_est_en_disparition = true
+		_creer_impact(COULEUR_DISPARITION, ETINCELLES_DISPARITION)
+		var retrecir: Tween = create_tween()
+		retrecir.tween_property(_modele, "scale", Vector3.ONE * 0.01, DUREE_DISPARITION)
+		retrecir.tween_callback(queue_free)
+
+
+# --- À réécrire dans une créature si elle fait autrement -------------------
+
+## Le coup. Par défaut : une part de tarte devant elle, de la longueur de sa portée.
+func _frapper() -> void:
+	_montrer_trace(portee_attaque, OUVERTURE_COUP)
+	_blesser(ZonesTouche.cone(get_world_3d(), global_position, direction_regard(),
+			portee_attaque, OUVERTURE_COUP, ZonesTouche.MASQUE_HEROS))
+
+
+## La vitesse qu'elle veut avoir pendant la poursuite. Par défaut : elle suit
+## son chemin vers la cible, et s'arrête quand elle est assez près.
+func _vitesse_de_poursuite(_vers_cible: Vector3, distance: float) -> Vector3:
+	if distance <= portee_attaque * PART_PORTEE_POUR_S_ARRETER:
+		return Vector3.ZERO
+	return _direction_vers(cible.global_position) * vitesse
+
+
+## Appelé à chaque image pendant l'état ATTAQUE (le bond du Rôdeur, par exemple).
+func _pendant_attaque(_delta: float) -> void:
+	pass
+
+
+# --- Réactions aux coups reçus (appelées par Ennemi) -----------------------
+
+func _quand_blesse(_coup: Coup) -> void:
+	_temps_flash = DUREE_FLASH
+	# Elle ne sursaute que pendant la poursuite : un coup ne casse pas son
+	# attaque. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut).
+	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi:
+		_temps_sursaut = DUREE_SURSAUT
+		_animation.speed_scale = 1.0
+		_animation.play(&"touche", FONDU_ANIMATION * 0.5)
+
+
+func _quand_mort(_coup: Coup) -> void:
+	_changer_etat(Etat.MORTE)
+	# Plus personne ne peut la toucher ni la viser, mais elle reste posée sur le sol.
+	collision_layer = 0
+	remove_from_group(&"ennemis")
+	Evenements.ennemi_tue.emit(self)
+
+
+# --- Outils pour les créatures ---------------------------------------------
+
+## Envoie la fiche du coup à chaque cible de la liste.
+func _blesser(cibles: Array[Node3D], multiplicateur: float = 1.0) -> void:
+	for touche: Node3D in cibles:
+		if not touche.has_method("recevoir_coup"):
+			continue
+		var coup: Coup = Coup.new()
+		coup.degats = maxi(1, roundi(degats * multiplicateur))
+		coup.direction = _a_plat(touche.global_position - global_position).normalized()
+		if coup.direction.is_zero_approx():
+			coup.direction = direction_regard()
+		coup.force_recul = recul_du_coup
+		coup.attaquant = self
+		touche.recevoir_coup(coup)
+
+
+## Dessine au sol la zone du coup (la même forme que celle qui blesse).
+func _montrer_trace(portee: float, ouverture: float, debut: float = TraceCoup.DEBUT_CONE) -> void:
+	var trace: TraceCoup = SCENE_TRACE.instantiate()
+	add_child(trace)
+	trace.global_transform = Transform3D(Basis.looking_at(direction_regard(), Vector3.UP), global_position)
+	trace.montrer_cone(portee, ouverture, COULEUR_ALERTE, debut)
+
+
+## La direction à prendre pour aller à `destination` en contournant les
+## obstacles. Le nœud `Navigation` calcule le chemin sur le « navmesh » de la
+## zone (la carte des endroits où l'on peut marcher). S'il n'y a pas de carte,
+## ou si la destination est hors de la carte, elle va tout droit.
+func _direction_vers(destination: Vector3) -> Vector3:
+	if _temps_avant_chemin <= 0.0:
+		_temps_avant_chemin = DELAI_CHEMIN
+		_navigation.target_position = destination
+	var etape: Vector3 = _navigation.get_next_path_position()
+	var fleche: Vector3 = _a_plat(etape - global_position)
+	if not _navigation.is_target_reachable() or fleche.length() < 0.05:
+		fleche = _a_plat(destination - global_position)
+	if fleche.length() < 0.001:
+		return Vector3.ZERO
+	return fleche.normalized()
+
+
+## Se tourne vers `fleche`. `part` : 1 = d'un seul coup, moins = en douceur.
+func _tourner_vers(fleche: Vector3, part: float) -> void:
+	if fleche.length() < 0.001:
+		return
+	var angle_voulu: float = atan2(-fleche.x, -fleche.z)
+	rotation.y = lerp_angle(rotation.y, angle_voulu, minf(1.0, part))
+
+
+## Joue une animation, sans la relancer si elle joue déjà.
+func _jouer(nom: StringName, vitesse_de_lecture: float = 1.0) -> void:
+	_animation.speed_scale = vitesse_de_lecture
+	if _animation.current_animation != nom:
+		_animation.play(nom, FONDU_ANIMATION)
+
+
+## Couche une flèche sur le sol (on oublie la hauteur).
+func _a_plat(fleche: Vector3) -> Vector3:
+	return Vector3(fleche.x, 0.0, fleche.z)
+
+
+func _creer_impact(couleur: Color, nombre: int) -> void:
+	var impact: Impact = SCENE_IMPACT.instantiate()
+	add_child(impact)
+	impact.global_position = global_position + Vector3.UP * HAUTEUR_IMPACT
+	impact.lancer(couleur, nombre)
+
+
+# --- Privé -----------------------------------------------------------------
+
+# La cible la plus proche parmi le héros et les ombres alliées (le groupe
+# `ombres` est encore vide : il servira à l'étape de l'armée d'ombres).
+func _choisir_cible() -> Node3D:
+	var meilleure: Node3D = null
+	var meilleure_distance: float = INF
+	var candidats: Array[Node] = get_tree().get_nodes_in_group(&"heros")
+	candidats.append_array(get_tree().get_nodes_in_group(&"ombres"))
+	for candidat: Node in candidats:
+		var corps: Node3D = candidat as Node3D
+		if corps == null or corps.get("est_mort") == true:
+			continue
+		var distance: float = global_position.distance_to(corps.global_position)
+		if corps.is_in_group(&"heros"):
+			distance *= PRIORITE_HEROS
+		if distance < meilleure_distance:
+			meilleure = corps
+			meilleure_distance = distance
+	return meilleure
+
+
+# Les créatures se poussent entre elles pour ne pas se superposer : chaque
+# voisine trop proche ajoute une petite poussée qui l'éloigne.
+func _ecart_avec_les_autres() -> Vector3:
+	var poussee: Vector3 = Vector3.ZERO
+	for voisine: Node in get_tree().get_nodes_in_group(&"ennemis"):
+		var autre: Creature = voisine as Creature
+		if autre == null or autre == self:
+			continue
+		var ecart: Vector3 = _a_plat(global_position - autre.global_position)
+		var distance_voulue: float = rayon + autre.rayon
+		var distance: float = ecart.length()
+		if distance < distance_voulue and distance > 0.001:
+			poussee += ecart / distance * (distance_voulue - distance) / distance_voulue
+	return poussee * FORCE_ECART
+
+
+func _couleur_du_voile() -> Color:
+	if _temps_flash > 0.0:
+		return COULEUR_FLASH
+	if etat == Etat.PREPARATION:
+		# De plus en plus rouge, en clignotant, jusqu'au coup.
+		var avancement: float = clampf(_temps_etat / maxf(0.05, duree_avertissement), 0.0, 1.0)
+		var pulsation: float = 0.75 + 0.25 * sin(_temps_etat * VITESSE_PULSATION)
+		return Color(COULEUR_ALERTE, OPACITE_ALERTE * avancement * pulsation + 0.12)
+	if est_elite and etat != Etat.MORTE:
+		return Color(COULEUR_ALERTE, ELITE_OPACITE)
+	return Color(1.0, 1.0, 1.0, 0.0)

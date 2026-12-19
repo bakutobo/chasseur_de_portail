@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/ombre_rapide/ombre_rapide.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/monstres/ombre_rapide.glb" id="2_modele"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 0.4
+height = 1.8
+
+[node name="OmbreRapide" type="CharacterBody3D" groups=["ennemis"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+points_de_vie_max = 2
+degats = 10
+vitesse = 7.5
+portee_attaque = 1.8
+duree_avertissement = 0.35
+experience = 1
+recul_du_coup = 4.0
+duree_attaque = 0.42
+rayon = 0.45
+vitesse_de_l_animation = 7.5
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Modele" type="Node3D" parent="."]
+
+[node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
+transform = Transform3D(-1.15, 0, 0, 0, 1.15, 0, 0, 0, -1.15, 0, 0, 0)
+
+[node name="Navigation" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.0
+
+[node name="Alerte" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+visible = false
+pixel_size = 0.01
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.19, 0.13, 1)
+text = "!"
+font_size = 96
+outline_size = 24

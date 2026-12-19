@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/zones/portail_zone/portail_zone.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/effets/portail/portail.tscn" id="2_portail"]
+
+[sub_resource type="CylinderShape3D" id="Cylindre_detection"]
+radius = 0.9
+height = 3.0
+
+[node name="PortailZone" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Visuel" parent="." instance=ExtResource("2_portail")]
+rayon = 1.5
+couleur = Color(0.25, 0.6, 1, 1)
+
+[node name="Detection" type="Area3D" parent="."]
+collision_layer = 64
+collision_mask = 2
+
+[node name="Collision" type="CollisionShape3D" parent="Detection"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("Cylindre_detection")
+
+[node name="Etiquette" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
+pixel_size = 0.008
+billboard = 1
+text = "Portail"
+font_size = 64
+outline_size = 16
+
+[connection signal="body_entered" from="Detection" to="." method="_on_detection_body_entered"]

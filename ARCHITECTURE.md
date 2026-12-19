@@ -14,10 +14,10 @@ chasseur_de_portail/
 │   └── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
-│   ├── zones/             Un sous-dossier par zone (salle_test, qg, donjons)
+│   ├── zones/             Un sous-dossier par zone (salle_test, arene_test, qg, donjons) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
-│   ├── ennemis/           ennemi.gd (la base commune) et un sous-dossier par créature
-│   └── effets/            Traînées de coup, étincelles, onde de lame, chiffres et mots volants
+│   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), un sous-dossier par créature, portail_creatures
+│   └── effets/            Traînées de coup, étincelles, onde de lame, chiffres et mots volants, image du portail
 ├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
 │   └── combat/            Les fiches du combat : coups, armes, zones de touche
@@ -60,6 +60,10 @@ Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 ```
 
 `salle_test` est la salle grise pour essayer le héros. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
+
+`arene_test` est l'arène où les créatures sortent d'un portail, vague après vague. On y entre par le portail bleu de `salle_test`.
+
+**Passer d'une zone à l'autre en marchant :** on pose un `PortailZone` (`scenes/zones/portail_zone/`) dans la zone, et on choisit la zone d'arrivée dans l'inspecteur. Quand le héros entre dedans, il appelle `Partie.changer_zone`.
 
 ## 3. Les autoloads
 
@@ -201,7 +205,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 
-**Toute créature commence par `extends Ennemi`.** Elle hérite de `recevoir_coup` et n'écrit que ce qui lui est propre, dans `_agir`, `_quand_blesse` et `_quand_mort`. Le mannequin (`scenes/ennemis/mannequin/`) est l'exemple le plus court.
+**Tout ce qui se fait frapper commence par `extends Ennemi`.** Il hérite de `recevoir_coup` et n'écrit que ce qui lui est propre, dans `_agir`, `_quand_blesse` et `_quand_mort`. Le mannequin (`scenes/ennemis/mannequin/`) est l'exemple le plus court. Les vraies créatures écrivent `extends Creature`, qui ajoute l'attaque (voir « Les créatures » plus bas).
 
 Le héros aussi a une fonction `recevoir_coup` : une créature le frappe exactement de la même façon.
 
@@ -232,6 +236,41 @@ Le héros a un squelette (`assets/modeles/`, voir son `LISEZMOI.md`) et 23 anima
 Les coups durent exactement le temps de `armes.gd` : l'animation et la zone de touche partent ensemble, et le bras est tendu à l'instant du coup. Le nom de l'animation d'un coup est `arme_numero` (`katana_2`).
 
 Les armes en main sont accrochées à l'os de la main (`Armes/MainDroite`, un `BoneAttachment3D`). Pour ajouter une animation : l'écrire dans `animations.py`, relancer Blender, ajouter son nom dans `fabriquer_arbre_animation.gd`, relancer cet outil (la commande est en haut du fichier).
+
+### Les créatures
+
+Trois étages, du plus général au plus précis :
+
+| Fichier | Rôle |
+| --- | --- |
+| `scenes/ennemis/ennemi.gd` | **Encaisser** : PV, recul, étourdissement, projection. |
+| `scenes/ennemis/creature.gd` | **Attaquer** : choisir une cible, la rejoindre, prévenir, frapper, mourir. |
+| `scenes/ennemis/rodeur/`, `ombre_rapide/`, `colosse/`, `mage_neant/` | Ce qu'une créature a de particulier. Quelques lignes chacune. |
+
+`creature.gd` est une **machine à états** : la créature est toujours dans un seul état, et chaque état a sa petite fonction.
+
+```
+APPARITION → POURSUITE → PREPARATION → ATTAQUE → POURSUITE ...
+                 ETOURDIE (si elle est sonnée)     MORTE (à 0 PV)
+```
+
+- **POURSUITE.** Toutes les 0,6 s, elle choisit la cible la plus proche (le héros, plus tard les ombres). Elle la rejoint en contournant les obstacles.
+- **PREPARATION.** La cible est à portée : elle s'arrête, devient rouge et affiche « ! ». C'est le moment de contrer ou d'esquiver. Elle ne tourne plus : on peut passer dans son dos ou s'éloigner.
+- **ATTAQUE.** Le coup part. Elle pose une zone avec `ZonesTouche` et envoie une fiche `Coup` au héros, exactement comme le héros le fait pour elle. Puis elle attend 1,5 à 2,5 s avant de recommencer.
+
+Un coup du héros ne casse pas l'attaque d'une créature. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut) ou la tuer.
+
+**Les chiffres d'une créature** (PV, dégâts, vitesse, portée, avertissement) se règlent dans sa scène, panneau Inspecteur. Ils viennent du cahier des charges.
+
+**Ajouter une créature :** copier le dossier `rodeur/`, renommer la scène et le script, changer le modèle sous `Modele/Glb`, régler les chiffres. Pour un comportement à part, on réécrit `_frapper` (le Colosse touche tout autour de lui), `_vitesse_de_poursuite` (le Mage reste à distance) ou `_pendant_attaque` (le Rôdeur bondit). Le modèle doit avoir les 8 animations de `assets/modeles/LISEZMOI.md`.
+
+**Les chemins.** Chaque créature a un nœud `Navigation` (`NavigationAgent3D`). Il calcule le chemin sur la carte de la zone, le « navmesh ». Dans une zone, tout ce qui est sous un nœud `NavigationRegion3D` nommé `Navigation` (sol, murs, obstacles) sert à calculer cette carte au lancement : voir `arene_test`. Sans carte, la créature va tout droit.
+
+**Le portail.** `scenes/ennemis/portail_creatures/` fait sortir une liste de créatures, une toutes les 0,4 à 0,75 s : `portail.lancer_vague([...])`. Il annonce `vague_terminee` quand toutes sont mortes. Chaque créature a 6 % de chance d'être une élite (plus grosse, rouge, 2,6 fois plus de PV).
+
+**La boule du Mage** (`mage_neant/boule_neant.gd`) vole tout droit. Si le héros la contre, elle repart vers le mage.
+
+Quand une créature meurt, elle annonce `Evenements.ennemi_tue`. Personne n'écoute encore : l'or, l'expérience et les quêtes viendront s'y brancher.
 
 ## 11. Plus tard : les données à part du code
 

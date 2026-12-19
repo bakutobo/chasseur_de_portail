@@ -36,6 +36,11 @@ signal zone_changee(zone: Node3D)
 @warning_ignore("unused_signal")
 signal coup_porte(coup: Coup, cible: Node3D)
 
+## Une créature vient de mourir. (Plus tard : l'or, l'expérience et les quêtes
+## écouteront cette annonce. `ennemi.experience` dit combien elle rapporte.)
+@warning_ignore("unused_signal")
+signal ennemi_tue(ennemi: Ennemi)
+
 ## Le héros vient de réussir un contre sur `attaquant`.
 @warning_ignore("unused_signal")
 signal contre_reussi(attaquant: Node3D)

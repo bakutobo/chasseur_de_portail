@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/mage_neant/mage_neant.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/monstres/mage_neant.glb" id="2_modele"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 0.45
+height = 2.1
+
+[node name="MageNeant" type="CharacterBody3D" groups=["ennemis"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+points_de_vie_max = 3
+degats = 12
+vitesse = 2.5
+portee_attaque = 12.0
+duree_avertissement = 0.7
+experience = 2
+duree_attaque = 0.55
+vise_pendant_preparation = true
+rayon = 0.6
+vitesse_de_l_animation = 2.5
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Modele" type="Node3D" parent="."]
+
+[node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
+transform = Transform3D(-1.0, 0, 0, 0, 1.0, 0, 0, 0, -1.0, 0, 0, 0)
+
+[node name="Navigation" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.0
+
+[node name="Alerte" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+visible = false
+pixel_size = 0.01
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.19, 0.13, 1)
+text = "!"
+font_size = 96
+outline_size = 24

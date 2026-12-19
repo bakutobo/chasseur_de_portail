@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/mage_neant/boule_neant.gd" id="1_script"]
+
+[sub_resource type="SphereShape3D" id="Sphere_touche"]
+radius = 0.4
+
+[sub_resource type="SphereMesh" id="Mesh_boule"]
+radius = 0.28
+height = 0.56
+radial_segments = 16
+rings = 8
+
+[sub_resource type="StandardMaterial3D" id="Material_boule"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_color = Color(0.75, 0.55, 1, 1)
+emission_enabled = true
+emission = Color(0.62, 0.42, 1, 1)
+emission_energy_multiplier = 3.0
+
+[node name="BouleNeant" type="Area3D"]
+collision_layer = 32
+collision_mask = 3
+script = ExtResource("1_script")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Sphere_touche")
+
+[node name="Boule" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Mesh_boule")
+surface_material_override/0 = SubResource("Material_boule")
+
+[node name="Lumiere" type="OmniLight3D" parent="."]
+light_color = Color(0.62, 0.42, 1, 1)
+light_energy = 2.0
+omni_range = 4.0

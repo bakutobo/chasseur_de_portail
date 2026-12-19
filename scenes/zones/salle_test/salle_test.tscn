@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/ennemis/mannequin/mannequin.tscn" id="1_mannequin"]
+[ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_sol"]
 size = Vector3(40, 1, 40)
@@ -59,3 +60,8 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -9)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 0, -2)
 points_de_vie_max = 40
 frappe = true
+
+[node name="PortailArene" parent="." instance=ExtResource("2_portail")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0, -1)
+zone = "res://scenes/zones/arene_test/arene_test.tscn"
+titre = "Arène des créatures"

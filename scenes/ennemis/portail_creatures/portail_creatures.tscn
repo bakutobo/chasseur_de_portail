@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/portail_creatures/portail_creatures.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/effets/portail/portail.tscn" id="2_portail"]
+
+[node name="PortailCreatures" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Visuel" parent="." instance=ExtResource("2_portail")]
+rayon = 2.0
+couleur = Color(0.62, 0.2, 0.95, 1)
+est_ouvert = false
