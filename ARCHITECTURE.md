@@ -191,7 +191,7 @@ Exemple : `get_tree().get_first_node_in_group("heros")` trouve le héros où qu'
 
 Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché.
 
-1. **La zone.** Celui qui frappe pose une zone devant lui avec `ZonesTouche` (`cercle`, `cone` ou `ligne`). Il reçoit la liste de ceux qui sont dedans.
+1. **La touche.** Pour le héros, c'est la lame de l'arme qui touche : pendant la partie active du geste, `Lame` (`scripts/combat/lame.gd`) regarde à chaque image ce que la lame traverse. Si la lame ne passe pas dans une créature, elle n'a rien. Les créatures, elles, posent encore une zone devant elles avec `ZonesTouche` (`cercle`, `cone` ou `ligne`).
 2. **La fiche.** Pour chacun, il remplit une fiche `Coup` : dégâts, direction du recul, critique, étourdissement.
 3. **L'envoi.** Il appelle `cible.recevoir_coup(coup)`. La cible décide de ce qu'elle en fait.
 4. **Les effets.** Il demande à `Rythme` l'arrêt sur image et le tremblement, et annonce `Evenements.coup_porte`.
@@ -202,6 +202,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/arme.gd`, `coup_arme.gd` | Les fiches de réglages d'une arme et de ses 3 coups |
 | `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
+| `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 

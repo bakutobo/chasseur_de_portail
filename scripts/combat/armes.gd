@@ -27,6 +27,7 @@ static func _creer_poings() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Poings", "couleur": Color("ffffff"),
 		"degats": 1, "portee": 2.2, "attente": 0.2,
+		"part_du_manche": 0.0, "rayon_lame": 0.2,
 	})
 	arme.coups = [
 		_creer_coup({
@@ -66,6 +67,7 @@ static func _creer_dague() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Dague", "couleur": Color("ff66cc"),
 		"degats": 1, "portee": 2.6, "attente": 0.19,
+		"part_du_manche": 0.3, "rayon_lame": 0.07,
 		"bonus_critique": 0.2, "bonus_critique_final": 0.3,
 		"multiplicateur_dos": 2.0,
 	})
@@ -101,6 +103,7 @@ static func _creer_katana() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Katana", "couleur": Color("66ffff"),
 		"degats": 2, "portee": 3.6, "attente": 0.28,
+		"part_du_manche": 0.25, "rayon_lame": 0.08,
 	})
 	arme.coups = [
 		_creer_coup({
@@ -130,6 +133,7 @@ static func _creer_lance() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Lance", "couleur": Color("ffaa33"),
 		"degats": 3, "portee": 5.2, "attente": 0.42,
+		"part_du_manche": 0.5, "rayon_lame": 0.1,
 	})
 	arme.coups = [
 		_creer_coup({

@@ -9,8 +9,10 @@ class_name CombatHeros
 ##   1. Le joueur appuie sur `attaquer`. Si l'attente est finie, le coup part.
 ##      Le héros se tourne tout seul vers la créature la plus proche.
 ##   2. Le geste dure un moment (`duree`). Le héros fait un petit pas en avant.
-##   3. Au `moment_touche`, on pose la zone du coup devant le héros
-##      (voir `ZonesTouche`). Tout ce qui est dedans reçoit une fiche `Coup`.
+##   3. Autour du `moment_touche`, la frappe est « active » : à chaque image,
+##      on regarde ce que la LAME de l'arme traverse (voir `Lame`). Chaque
+##      créature traversée reçoit une fiche `Coup`, une seule fois par geste.
+##      Si la lame ne passe pas dans la créature, elle n'a rien.
 ##   4. Si quelque chose est touché : étincelles, arrêt sur image, tremblement.
 ##
 ## Coup par coup : UN appui = UN coup. Garder le bouton enfoncé ne fait rien
@@ -50,6 +52,10 @@ const DELAI_MEMOIRE_APPUI: float = 0.15
 ## la frappe est finie, il ne reste que le retour en garde. Le coup final,
 ## lui, doit se finir en entier.
 const PART_DU_GESTE_AVANT_LE_SUIVANT: float = 0.75
+## La frappe est active de ce temps avant le `moment_touche` jusqu'à ce temps
+## après : c'est pendant ce moment que la lame peut toucher.
+const AVANCE_FRAPPE: float = 0.12
+const SUITE_FRAPPE: float = 0.14
 ## Le héros se tourne vers une créature si elle est à portée + cette marge.
 const MARGE_VISEE: float = 1.5
 ## Le héros ne fait pas son pas en avant s'il est déjà collé à une créature.
@@ -138,6 +144,11 @@ var _temps_depuis_appui: float = 999.0
 var _temps_garde: float = 0.0
 var _recharge_garde: float = 0.0
 var _deplacement_demande: Vector3 = Vector3.ZERO
+var _lames: Array[Lame] = []                # Les lames de l'arme en main.
+var _deja_touches: Array[Node3D] = []       # Ceux que ce geste a déjà touchés.
+
+# Le nœud qui porte les modèles des armes, dans les mains du héros.
+@onready var _modeles_armes: Node3D = $"../Visuel/Armes"
 
 
 func _ready() -> void:
@@ -182,6 +193,7 @@ func _physics_process(delta: float) -> void:
 func equiper(numero: int) -> void:
 	_numero_arme = posmod(numero, _armes.size())
 	arme = _armes[_numero_arme]
+	_preparer_lames()
 	annuler_attaque()
 	numero_coup = 0
 	arme_changee.emit(arme)
@@ -193,6 +205,8 @@ func annuler_attaque() -> void:
 	est_en_attaque = false
 	_coup = null
 	_deplacement_demande = Vector3.ZERO
+	for lame: Lame in _lames:
+		lame.oublier_la_pose()
 
 
 ## Par combien multiplier la vitesse de marche du héros en ce moment.
@@ -239,7 +253,7 @@ func reussir_contre(coup_recu: Coup) -> void:
 	Rythme.ralentir(RALENTI_CONTRE)
 	Rythme.secouer(SECOUSSE_CONTRE)
 	Rythme.zoomer(ZOOM_CONTRE)
-	_creer_impact(global_position, ETINCELLES_CONTRE)
+	_creer_impact(global_position + Vector3.UP * HAUTEUR_IMPACT, ETINCELLES_CONTRE)
 	Evenements.contre_reussi.emit(coup_recu.attaquant)
 
 
@@ -272,6 +286,7 @@ func _essayer_attaquer() -> void:
 	_temps_coup = 0.0
 	_pas_fait = 0.0
 	_est_touche_faite = false
+	_deja_touches.clear()
 	est_en_attaque = true
 
 	attaque_commencee.emit(_direction_de_visee())
@@ -296,6 +311,7 @@ func _direction_de_visee() -> Vector3:
 func _avancer_coup(delta: float) -> void:
 	_temps_coup += delta
 	_demander_pas()
+	_faire_toucher_les_lames()
 
 	if not _est_touche_faite and _temps_coup >= _coup.moment_touche:
 		_est_touche_faite = true
@@ -328,31 +344,11 @@ func _demander_pas() -> void:
 # --- Le moment où le coup touche -------------------------------------------
 
 func _porter_coup() -> void:
+	# Les touches elles-mêmes sont faites par les lames (voir plus bas).
+	# Ici, il ne reste que ce que certains coups font EN PLUS.
 	var avant: Vector3 = _avant()
 	var est_final: bool = numero_coup == NOMBRE_DE_COUPS
-	var portee: float = arme.portee * _coup.multiplicateur_portee
-	var touches: Array[Node3D] = []
-
-	if _coup.forme == CoupArme.Forme.CONE:
-		touches = ZonesTouche.cone(get_world_3d(), global_position, avant, portee,
-				_coup.ouverture, ZonesTouche.MASQUE_ENNEMIS)
-	else:
-		if _coup.special == CoupArme.Special.PAS_DE_L_OMBRE:
-			portee = DISTANCE_PAS_DE_L_OMBRE + MARGE_PAS_DE_L_OMBRE
-		touches = ZonesTouche.ligne(get_world_3d(), global_position, avant, portee,
-				_coup.demi_largeur, ZonesTouche.MASQUE_ENNEMIS)
-
-	var droite: Vector3 = avant.cross(Vector3.UP)
-	for cible: Node3D in touches:
-		# Un cône pousse la créature loin du héros, une ligne la pousse tout droit.
-		var vers_cible: Vector3 = avant
-		if _coup.forme == CoupArme.Forme.CONE:
-			vers_cible = _a_plat(cible.global_position - global_position, avant)
-		var direction: Vector3 = _a_plat(
-				vers_cible * _coup.poussee_avant + droite * _coup.poussee_cote, avant)
-		_frapper(cible, _coup.multiplicateur_degats, direction, _coup.force_recul,
-				_coup.etourdissement, _coup.arret_image,
-				_coup.hauteur_projection, _coup.duree_projection)
+	var touches: Array[Node3D] = _deja_touches.duplicate()
 
 	match _coup.special:
 		CoupArme.Special.ONDE_DE_CHOC:
@@ -367,11 +363,52 @@ func _porter_coup() -> void:
 		Rythme.zoomer(ZOOM_FINAL)
 
 
+# --- La lame touche --------------------------------------------------------
+
+# On cherche les modèles de l'arme en main (deux pour les poings) et on
+# mesure leur lame.
+func _preparer_lames() -> void:
+	_lames.clear()
+	for modele: Node in _modeles_armes.find_children(arme.nom, "Node3D", true, false):
+		_lames.append(Lame.creer(modele as Node3D, arme.part_du_manche, arme.rayon_lame))
+
+
+# Pendant la partie active du geste, tout ce que la lame traverse est frappé.
+func _faire_toucher_les_lames() -> void:
+	var est_active: bool = _temps_coup >= _coup.moment_touche - AVANCE_FRAPPE \
+			and _temps_coup <= _coup.moment_touche + SUITE_FRAPPE
+	if not est_active:
+		for lame: Lame in _lames:
+			lame.oublier_la_pose()
+		return
+
+	var avant: Vector3 = _avant()
+	var droite: Vector3 = avant.cross(Vector3.UP)
+	for lame: Lame in _lames:
+		for cible: Node3D in lame.balayer(get_world_3d(), ZonesTouche.MASQUE_ENNEMIS):
+			if _coup == null:
+				return  # Le coup a été annulé par une touche précédente.
+			if _deja_touches.has(cible):
+				continue  # Un geste ne touche qu'une fois la même créature.
+			_deja_touches.append(cible)
+			# La créature est poussée loin du héros (et un peu de côté selon le coup).
+			var vers_cible: Vector3 = _a_plat(cible.global_position - global_position, avant)
+			var direction: Vector3 = _a_plat(
+					vers_cible * _coup.poussee_avant + droite * _coup.poussee_cote, avant)
+			# Les étincelles partent de l'endroit où la lame a touché.
+			var point: Vector3 = cible.global_position
+			point.y = lame.pointe().y
+			_frapper(cible, _coup.multiplicateur_degats, direction, _coup.force_recul,
+					_coup.etourdissement, _coup.arret_image,
+					_coup.hauteur_projection, _coup.duree_projection, point)
+
+
 ## Donne un coup à `cible` : calcule les dégâts, remplit la fiche `Coup`,
 ## l'envoie, puis joue les effets.
 func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_recul: float,
 		etourdissement: float, arret_image: float,
-		hauteur_projection: float = 0.0, duree_projection: float = 0.0) -> void:
+		hauteur_projection: float = 0.0, duree_projection: float = 0.0,
+		point_d_impact: Vector3 = Vector3.INF) -> void:
 	var ennemi: Ennemi = cible as Ennemi
 	if ennemi == null or ennemi.est_mort:
 		return
@@ -403,7 +440,9 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 
 	# 4. Les effets : étincelles, tremblement, arrêt sur image.
 	var etincelles: int = ETINCELLES_CRITIQUE if est_critique else ETINCELLES_COUP
-	_creer_impact(ennemi.global_position, etincelles)
+	if point_d_impact == Vector3.INF:
+		point_d_impact = ennemi.global_position + Vector3.UP * HAUTEUR_IMPACT
+	_creer_impact(point_d_impact, etincelles)
 
 	var secousse: float = SECOUSSE_CRITIQUE if est_critique else SECOUSSE_COUP
 	if est_achevee:
@@ -490,5 +529,5 @@ func _a_plat(fleche: Vector3, secours: Vector3) -> Vector3:
 func _creer_impact(position_cible: Vector3, nombre: int) -> void:
 	var impact: Impact = SCENE_IMPACT.instantiate()
 	add_child(impact)
-	impact.global_position = position_cible + Vector3.UP * HAUTEUR_IMPACT
+	impact.global_position = position_cible
 	impact.lancer(COULEUR_ETINCELLES, nombre, false)

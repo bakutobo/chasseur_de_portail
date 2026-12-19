@@ -10,8 +10,14 @@ class_name Arme
 @export var couleur: Color = Color.WHITE
 ## Les dégâts de base d'un coup.
 @export var degats: int = 1
-## Jusqu'où l'arme touche, en unités (1 unité = 1 mètre).
+## Jusqu'où le héros cherche une créature à viser, en unités (1 unité = 1 mètre).
+## Ce n'est plus la distance de touche : c'est la lame elle-même qui touche.
 @export var portee: float = 2.2
+## La part de la longueur de l'arme qui ne touche pas (le manche).
+## 0.25 = le premier quart ne coupe pas. Voir `lame.gd`.
+@export var part_du_manche: float = 0.25
+## L'épaisseur de la lame pour les touches, en mètres.
+@export var rayon_lame: float = 0.08
 ## Le temps d'attente entre deux coups, en secondes.
 @export var attente: float = 0.2
 ## Chance de critique en plus des 15 % de base (0.2 = + 20 %).
