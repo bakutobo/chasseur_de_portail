@@ -23,26 +23,27 @@ class_name Heros
 signal esquive_commencee
 
 ## Vitesses en unités par seconde (1 unité = 1 mètre).
-const VITESSE_MARCHE: float = 7.0
-const VITESSE_SPRINT: float = 12.0
-const VITESSE_ESQUIVE: float = 15.0
+## Ce sont des vitesses humaines : une course tranquille, un sprint, une roulade.
+const VITESSE_MARCHE: float = 3.6
+const VITESSE_SPRINT: float = 6.0
+const VITESSE_ESQUIVE: float = 6.5
 
 ## Vitesse de changement de vitesse (plus grand = démarre et freine plus sec).
-const ACCELERATION_SOL: float = 60.0
-const ACCELERATION_AIR: float = 20.0
+const ACCELERATION_SOL: float = 22.0
+const ACCELERATION_AIR: float = 8.0
 
 ## Saut : vitesse de départ vers le haut et gravité (saut d'environ 1,4 m).
-const VITESSE_SAUT: float = 9.0
-const GRAVITE: float = 28.0
+const VITESSE_SAUT: float = 6.2
+const GRAVITE: float = 20.0
 ## Petite tolérance : on peut sauter un instant après avoir quitté le bord,
 ## et on peut appuyer un instant avant de toucher le sol.
 const DELAI_BORD: float = 0.1
 const DELAI_ANTICIPATION: float = 0.12
 
 ## Esquive (en secondes).
-const DUREE_ESQUIVE: float = 0.28
-const DUREE_INTOUCHABLE: float = 0.33
-const RECHARGE_ESQUIVE: float = 0.75
+const DUREE_ESQUIVE: float = 0.6
+const DUREE_INTOUCHABLE: float = 0.45
+const RECHARGE_ESQUIVE: float = 0.9
 ## Sur le clavier, Maj sert aux deux : un appui court esquive, un appui
 ## maintenu plus longtemps que ça fait sprinter.
 const DELAI_SPRINT: float = 0.18
@@ -56,7 +57,7 @@ const ANGLE_CAMERA_DEPART: float = deg_to_rad(-15.0)
 
 ## Le modèle tourne vers sa direction. Les gestes (courir, frapper, esquiver...)
 ## sont dans les animations : voir `animation_heros.gd`.
-const VITESSE_ROTATION_MODELE: float = 14.0
+const VITESSE_ROTATION_MODELE: float = 9.0
 
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
@@ -68,6 +69,8 @@ const POINTS_DE_VIE_DEPART: int = 100
 const DELAI_RENAISSANCE: float = 2.5
 const RALENTI_MORT: float = 0.8
 const INTOUCHABLE_APRES_RENAISSANCE: float = 1.5
+## Le héros n'avance pas pendant un coup si une créature est à moins de ça.
+const DISTANCE_SANS_AVANCER: float = 0.9
 ## Le recul d'un coup reçu s'éteint à cette vitesse.
 const FREINAGE_RECUL: float = 30.0
 const VITESSE_CLIGNOTEMENT: float = 12.0
@@ -134,9 +137,7 @@ var _recul: Vector3 = Vector3.ZERO
 @onready var _modeles_armes: Array[Node3D] = [
 	$Modele/Visuel/Armes/MainGauche/Poings,
 	$Modele/Visuel/Armes/MainDroite/Poings,
-	$Modele/Visuel/Armes/MainDroite/Dague,
 	$Modele/Visuel/Armes/MainDroite/Katana,
-	$Modele/Visuel/Armes/MainDroite/Lance,
 ]
 
 
@@ -187,9 +188,8 @@ func _process(_delta: float) -> void:
 	_camera.v_offset = Rythme.decalage_camera.y
 	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES
 
-	# L'anneau de garde n'est visible que pendant la garde.
-	_bouclier.visible = _combat.est_en_garde
-	_bouclier.scale = Vector3.ONE * (1.0 + _combat.temps_de_garde_restant() * GROSSISSEMENT_BOUCLIER)
+	# Plus d'anneau coloré pendant la garde : c'est le geste de parade qui la montre.
+	_bouclier.visible = false
 
 	# Blessé : le héros clignote tant qu'il est intouchable.
 	var temps: float = Time.get_ticks_msec() / 1000.0
@@ -221,6 +221,8 @@ func _physics_process(delta: float) -> void:
 	# Le pas en avant d'un coup (ou la traversée de la dague) : le combat le
 	# demande, le héros l'exécute. Les murs l'arrêtent, pas les créatures.
 	var deplacement_combat: Vector3 = _combat.prendre_deplacement()
+	# L'avancée du geste en cours (un coup d'épée fait un pas en avant).
+	deplacement_combat += _avancee_du_geste()
 	if not deplacement_combat.is_zero_approx():
 		move_and_collide(deplacement_combat)
 	_mettre_a_jour_modele(direction, delta)
@@ -377,7 +379,7 @@ func _essayer_esquiver(direction: Vector3) -> void:
 	_temps_intouchable = maxf(_temps_intouchable, DUREE_INTOUCHABLE)
 	_temps_esquive_parfaite_possible = DUREE_INTOUCHABLE
 	_temps_recharge = RECHARGE_ESQUIVE
-	_animation.jouer_esquive()
+	_animation.jouer_esquive(DUREE_ESQUIVE)
 	esquive_commencee.emit()
 
 
@@ -403,6 +405,17 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 			est_intouchable = false
 
 
+# Le pas que le geste en cours fait faire au héros. On ne marche pas dans une
+# créature : si elle est juste devant, le héros reste sur place.
+func _avancee_du_geste() -> Vector3:
+	var avancee: Vector3 = _animation.prendre_deplacement()
+	if avancee.is_zero_approx():
+		return Vector3.ZERO
+	var genants: Array[Node3D] = ZonesTouche.cercle(get_world_3d(),
+			global_position + avancee, DISTANCE_SANS_AVANCER, ZonesTouche.MASQUE_ENNEMIS)
+	return Vector3.ZERO if not genants.is_empty() else avancee
+
+
 # --- Modèle et caméra ------------------------------------------------------
 
 func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
@@ -415,7 +428,7 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
-			velocity.y, _combat.est_en_garde)
+			est_en_sprint, _combat.est_en_garde, _combat.arme.nom != "Poings")
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
@@ -441,7 +454,7 @@ func _mettre_a_jour_camera() -> void:
 func _on_combat_attaque_commencee(direction: Vector3) -> void:
 	_angle_modele = atan2(-direction.x, -direction.z)
 	_modele.rotation.y = _angle_modele
-	_animation.jouer_attaque(_combat.arme.nom, _combat.numero_coup)
+	_animation.jouer_attaque(_combat.coup_en_cours())
 
 
 # On montre seulement le modèle de l'arme en main.

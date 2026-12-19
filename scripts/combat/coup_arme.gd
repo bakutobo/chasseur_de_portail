@@ -51,10 +51,17 @@ enum Special {
 @export var special: Special = Special.AUCUN
 
 @export_group("Rythme du geste")
-## Durée totale du geste, en secondes. L'animation du coup (`poings_1`, `katana_3`...)
-## a la même durée : si on change ce chiffre, il faut refaire l'animation (voir `assets/modeles/LISEZMOI.md`).
+## Le nom du geste à jouer (voir `animation_heros.gd`), et celui du retour en
+## garde qui le suit si on n'enchaîne pas (vide = pas de retour à part).
+@export var animation: StringName = &""
+@export var animation_retour: StringName = &""
+## Combien de temps le héros est pris par son coup, en secondes. Après, il
+## peut bouger ou enchaîner. Ces temps sont réglés sur le geste de l'animateur.
 @export var duree: float = 0.3
-## Le moment où le coup touche, compté depuis le début du geste.
+## La lame peut toucher entre ces deux moments du geste (la partie « active »).
+@export var debut_frappe: float = 0.08
+@export var fin_frappe: float = 0.2
+## Le moment le plus fort du coup, compté depuis le début du geste.
 @export var moment_touche: float = 0.12
 ## Le petit pas en avant du héros pendant le coup, en unités.
 @export var pas: float = 0.5

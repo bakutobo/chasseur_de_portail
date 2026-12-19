@@ -226,17 +226,23 @@ Le mannequin affiche sous ses PV le dernier coup, le total de la série et les d
 
 ### Les animations du héros
 
-Le héros a un squelette (`assets/modeles/`, voir son `LISEZMOI.md`) et 23 animations. Trois morceaux se partagent le travail :
+Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs d'animations faites par un animateur (Quaternius, licence CC0), rangés dans `assets/animations/quaternius/` (voir son `LISEZMOI.md`). Le héros est pour l'instant le mannequin orange de ces packs : c'est un personnage d'essai.
 
 | Morceau | Rôle |
 | --- | --- |
-| `scenes/heros/heros.gd` | Dit ce qui se passe : saut, esquive, coup reçu, chute. Il appelle `Modele/Animation`. |
-| `scenes/heros/animation_heros.gd` (nœud `Modele/Animation`) | Regarde le héros (vitesse, sol, garde) et choisit le geste. |
-| `scenes/heros/arbre_animation.tres` | L'arbre d'animation : une case par geste, des flèches pour les retours automatiques. À ouvrir dans l'éditeur (panneau Animation en bas). |
+| `scenes/heros/heros.gd` | Dit ce qui se passe : vitesse, saut, esquive, coup reçu, chute. Il appelle `Modele/Animation`. |
+| `scenes/heros/animation_heros.gd` (nœud `Modele/Animation`) | Choisit le geste à jouer et fait les fondus. Quatre états : DEPLACEMENT, GESTE, RETOUR, KO. |
+| `scripts/combat/armes.gd` | Pour chaque coup : le nom du geste, son retour en garde, et les moments où la lame peut toucher. |
 
-Les coups durent exactement le temps de `armes.gd` : l'animation et la zone de touche partent ensemble, et le bras est tendu à l'instant du coup. Le nom de l'animation d'un coup est `arme_numero` (`katana_2`).
+Trois règles à connaître :
 
-Les armes en main sont accrochées à l'os de la main (`Armes/MainDroite`, un `BoneAttachment3D`). Pour ajouter une animation : l'écrire dans `animations.py`, relancer Blender, ajouter son nom dans `fabriquer_arbre_animation.gd`, relancer cet outil (la commande est en haut du fichier).
+- **Un coup = un geste + un retour.** Le geste de frappe ne peut pas être coupé. Le retour en garde peut l'être, en se déplaçant ou en enchaînant le coup suivant.
+- **L'avancée.** Dans un coup d'épée, l'animateur fait avancer le corps. Godot nous donne ce déplacement (`root_motion_track`) et c'est `heros.gd` qui déplace le héros en entier. Le héros n'avance pas si une créature est juste devant lui.
+- **Les pieds ne glissent pas.** Chaque geste de déplacement est joué plus ou moins vite selon la vitesse réelle du héros (`VITESSE_DU_GESTE_...` dans `animation_heros.gd`).
+
+Les armes en main sont accrochées à l'os de la main (`Armes/MainDroite`, un `BoneAttachment3D` sur l'os `RightHand`). Pour utiliser un autre geste des packs : écrire son nom dans `armes.gd` (les gestes du second pack commencent par `ual2/`) et régler `debut_frappe` et `fin_frappe` sur le moment où la lame passe devant le héros.
+
+Il n'y a pour l'instant que deux armes : les poings (touche 1) et l'épée (touche 2). La dague et la lance reviendront quand elles auront leurs propres gestes.
 
 ### Les créatures
 

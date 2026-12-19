@@ -1,6 +1,6 @@
 extends RefCounted
 class_name Armes
-## Armes : le catalogue des 4 armes et de leurs 12 coups.
+## Armes : le catalogue des armes et de leurs coups (3 par arme).
 ##
 ## C'est ici qu'on règle le combat : chaque ligne est un chiffre du cahier
 ## des charges. Pour essayer une idée (un katana plus rapide, une lance plus
@@ -17,140 +17,71 @@ const CONE: CoupArme.Forme = CoupArme.Forme.CONE
 const LIGNE: CoupArme.Forme = CoupArme.Forme.LIGNE
 
 
-## Fabrique les 4 armes, dans l'ordre des touches 1 à 4.
+## Fabrique les armes, dans l'ordre des touches 1 et 2.
+## (La dague et la lance reviendront quand elles auront leurs propres gestes :
+## on fait d'abord une arme vraiment réussie.)
 static func creer_toutes() -> Array[Arme]:
-	return [_creer_poings(), _creer_dague(), _creer_katana(), _creer_lance()]
+	return [_creer_poings(), _creer_katana()]
 
 
-# Bagarreur : repousse, étourdit, fait décoller.
+# Les temps de chaque coup (`duree`, `debut_frappe`, `fin_frappe`) sont lus sur
+# le geste de l'animateur : c'est le moment où le poing ou la lame passe
+# devant le héros. Si on change de geste, il faut les régler de nouveau.
+
+# Les poings : direct du gauche, direct du droit, puis crochet.
 static func _creer_poings() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Poings", "couleur": Color("ffffff"),
-		"degats": 1, "portee": 2.2, "attente": 0.2,
-		"part_du_manche": 0.0, "rayon_lame": 0.2,
+		"degats": 1, "portee": 1.6, "attente": 0.2,
+		"part_du_manche": 0.0, "rayon_lame": 0.22,
 	})
 	arme.coups = [
 		_creer_coup({
-			"nom": "Direct", "forme": CONE, "ouverture": 0.3,
-			"force_recul": 14.0, "arret_image": 0.07,
-			"duree": 0.3, "moment_touche": 0.115, "pas": 0.45,
+			"nom": "Direct", "animation": &"Punch_Jab",
+			"duree": 0.42, "debut_frappe": 0.12, "fin_frappe": 0.3, "moment_touche": 0.18,
+			"force_recul": 3.0, "arret_image": 0.04,
 		}),
 		_creer_coup({
-			"nom": "Crochet", "forme": CONE, "ouverture": -0.3,
-			"multiplicateur_portee": 1.12, "multiplicateur_degats": 1.1,
-			"force_recul": 17.0, "poussee_avant": 0.5, "poussee_cote": 1.0,
-			"etourdissement": 0.25, "arret_image": 0.07,
-			"duree": 0.3, "moment_touche": 0.115, "pas": 0.4,
+			"nom": "Direct du droit", "animation": &"Punch_Cross",
+			"duree": 0.5, "debut_frappe": 0.15, "fin_frappe": 0.36, "moment_touche": 0.22,
+			"multiplicateur_degats": 1.2, "force_recul": 4.0, "arret_image": 0.05,
 		}),
 		_creer_coup({
-			"nom": "Uppercut", "forme": CONE, "ouverture": 0.1,
-			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
-			"force_recul": 8.0, "arret_image": 0.11,
-			"hauteur_projection": 2.4, "duree_projection": 0.6,
-			"special": CoupArme.Special.ONDE_DE_CHOC,
-			"duree": 0.48, "moment_touche": 0.24, "pas": 0.35,
+			"nom": "Crochet", "animation": &"ual2/Melee_Hook",
+			"animation_retour": &"ual2/Melee_Hook_Rec",
+			"duree": 0.47, "debut_frappe": 0.2, "fin_frappe": 0.4, "moment_touche": 0.27,
+			"multiplicateur_degats": 1.8, "force_recul": 6.0,
+			"etourdissement": 0.4, "arret_image": 0.07,
 		}),
 	]
 	return arme
 
 
-# Assassin : critiques et coups dans le dos.
-# Réglages après essais en jeu :
-#   - la V33 donnait une attente de 0,13 s (7 coups par seconde) : trop fort.
-#     0,26 s était trop lent. On garde 0,19 s, entre les deux.
-#   - dans la V33, le coup final était le « Pas de l'ombre » : le héros
-#     traversait la ligne d'un bond. Il a été retiré. Le final est maintenant
-#     un piqué plus fort, sans déplacement. Pour remettre le bond, ajouter au
-#     final :  "special": CoupArme.Special.PAS_DE_L_OMBRE,
-#     et remplacer sa forme par :  "forme": LIGNE, "demi_largeur": 1.3,
-static func _creer_dague() -> Arme:
-	var arme: Arme = _creer_arme({
-		"nom": "Dague", "couleur": Color("ff66cc"),
-		"degats": 1, "portee": 2.6, "attente": 0.19,
-		"part_du_manche": 0.3, "rayon_lame": 0.07,
-		"bonus_critique": 0.2, "bonus_critique_final": 0.3,
-		"multiplicateur_dos": 2.0,
-	})
-	arme.coups = [
-		_creer_coup({
-			"nom": "Pique", "forme": CONE, "ouverture": 0.3,
-			"force_recul": 8.0, "arret_image": 0.02,
-			"duree": 0.26, "moment_touche": 0.095, "pas": 0.5,
-		}),
-		_creer_coup({
-			"nom": "Pique", "forme": CONE, "ouverture": 0.3,
-			"force_recul": 8.0, "arret_image": 0.02,
-			"duree": 0.26, "moment_touche": 0.095, "pas": 0.4,
-		}),
-		_creer_coup({
-			"nom": "Pique final", "forme": CONE, "ouverture": 0.3,
-			"multiplicateur_portee": 1.25,
-			"multiplicateur_degats": 1.8, "force_recul": 14.0, "arret_image": 0.05,
-			"duree": 0.46, "moment_touche": 0.22, "pas": 1.1,
-		}),
-	]
-	return arme
-
-
-# Duelliste : coups larges, et du poids.
-# Réglage après essai en jeu (« comme un vrai jeu d'épée ») : chaque coup est
-# plus long qu'avant, avec une vraie préparation avant de toucher
-# (`moment_touche`) et un retour après. L'arrêt sur image est plus marqué.
-# Réglage après essai en jeu : dans la V33, le coup final lançait en plus une
-# onde de lame. Elle a été retirée. Pour la remettre, ajouter cette ligne au
-# « Coup final » :  "special": CoupArme.Special.ONDE_DE_LAME,
+# L'épée : une taille, un revers, puis un grand coup en deux temps.
 static func _creer_katana() -> Arme:
 	var arme: Arme = _creer_arme({
-		"nom": "Katana", "couleur": Color("66ffff"),
-		"degats": 2, "portee": 3.6, "attente": 0.28,
-		"part_du_manche": 0.25, "rayon_lame": 0.08,
+		"nom": "Katana", "couleur": Color("ffffff"),
+		"degats": 2, "portee": 2.6, "attente": 0.25,
+		"part_du_manche": 0.25, "rayon_lame": 0.1,
 	})
 	arme.coups = [
 		_creer_coup({
-			"nom": "Diagonale", "forme": CONE, "ouverture": 0.1,
-			"force_recul": 12.0, "arret_image": 0.07,
-			"duree": 0.62, "moment_touche": 0.26, "pas": 0.8,
+			"nom": "Taille", "animation": &"ual2/Sword_Regular_A",
+			"animation_retour": &"ual2/Sword_Regular_A_Rec",
+			"duree": 0.43, "debut_frappe": 0.14, "fin_frappe": 0.34, "moment_touche": 0.23,
+			"force_recul": 4.0, "arret_image": 0.05,
 		}),
 		_creer_coup({
-			"nom": "Revers", "forme": CONE, "ouverture": 0.0,
-			"multiplicateur_portee": 1.15, "multiplicateur_degats": 1.1,
-			"force_recul": 14.0, "poussee_avant": 0.6, "poussee_cote": 0.4,
-			"arret_image": 0.07,
-			"duree": 0.62, "moment_touche": 0.25, "pas": 0.7,
+			"nom": "Revers", "animation": &"ual2/Sword_Regular_B",
+			"animation_retour": &"ual2/Sword_Regular_B_Rec",
+			"duree": 0.53, "debut_frappe": 0.15, "fin_frappe": 0.36, "moment_touche": 0.25,
+			"multiplicateur_degats": 1.1, "force_recul": 4.0, "arret_image": 0.05,
 		}),
 		_creer_coup({
-			"nom": "Coup final", "forme": CONE, "ouverture": -0.1,
-			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
-			"force_recul": 22.0, "arret_image": 0.12,
-			"duree": 0.95, "moment_touche": 0.48, "pas": 1.3,
-		}),
-	]
-	return arme
-
-
-# Allonge : transperce une ligne entière.
-static func _creer_lance() -> Arme:
-	var arme: Arme = _creer_arme({
-		"nom": "Lance", "couleur": Color("ffaa33"),
-		"degats": 3, "portee": 5.2, "attente": 0.42,
-		"part_du_manche": 0.5, "rayon_lame": 0.1,
-	})
-	arme.coups = [
-		_creer_coup({
-			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
-			"force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.66, "moment_touche": 0.30, "pas": 0.9,
-		}),
-		_creer_coup({
-			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
-			"multiplicateur_degats": 1.15, "force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.66, "moment_touche": 0.30, "pas": 0.9,
-		}),
-		_creer_coup({
-			"nom": "Grand balayage", "forme": CONE, "ouverture": 0.2,
-			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
-			"force_recul": 26.0, "etourdissement": 0.7, "arret_image": 0.12,
-			"duree": 1.0, "moment_touche": 0.55, "pas": 0.6,
+			"nom": "Coup final", "animation": &"ual2/Sword_Regular_C",
+			"duree": 1.25, "debut_frappe": 0.1, "fin_frappe": 0.78, "moment_touche": 0.66,
+			"multiplicateur_degats": 1.8, "force_recul": 7.0,
+			"etourdissement": 0.5, "arret_image": 0.09,
 		}),
 	]
 	return arme

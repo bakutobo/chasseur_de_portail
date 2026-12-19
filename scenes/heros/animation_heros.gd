@@ -1,120 +1,219 @@
-extends AnimationTree
+extends Node
 class_name AnimationHeros
-## AnimationHeros : choisit quelle animation joue sur le héros.
+## AnimationHeros : choisit le geste que le corps du héros joue.
 ##
-## Les animations elles-mêmes viennent de `heros.glb` (fabriquées dans Blender,
-## voir `assets/modeles/LISEZMOI.md`). Ce script ne dessine rien : il regarde ce
-## que fait le héros et dit à l'arbre d'animation quel geste jouer.
+## Les gestes ne sont plus fabriqués par script : ils viennent de deux packs
+## d'animations faites par un animateur (Quaternius, licence CC0, voir
+## `assets/animations/quaternius/`). Le modèle du héros contient déjà le
+## premier pack ; ce script y ajoute le second, sous le nom « ual2 ».
 ##
-## L'arbre (`arbre_animation.tres`, à ouvrir dans le panneau Animation) est une
-## machine à états : une case par geste, avec des flèches pour les retours
-## automatiques.
+## Le script du héros dit ce que le héros FAIT (il avance à telle vitesse, il
+## est en l'air, il frappe...) et ce script choisit le geste. Il est toujours
+## dans un seul de ces quatre états :
 ##
-##   sol ─────── repos / marche / course, mélangés selon la vitesse
-##   saut → chute → atterrissage → sol
-##   poings_1 ... lance_3 → sol      (les 12 coups : arme + numéro du coup)
-##   esquive, touche, relever → sol
-##   garde (reste tant que la garde est levée), ko (reste couché)
+##     DEPLACEMENT   repos, marche, course, sprint, en l'air : suit la vitesse
+##     GESTE         un geste qu'on ne peut pas couper (frappe, roulade, coup reçu)
+##     RETOUR        la fin d'un geste : on peut la couper en se déplaçant
+##     KO            au sol, jusqu'à la renaissance
 ##
-## Le héros appelle ce nœud : « on appelle vers le bas » (ARCHITECTURE.md, section 4).
-## Les gestes qui ont une durée fixe (un coup, l'esquive) durent exactement autant
-## que dans `armes.gd` et `heros.gd` : le coup touche pile quand le bras est tendu.
+## L'AVANCÉE : dans certains gestes (les coups d'épée), l'animateur a fait
+## avancer le personnage, en déplaçant l'os « Root » (la racine du squelette).
+## Si on jouait le geste tel quel, le corps avancerait mais pas le héros (sa
+## collision, sa caméra), puis il reviendrait d'un coup en arrière. On demande
+## donc à Godot de ne pas bouger cet os et de nous dire à la place de combien
+## il aurait bougé (`root_motion_track`). Le script du héros déplace alors le
+## héros en entier (`prendre_deplacement`).
 
-## Sous cette vitesse, le héros est « à l'arrêt » (en mètres par seconde).
-const VITESSE_MINIMALE: float = 0.3
-## Vitesse de changement du mélange repos / marche / course (plus grand = plus sec).
-const VITESSE_MELANGE: float = 14.0
-## Un vol plus court que ça (en secondes) ne fait pas d'atterrissage appuyé.
-const DUREE_MINIMALE_EN_L_AIR: float = 0.12
-## En dessous de cette vitesse verticale, le héros est considéré comme en train de tomber.
-const VITESSE_CHUTE: float = -1.0
+enum Etat { DEPLACEMENT, GESTE, RETOUR, KO }
 
-## Les cases de l'arbre qui laissent la place au sol et au saut.
-const ETATS_DEPLACEMENT: Array[StringName] = [&"sol", &"saut", &"chute", &"atterrissage"]
+const PACK_2: PackedScene = preload("res://assets/animations/quaternius/ual2_standard.glb")
+const NOM_PACK_2: StringName = &"ual2"
 
-var _vitesse_melangee: float = 0.0
+## Les gestes qui tournent en boucle.
+const EN_BOUCLE: Array[StringName] = [
+	&"Idle", &"Sword_Idle", &"Walk", &"Jog_Fwd", &"Sprint", &"Jump",
+]
+## L'os que l'animateur déplace pour faire avancer le corps.
+const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
+
+## À quelle vitesse (en m/s) chaque geste de déplacement a été animé. On joue
+## le geste plus ou moins vite pour que les pieds suivent le sol sans glisser.
+const VITESSE_DU_GESTE_MARCHE: float = 1.1
+const VITESSE_DU_GESTE_COURSE: float = 3.2
+const VITESSE_DU_GESTE_SPRINT: float = 4.6
+## En dessous : repos. Entre les deux : marche. Au-dessus : course.
+const VITESSE_MINIMALE: float = 0.25
+const VITESSE_DE_COURSE: float = 2.2
+
+## Les fondus : le temps pour passer en douceur d'un geste à l'autre.
+const FONDU_DEPLACEMENT: float = 0.22
+const FONDU_GESTE: float = 0.1
+const FONDU_RETOUR: float = 0.25
+## On peut couper un retour en se déplaçant, mais pas avant ce délai.
+const DELAI_AVANT_DE_COUPER: float = 0.2
+## Un saut plus court que ça ne joue pas de geste d'atterrissage.
+const DUREE_MINIMALE_EN_L_AIR: float = 0.25
+
+var etat: Etat = Etat.DEPLACEMENT
+
+var _joueur: AnimationPlayer = null
+var _modele: Node3D = null
+var _temps_bloque: float = 0.0       # Temps avant la fin de la partie qu'on ne coupe pas.
+var _temps_dans_le_retour: float = 0.0
+var _geste_de_retour: StringName = &""
 var _duree_du_vol: float = 0.0
-var _etait_en_l_air: bool = false
-## La commande de la machine à états : c'est elle qui sait changer de case.
-var _machine: AnimationNodeStateMachinePlayback
+var _etait_en_garde: bool = false
+var _est_arme: bool = false
+# L'avancée du geste pas encore donnée au héros (voir « L'AVANCÉE »).
+var _deplacement_local: Vector3 = Vector3.ZERO
+
+## Le modèle 3D du héros (il contient l'AnimationPlayer et le squelette).
+@export var chemin_du_modele: NodePath = ^"../Visuel/HerosGlb"
 
 
 func _ready() -> void:
-	active = true
-	_machine = get(&"parameters/playback")
-	_machine.start(&"sol")
+	_modele = get_node(chemin_du_modele)
+	_joueur = _modele.find_children("*", "AnimationPlayer", true, false)[0]
+	# Les gestes avancent au même rythme que la physique : la lame de l'arme
+	# est ainsi toujours là où on la voit quand on regarde ce qu'elle touche.
+	_joueur.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	_joueur.root_motion_track = PISTE_RACINE
+	_ajouter_le_pack_2()
+	_preparer_les_gestes()
+	_joueur.play(&"Idle")
 
 
-## Appelé à chaque image par le héros.
-## `vitesse_sol` : vitesse horizontale. `est_au_sol` : les pieds touchent le sol.
-## `vitesse_haut` : vitesse verticale (positive = il monte).
-func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, vitesse_haut: float,
-		est_en_garde: bool) -> void:
-	var etat: StringName = _machine.get_current_node()
-	if etat == &"ko":
-		return
-
-	# La garde : elle commence et finit avec la touche.
-	if est_en_garde and etat != &"garde":
-		_machine.start(&"garde")
-		return
-	if not est_en_garde and etat == &"garde":
-		_machine.start(&"sol")
-		return
-
-	# Combien de temps le héros est resté en l'air, et vient-il d'atterrir ?
+## À appeler à chaque image de physique par le script du héros.
+func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
+		est_en_garde: bool, est_arme: bool) -> void:
 	var delta: float = get_physics_process_delta_time()
-	var vient_d_atterrir: bool = est_au_sol and _etait_en_l_air
-	var duree_du_vol: float = _duree_du_vol
+	_est_arme = est_arme
+	_deplacement_local += _joueur.get_root_motion_position()
+
+	if est_en_garde and not _etait_en_garde and etat != Etat.KO:
+		_lancer_geste(&"ual2/Sword_Block", 1.6, 0.3)
+	_etait_en_garde = est_en_garde
+
+	var vient_d_atterrir: bool = est_au_sol and _duree_du_vol > DUREE_MINIMALE_EN_L_AIR
 	_duree_du_vol = 0.0 if est_au_sol else _duree_du_vol + delta
-	_etait_en_l_air = not est_au_sol
 
-	if not ETATS_DEPLACEMENT.has(etat):
-		return  # Un coup, une esquive... : on laisse le geste finir.
+	match etat:
+		Etat.KO:
+			return
+		Etat.GESTE:
+			_temps_bloque -= delta
+			if _temps_bloque <= 0.0:
+				etat = Etat.RETOUR
+				_temps_dans_le_retour = 0.0
+		Etat.RETOUR:
+			_temps_dans_le_retour += delta
+			var veut_bouger: bool = vitesse_sol > VITESSE_MINIMALE or not est_au_sol
+			if veut_bouger and _temps_dans_le_retour >= DELAI_AVANT_DE_COUPER:
+				etat = Etat.DEPLACEMENT
+			elif not _joueur.is_playing():
+				# Le geste est fini : on joue son retour s'il en a un, sinon repos.
+				if _geste_de_retour != &"":
+					_joueur.play(_geste_de_retour, FONDU_GESTE)
+					_joueur.speed_scale = 1.0
+					_geste_de_retour = &""
+				else:
+					etat = Etat.DEPLACEMENT
+		Etat.DEPLACEMENT:
+			if vient_d_atterrir:
+				_lancer_geste(&"Jump_Land", 1.8, 0.0, &"", 0.15)
 
-	if vient_d_atterrir:
-		# Un vrai saut finit par un atterrissage, une petite marche non.
-		_machine.start(&"atterrissage" if duree_du_vol > DUREE_MINIMALE_EN_L_AIR else &"sol")
-	elif not est_au_sol and (etat == &"sol" or etat == &"atterrissage"):
-		# Il décolle (saut) ou tombe d'un bord (chute).
-		_machine.start(&"saut" if vitesse_haut > VITESSE_CHUTE else &"chute")
-
-	# Le mélange repos / marche / course suit la vitesse (sans à-coup).
-	var cible: float = vitesse_sol if vitesse_sol > VITESSE_MINIMALE else 0.0
-	_vitesse_melangee = move_toward(_vitesse_melangee, cible, VITESSE_MELANGE * delta)
-	set(&"parameters/sol/blend_position", _vitesse_melangee)
+	if etat == Etat.DEPLACEMENT:
+		_choisir_le_deplacement(vitesse_sol, est_au_sol, est_en_sprint)
 
 
-## Un coup commence : `nom_arme` est le nom de l'arme (« Katana »), `numero` le coup du combo (1 à 3).
-## Depuis la garde ou depuis le coup précédent du combo, on fond doucement vers le
-## nouveau coup ; dans tous les autres cas (après une esquive...), on coupe net.
-func jouer_attaque(nom_arme: String, numero: int) -> void:
-	var coup: StringName = StringName("%s_%d" % [nom_arme.to_lower(), numero])
-	var precedent: StringName = StringName("%s_%d" % [nom_arme.to_lower(), (numero + 1) % 3 + 1])
-	var etat: StringName = _machine.get_current_node()
-	if etat == &"sol" or etat == precedent:
-		_machine.travel(coup)
-	else:
-		_machine.start(coup)
+## Le déplacement que le geste en cours demande au héros (voir « L'AVANCÉE »).
+## Le héros l'applique lui-même, puis la demande est effacée.
+func prendre_deplacement() -> Vector3:
+	var deplacement: Vector3 = _modele.global_basis * _deplacement_local
+	_deplacement_local = Vector3.ZERO
+	deplacement.y = 0.0
+	return deplacement
 
 
-func jouer_esquive() -> void:
-	_machine.start(&"esquive")
+## Un coup part : on joue son geste, puis son retour en garde.
+func jouer_attaque(coup: CoupArme) -> void:
+	_lancer_geste(coup.animation, 1.0, coup.duree, coup.animation_retour)
+
+
+func jouer_esquive(duree: float) -> void:
+	_lancer_geste(&"Roll", 1.7, duree)
 
 
 func jouer_touche() -> void:
-	_machine.start(&"touche")
+	_lancer_geste(&"Hit_Chest", 1.0, 0.3)
 
 
 func jouer_ko() -> void:
-	_machine.start(&"ko")
+	etat = Etat.KO
+	_joueur.play(&"Death01", FONDU_GESTE)
+	_joueur.speed_scale = 1.0
 
 
 func jouer_releve() -> void:
-	_machine.start(&"releve")
+	etat = Etat.DEPLACEMENT
+	_lancer_geste(&"ual2/LayToIdle", 1.0, 1.2)
 
 
-## Retour au repos (changement de zone, par exemple).
 func jouer_repos() -> void:
-	if _machine != null:
-		_machine.start(&"sol")
+	if _joueur == null or etat == Etat.KO:
+		return
+	etat = Etat.DEPLACEMENT
+	_deplacement_local = Vector3.ZERO
+
+
+# --- Choisir le geste ------------------------------------------------------
+
+# Lance un geste qu'on ne peut pas couper pendant `duree_bloquee` secondes.
+# Ensuite, le reste du geste (et `retour`, s'il y en a un) peut être coupé.
+func _lancer_geste(nom: StringName, vitesse: float, duree_bloquee: float,
+		retour: StringName = &"", fondu: float = FONDU_GESTE) -> void:
+	if etat == Etat.KO:
+		return
+	etat = Etat.GESTE
+	_temps_bloque = duree_bloquee
+	_geste_de_retour = retour
+	_joueur.play(nom, fondu)
+	_joueur.seek(0.0)
+	_joueur.speed_scale = vitesse
+
+
+func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool) -> void:
+	var nom: StringName = &"Sword_Idle" if _est_arme else &"Idle"
+	var vitesse_du_geste: float = 1.0
+	if not est_au_sol and _duree_du_vol > 0.1:
+		nom = &"Jump"
+	elif vitesse_sol > VITESSE_MINIMALE:
+		if est_en_sprint:
+			nom = &"Sprint"
+			vitesse_du_geste = vitesse_sol / VITESSE_DU_GESTE_SPRINT
+		elif vitesse_sol > VITESSE_DE_COURSE:
+			nom = &"Jog_Fwd"
+			vitesse_du_geste = vitesse_sol / VITESSE_DU_GESTE_COURSE
+		else:
+			nom = &"Walk"
+			vitesse_du_geste = vitesse_sol / VITESSE_DU_GESTE_MARCHE
+	if _joueur.current_animation != nom:
+		var vient_d_un_geste: bool = not EN_BOUCLE.has(StringName(_joueur.current_animation))
+		_joueur.play(nom, FONDU_RETOUR if vient_d_un_geste else FONDU_DEPLACEMENT)
+	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.6)
+
+
+# --- Préparation, une fois au lancement ------------------------------------
+
+func _ajouter_le_pack_2() -> void:
+	if _joueur.has_animation_library(NOM_PACK_2):
+		return
+	var pack: Node = PACK_2.instantiate()
+	var joueur_du_pack: AnimationPlayer = pack.find_children("*", "AnimationPlayer", true, false)[0]
+	_joueur.add_animation_library(NOM_PACK_2, joueur_du_pack.get_animation_library(&""))
+	pack.free()
+
+
+func _preparer_les_gestes() -> void:
+	for nom: StringName in EN_BOUCLE:
+		_joueur.get_animation(nom).loop_mode = Animation.LOOP_LINEAR

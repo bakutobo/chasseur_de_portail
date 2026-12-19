@@ -8,7 +8,8 @@ class_name CombatHeros
 ## Comment se passe UN coup :
 ##   1. Le joueur appuie sur `attaquer`. Si l'attente est finie, le coup part.
 ##      Le héros se tourne tout seul vers la créature la plus proche.
-##   2. Le geste dure un moment (`duree`). Le héros fait un petit pas en avant.
+##   2. Le geste dure un moment (`duree`). Le corps avance comme dans le geste
+##      de l'animateur (voir « L'AVANCÉE » dans `animation_heros.gd`).
 ##   3. Autour du `moment_touche`, la frappe est « active » : à chaque image,
 ##      on regarde ce que la LAME de l'arme traverse (voir `Lame`). Chaque
 ##      créature traversée reçoit une fiche `Coup`, une seule fois par geste.
@@ -51,11 +52,7 @@ const DELAI_MEMOIRE_APPUI: float = 0.15
 ## Le coup suivant peut partir quand le geste en cours est fait à 75 % :
 ## la frappe est finie, il ne reste que le retour en garde. Le coup final,
 ## lui, doit se finir en entier.
-const PART_DU_GESTE_AVANT_LE_SUIVANT: float = 0.75
-## La frappe est active de ce temps avant le `moment_touche` jusqu'à ce temps
-## après : c'est pendant ce moment que la lame peut toucher.
-const AVANCE_FRAPPE: float = 0.12
-const SUITE_FRAPPE: float = 0.14
+const PART_DU_GESTE_AVANT_LE_SUIVANT: float = 0.92
 ## Le héros se tourne vers une créature si elle est à portée + cette marge.
 const MARGE_VISEE: float = 1.5
 ## Le héros ne fait pas son pas en avant s'il est déjà collé à une créature.
@@ -70,7 +67,7 @@ const SEUIL_DOS: float = -0.15
 ## Vitesse du héros pendant un coup et pendant la garde (« Les déplacements »).
 ## (Le cahier des charges disait 45 % pendant un coup. Réglage après essai :
 ## 30 %, pour que le héros soit bien campé quand il frappe.)
-const VITESSE_EN_ATTAQUE: float = 0.3
+const VITESSE_EN_ATTAQUE: float = 0.0
 const VITESSE_EN_GARDE: float = 0.3
 
 ## Contre (« Le contre »).
@@ -169,12 +166,8 @@ func _input(evenement: InputEvent) -> void:
 		_essayer_contrer()
 	elif evenement.is_action_pressed("equiper_poings"):
 		equiper(0)
-	elif evenement.is_action_pressed("equiper_dague"):
-		equiper(1)
-	elif evenement.is_action_pressed("equiper_katana"):
-		equiper(2)
-	elif evenement.is_action_pressed("equiper_lance"):
-		equiper(3)
+	elif evenement.is_action_pressed("equiper_dague") or evenement.is_action_pressed("equiper_katana"):
+		equiper(1)  # Touche 2 (ou 3) : l'épée.
 	elif evenement.is_action_pressed("equiper_arme_suivante"):
 		equiper(_numero_arme + 1)
 	elif evenement.is_action_pressed("equiper_arme_precedente"):
@@ -216,6 +209,11 @@ func facteur_vitesse() -> float:
 	if est_en_attaque:
 		return VITESSE_EN_ATTAQUE
 	return 1.0
+
+
+## Le coup en train d'être donné (null si le héros ne frappe pas).
+func coup_en_cours() -> CoupArme:
+	return _coup
 
 
 ## Combien de secondes de garde il reste (0 = pas en garde).
@@ -310,7 +308,6 @@ func _direction_de_visee() -> Vector3:
 
 func _avancer_coup(delta: float) -> void:
 	_temps_coup += delta
-	_demander_pas()
 	_faire_toucher_les_lames()
 
 	if not _est_touche_faite and _temps_coup >= _coup.moment_touche:
@@ -320,25 +317,6 @@ func _avancer_coup(delta: float) -> void:
 	# `_coup` peut avoir disparu si le coup a été annulé pendant la touche.
 	if _coup != null and _temps_coup >= _coup.duree:
 		annuler_attaque()
-
-
-# Le petit pas en avant : rapide au début, puis il freine.
-func _demander_pas() -> void:
-	var debut: float = _coup.moment_touche * 0.3
-	var fin: float = _coup.moment_touche * 1.05
-	var avancement: float = clampf((_temps_coup - debut) / (fin - debut), 0.0, 1.0)
-	var part: float = 1.0 - (1.0 - avancement) * (1.0 - avancement)
-	var distance: float = (part - _pas_fait) * _coup.pas
-	_pas_fait = part
-	if distance <= 0.0:
-		return
-
-	# On ne marche pas dans une créature.
-	var arrivee: Vector3 = global_position + _avant() * distance
-	var genants: Array[Node3D] = ZonesTouche.cercle(
-			get_world_3d(), arrivee, DISTANCE_SANS_PAS, ZonesTouche.MASQUE_ENNEMIS)
-	if genants.is_empty():
-		_deplacement_demande += _avant() * distance
 
 
 # --- Le moment où le coup touche -------------------------------------------
@@ -375,8 +353,8 @@ func _preparer_lames() -> void:
 
 # Pendant la partie active du geste, tout ce que la lame traverse est frappé.
 func _faire_toucher_les_lames() -> void:
-	var est_active: bool = _temps_coup >= _coup.moment_touche - AVANCE_FRAPPE \
-			and _temps_coup <= _coup.moment_touche + SUITE_FRAPPE
+	var est_active: bool = _temps_coup >= _coup.debut_frappe \
+			and _temps_coup <= _coup.fin_frappe
 	if not est_active:
 		for lame: Lame in _lames:
 			lame.oublier_la_pose()
