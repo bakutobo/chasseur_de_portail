@@ -33,6 +33,14 @@ const NOM_PACK_2: StringName = &"ual2"
 const EN_BOUCLE: Array[StringName] = [
 	&"Idle", &"Sword_Idle", &"Walk", &"Jog_Fwd", &"Sprint", &"Jump",
 ]
+## Les os du bras qui tient l'épée, et les gestes pendant lesquels on le
+## garde à l'écart du corps (voir `bras_arme.gd`).
+const OS_DU_BRAS_ARME: Array[StringName] = [
+	&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand",
+]
+const GESTES_BRAS_ARME: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint", &"Jump", &"Jump_Land"]
+## La vitesse à laquelle le bras passe d'une tenue à l'autre (par seconde).
+const VITESSE_BRAS_ARME: float = 6.0
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -57,6 +65,7 @@ const DUREE_MINIMALE_EN_L_AIR: float = 0.25
 var etat: Etat = Etat.DEPLACEMENT
 
 var _joueur: AnimationPlayer = null
+var _bras_arme: BrasArme = null
 var _modele: Node3D = null
 var _temps_bloque: float = 0.0       # Temps avant la fin de la partie qu'on ne coupe pas.
 var _temps_dans_le_retour: float = 0.0
@@ -80,6 +89,7 @@ func _ready() -> void:
 	_joueur.root_motion_track = PISTE_RACINE
 	_ajouter_le_pack_2()
 	_preparer_les_gestes()
+	_preparer_le_bras_arme()
 	_joueur.play(&"Idle")
 
 
@@ -124,6 +134,13 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 
 	if etat == Etat.DEPLACEMENT:
 		_choisir_le_deplacement(vitesse_sol, est_au_sol, est_en_sprint)
+
+	# Épée en main et en déplacement : le bras droit reste en garde basse,
+	# pour que la lame ne traverse pas le corps.
+	var tient_le_bras: bool = _est_arme and etat != Etat.KO \
+			and GESTES_BRAS_ARME.has(StringName(_joueur.current_animation))
+	_bras_arme.influence = move_toward(_bras_arme.influence,
+			1.0 if tient_le_bras else 0.0, VITESSE_BRAS_ARME * delta)
 
 
 ## Le déplacement que le geste en cours demande au héros (voir « L'AVANCÉE »).
@@ -217,3 +234,14 @@ func _ajouter_le_pack_2() -> void:
 func _preparer_les_gestes() -> void:
 	for nom: StringName in EN_BOUCLE:
 		_joueur.get_animation(nom).loop_mode = Animation.LOOP_LINEAR
+
+
+func _preparer_le_bras_arme() -> void:
+	var squelette: Skeleton3D = _modele.find_children("*", "Skeleton3D", true, false)[0]
+	# Le squelette fait ses corrections au même rythme que les gestes.
+	squelette.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	_bras_arme = BrasArme.new()
+	_bras_arme.name = "BrasArme"
+	_bras_arme.influence = 0.0
+	squelette.add_child(_bras_arme)
+	_bras_arme.apprendre_la_pose(_joueur.get_animation(&"Sword_Idle"), OS_DU_BRAS_ARME)
