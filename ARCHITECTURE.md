@@ -10,15 +10,17 @@ La V33 tenait dans un seul fichier de 9 345 lignes. Ici, c'est l'inverse : **bea
 chasseur_de_portail/
 ├── autoload/            Scripts toujours chargés, appelables de partout
 │   ├── evenements.gd      Les annonces du jeu (signaux)
-│   └── partie.gd          La mémoire de la partie, le changement de zone
+│   ├── partie.gd          La mémoire de la partie, le changement de zone
+│   └── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
 │   ├── zones/             Un sous-dossier par zone (salle_test, qg, donjons)
-│   ├── heros/             (à créer à l'étape 2) Le héros
-│   ├── ennemis/           (à créer à l'étape 5) Un sous-dossier par créature
-│   └── effets/            (à créer à l'étape 3) Impacts, portails, traînées
+│   ├── heros/             Le héros (heros.gd) et ses coups (combat_heros.gd)
+│   ├── ennemis/           ennemi.gd (la base commune) et un sous-dossier par créature
+│   └── effets/            Traînées de coup, étincelles, onde de lame
 ├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barres, menus)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
+│   └── combat/            Les fiches du combat : coups, armes, zones de touche
 ├── assets/              Modèles 3D, textures, sons, musiques
 └── ancienne-version/    La V33, pour vérifier une règle (Godot l'ignore)
 ```
@@ -67,6 +69,9 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 | --- | --- |
 | `Evenements` | Les annonces du jeu. Il ne contient que des signaux. |
 | `Partie` | Sait dans quelle zone on est et sait en changer. |
+| `Rythme` | Règle la vitesse du temps (arrêt sur image, ralenti) et fait trembler la caméra. |
+
+**Attention :** Godot lit la liste des autoloads à l'ouverture du projet. Si un autoload est ajouté pendant que Godot est ouvert (par un `git pull`, par exemple), il affiche « Identifier not declared ». Il suffit de recharger : Projet > Recharger le projet actuel.
 
 **On en garde le moins possible.** Un autoload est pratique parce que tout le monde peut y toucher, et c'est aussi son danger : si une valeur est fausse, n'importe quel script peut être le coupable. Avant d'en créer un, on se demande : est-ce que ça doit vraiment exister pendant toute la partie et être connu de tout le jeu ?
 
@@ -138,7 +143,7 @@ On ne teste jamais une touche directement dans le code. On teste une **action**,
 
 Pourquoi : le même code marche au clavier et à la manette, et on peut changer une touche sans toucher au code.
 
-Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `regarder_gauche`, `regarder_droite`, `regarder_haut`, `regarder_bas` (caméra à la manette ; à la souris, la caméra suit le mouvement directement), `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`.
+Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `regarder_gauche`, `regarder_droite`, `regarder_haut`, `regarder_bas` (caméra à la manette ; à la souris, la caméra suit le mouvement directement), `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`, `equiper_poings`, `equiper_dague`, `equiper_katana`, `equiper_lance`, `equiper_arme_precedente`, `equiper_arme_suivante`.
 
 Pour ZQSD, on choisit des touches « physiques » : c'est la position de la touche qui compte, donc ça marche aussi sur un clavier QWERTY.
 
@@ -178,6 +183,28 @@ Exemple : `get_tree().get_first_node_in_group("heros")` trouve le héros où qu'
 - Le moteur physique est Jolt Physics, celui que Godot conseille pour la 3D.
 - L'interface est dessinée pour un écran de 1920 × 1080 et s'adapte toute seule aux autres tailles.
 
-## 10. Plus tard : les données à part du code
+## 10. Le combat
 
-À l'étape 7, les chiffres du jeu (armes, créatures, donjons) iront dans des fichiers de données `.tres`, dans un dossier `donnees/`. Régler la difficulté voudra dire changer un chiffre dans l'éditeur, sans ouvrir un script. C'est l'idée du tableau d'équilibrage de la V33, en plus propre.
+Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché.
+
+1. **La zone.** Celui qui frappe pose une zone devant lui avec `ZonesTouche` (`cercle`, `cone` ou `ligne`). Il reçoit la liste de ceux qui sont dedans.
+2. **La fiche.** Pour chacun, il remplit une fiche `Coup` : dégâts, direction du recul, critique, étourdissement.
+3. **L'envoi.** Il appelle `cible.recevoir_coup(coup)`. La cible décide de ce qu'elle en fait.
+4. **Les effets.** Il demande à `Rythme` l'arrêt sur image et le tremblement, et annonce `Evenements.coup_porte`.
+
+| Fichier | Rôle |
+| --- | --- |
+| `scripts/combat/coup.gd` | La fiche d'un coup qui vient de toucher |
+| `scripts/combat/arme.gd`, `coup_arme.gd` | Les fiches de réglages d'une arme et de ses 3 coups |
+| `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
+| `scripts/combat/zones_touche.gd` | Les trois formes de zone |
+| `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
+| `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
+
+**Toute créature commence par `extends Ennemi`.** Elle hérite de `recevoir_coup` et n'écrit que ce qui lui est propre, dans `_agir`, `_quand_blesse` et `_quand_mort`. Le mannequin (`scenes/ennemis/mannequin/`) est l'exemple le plus court.
+
+Le héros aussi a une fonction `recevoir_coup` : une créature le frappe exactement de la même façon.
+
+## 11. Plus tard : les données à part du code
+
+À l'étape 7, les chiffres du jeu (armes, créatures, donjons) iront dans des fichiers de données `.tres`, dans un dossier `donnees/`. Régler la difficulté voudra dire changer un chiffre dans l'éditeur, sans ouvrir un script. C'est l'idée du tableau d'équilibrage de la V33, en plus propre. Les fiches `Arme` et `CoupArme` sont déjà prêtes pour ça : aujourd'hui `armes.gd` les remplit, demain ce seront des fichiers.
