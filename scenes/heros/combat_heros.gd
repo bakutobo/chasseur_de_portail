@@ -13,9 +13,13 @@ class_name CombatHeros
 ##      (voir `ZonesTouche`). Tout ce qui est dedans reçoit une fiche `Coup`.
 ##   4. Si quelque chose est touché : étincelles, arrêt sur image, tremblement.
 ##
-## Le combo : si on frappe de nouveau moins de 0,8 seconde après le coup
-## précédent, on passe au coup suivant (1, 2, puis 3, le final). Sinon on
-## repart au coup 1. On peut garder le bouton enfoncé.
+## Coup par coup : UN appui = UN coup. Garder le bouton enfoncé ne fait rien
+## de plus. Un coup lancé va jusqu'au bout de sa frappe : on ne peut pas le
+## couper par le suivant (seule l'esquive l'annule).
+##
+## Le combo : si on appuie de nouveau pendant le coup, ou moins de 0,5 seconde
+## après sa fin, on passe au coup suivant (1, 2, puis 3, le final). Sinon on
+## repart au coup 1.
 ##
 ## Le contre : `contrer` lève une garde de 0,3 seconde. Si un coup arrive
 ## pendant la garde, c'est l'attaquant qui le paie (voir `reussir_contre`).
@@ -37,10 +41,16 @@ const SCENE_ONDE_LAME: PackedScene = preload("res://scenes/effets/onde_lame/onde
 
 ## Combo (cahier des charges, « Les combos »).
 const NOMBRE_DE_COUPS: int = 3
-const DELAI_COMBO: float = 0.8
+## Le combo continue si on refrappe moins de ce temps après la FIN du geste.
+const DELAI_COMBO: float = 0.5
 const MULTIPLICATEUR_ATTENTE_FINAL: float = 1.6
 ## Un appui un tout petit peu trop tôt est gardé en mémoire ce temps-là.
+## (Un appui donné PENDANT un coup est gardé jusqu'à la fin de ce coup.)
 const DELAI_MEMOIRE_APPUI: float = 0.15
+## Le coup suivant peut partir quand le geste en cours est fait à 75 % :
+## la frappe est finie, il ne reste que le retour en garde. Le coup final,
+## lui, doit se finir en entier.
+const PART_DU_GESTE_AVANT_LE_SUIVANT: float = 0.75
 ## Le héros se tourne vers une créature si elle est à portée + cette marge.
 const MARGE_VISEE: float = 1.5
 ## Le héros ne fait pas son pas en avant s'il est déjà collé à une créature.
@@ -53,7 +63,9 @@ const MULTIPLICATEUR_CRITIQUE: float = 2.0
 const SEUIL_DOS: float = -0.15
 
 ## Vitesse du héros pendant un coup et pendant la garde (« Les déplacements »).
-const VITESSE_EN_ATTAQUE: float = 0.45
+## (Le cahier des charges disait 45 % pendant un coup. Réglage après essai :
+## 30 %, pour que le héros soit bien campé quand il frappe.)
+const VITESSE_EN_ATTAQUE: float = 0.3
 const VITESSE_EN_GARDE: float = 0.3
 
 ## Contre (« Le contre »).
@@ -122,7 +134,7 @@ var _temps_coup: float = 0.0        # Depuis combien de temps le geste a commenc
 var _est_touche_faite: bool = false
 var _pas_fait: float = 0.0          # Part du pas en avant déjà faite (de 0 à 1).
 var _attente: float = 0.0           # Temps avant de pouvoir refrapper.
-var _temps_depuis_attaque: float = 999.0
+var _temps_depuis_fin_du_coup: float = 999.0
 var _temps_depuis_appui: float = 999.0
 var _temps_garde: float = 0.0
 var _recharge_garde: float = 0.0
@@ -236,19 +248,19 @@ func reussir_contre(coup_recu: Coup) -> void:
 # --- Lancer un coup --------------------------------------------------------
 
 func _veut_attaquer() -> bool:
-	# Un appui récent, ou le bouton gardé enfoncé.
-	return _temps_depuis_appui <= DELAI_MEMOIRE_APPUI or Input.is_action_pressed("attaquer")
+	# Seulement un appui récent : garder le bouton enfoncé ne frappe pas.
+	return _temps_depuis_appui <= DELAI_MEMOIRE_APPUI
 
 
 func _essayer_attaquer() -> void:
 	if not peut_attaquer or _attente > 0.0:
 		return
-	# On laisse toujours le coup en cours toucher avant de lancer le suivant.
-	if est_en_attaque and not _est_touche_faite:
+	# Le coup en cours doit finir sa frappe avant qu'on lance le suivant.
+	if est_en_attaque and _temps_coup < _coup.duree * _part_avant_le_suivant():
 		return
 
 	# Assez vite après le coup précédent : on continue le combo. Sinon : coup 1.
-	if _temps_depuis_attaque < DELAI_COMBO and numero_coup < NOMBRE_DE_COUPS:
+	if _temps_depuis_fin_du_coup < DELAI_COMBO and numero_coup < NOMBRE_DE_COUPS:
 		numero_coup += 1
 	else:
 		numero_coup = 1
@@ -257,7 +269,7 @@ func _essayer_attaquer() -> void:
 	_attente = arme.attente
 	if numero_coup == NOMBRE_DE_COUPS:
 		_attente *= MULTIPLICATEUR_ATTENTE_FINAL
-	_temps_depuis_attaque = 0.0
+	_temps_depuis_fin_du_coup = 0.0
 	_temps_depuis_appui = 999.0
 	_temps_coup = 0.0
 	_pas_fait = 0.0
@@ -265,6 +277,13 @@ func _essayer_attaquer() -> void:
 	est_en_attaque = true
 
 	attaque_commencee.emit(_direction_de_visee())
+
+
+# Quelle part du geste en cours doit être faite avant le coup suivant.
+func _part_avant_le_suivant() -> float:
+	if numero_coup == NOMBRE_DE_COUPS:
+		return 1.0
+	return PART_DU_GESTE_AVANT_LE_SUIVANT
 
 
 # L'aide à la visée : vers la créature la plus proche, sinon droit devant.
@@ -454,8 +473,11 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	_attente = maxf(0.0, _attente - delta)
 	_temps_garde = maxf(0.0, _temps_garde - delta)
 	_recharge_garde = maxf(0.0, _recharge_garde - delta)
-	_temps_depuis_attaque += delta
-	_temps_depuis_appui += delta
+	# Pendant un coup, ces deux chronos sont à l'arrêt : un appui donné pendant
+	# le coup reste en mémoire, et le délai du combo ne commence qu'à la fin.
+	if not est_en_attaque:
+		_temps_depuis_fin_du_coup += delta
+		_temps_depuis_appui += delta
 
 
 func _avant() -> Vector3:

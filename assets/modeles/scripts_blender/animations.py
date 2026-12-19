@@ -325,32 +325,49 @@ def toutes_les_animations() -> list:
                         talon=45, balance_b=46, coude=95, penche=22, torsion=18, traine=35))
 
     # ---- saut ---------------------------------------------------------
+    # Dans le jeu, le heros decolle a l'instant ou on appuie. Le saut commence
+    # donc par une petite flexion tres courte, puis les jambes poussent. En
+    # l'air, il prend la pose d'un coureur qui franchit un obstacle : un genou
+    # monte, l'autre jambe traine, les bras restent pres du corps (jamais
+    # au-dessus de la tete) et l'arme reste levee, prete a frapper.
     en_l_air = pose(
-        jambes(34, 70, -12, 40, ecart=0.08),
-        bras(G, (0.7, 0.2, 0.7), (0.6, 0.3, 0.8)),
-        bras(D, (0.7, 0.2, 0.7), (0.6, 0.3, 0.8), main=(0.3, 0.4, 0.9)),
-        Colonne=E(6), Torse=E(2), Tete=E(-6), traine=-10)
-    clips.append(("saut", 0.22, [
-        cle(0.0, pose(jambes(52, 100, 46, 100, 0.08), bras(G, (0.3, -0.5, -0.8), (0.0, 0.3, -0.9)),
-                      bras(D, (0.3, -0.5, -0.8), (0.0, 0.3, -0.9), main=(0.0, 0.7, 0.7)),
-                      Colonne=E(24), Torse=E(12), Tete=E(-18))),
-        cle(0.12, pose(jambes(-6, 6, -10, 8, 0.05, 40, 40), bras(G, (0.4, 0.5, 0.9), (0.3, 0.5, 1.0)),
-                       bras(D, (0.4, 0.5, 0.9), (0.3, 0.5, 1.0), main=(0.2, 0.6, 0.9)),
-                       Colonne=E(-4), Torse=E(-2), Tete=E(2)), sol=False),
-        cle(0.22, en_l_air, sol=False),
+        {**jambe(G, 52, 84, 0.06, 20), **jambe(D, -16, 38, 0.06, 30)},
+        bras(G, (0.35, 0.45, -0.60), (0.00, 0.85, 0.45)),
+        bras(D, (0.50, -0.25, -0.75), (0.35, 0.40, 0.00), main=(0.15, 0.55, 0.80)),
+        Colonne=E(8), Torse=E(5, 0, 8), Tete=E(-8, 0, -6), Bassin=E(0, 0, -4), traine=-12)
+    clips.append(("saut", 0.3, [
+        cle(0.0, pose(jambes(34, 64, 26, 60, 0.08, 10, 10),
+                      bras(G, (0.30, -0.45, -0.80), (0.15, -0.15, -0.95)),
+                      bras(D, (0.30, -0.45, -0.80), (0.15, 0.10, -0.90), main=(0.0, 0.8, 0.5)),
+                      Colonne=E(16), Torse=E(8), Tete=E(-12))),
+        cle(0.09, pose(jambes(4, 6, -8, 10, 0.05, 45, 45),
+                       bras(G, (0.30, 0.40, -0.80), (0.05, 0.85, 0.20)),
+                       bras(D, (0.40, 0.10, -0.90), (0.25, 0.60, 0.10), main=(0.1, 0.6, 0.8)),
+                       Colonne=E(0), Torse=E(-2), Tete=E(2), traine=8), sol=False),
+        cle(0.3, en_l_air, sol=False),
     ]))
+    # La chute : les jambes se tendent vers le sol pour le chercher, les bras
+    # s'ecartent un peu pour l'equilibre, la cape remonte.
+    en_chute = pose(
+        {**jambe(G, 24, 36, 0.09, 25), **jambe(D, -6, 26, 0.09, 30)},
+        bras(G, (0.85, 0.15, -0.45), (0.70, 0.45, -0.05)),
+        bras(D, (0.80, 0.05, -0.55), (0.60, 0.45, 0.10), main=(0.3, 0.5, 0.8)),
+        Colonne=E(4), Torse=E(2), Tete=E(4), traine=-30)
     clips.append(("chute-loop", 0.6, [
-        cle(0.0, en_l_air, sol=False),
-        cle(0.3, pose(jambes(26, 62, -18, 48, 0.1), bras(G, (0.9, 0.0, 0.5), (0.8, 0.2, 0.5)),
-                      bras(D, (0.9, 0.0, 0.5), (0.8, 0.2, 0.5), main=(0.5, 0.4, 0.8)),
-                      Colonne=E(4), Torse=E(0), Tete=E(-4), traine=-25), sol=False),
-        cle(0.6, en_l_air, sol=False),
+        cle(0.0, en_chute, sol=False),
+        cle(0.3, pose(en_chute, **jambe(G, 28, 42, 0.10, 25),
+                      **bras(G, (0.90, 0.10, -0.35), (0.75, 0.40, 0.05)), traine=-38), sol=False),
+        cle(0.6, en_chute, sol=False),
     ]))
-    clips.append(("atterrissage", 0.25, [
-        cle(0.0, pose(jambes(60, 110, 54, 108, 0.12), bras(G, (0.6, 0.4, -0.5), (0.2, 0.7, 0.2)),
-                      bras(D, (0.6, 0.4, -0.5), (0.2, 0.7, 0.2), main=(0.1, 0.7, 0.7)),
-                      Colonne=E(28), Torse=E(12), Tete=E(-22))),
-        cle(0.25, garde(0.0)),
+    # L'atterrissage : les genoux encaissent, une main frole le sol, puis on se releve.
+    clips.append(("atterrissage", 0.32, [
+        cle(0.0, pose(jambes(46, 86, 30, 84, 0.12), bras(G, (0.55, 0.35, -0.70), (0.25, 0.60, -0.40)),
+                      bras(D, (0.60, 0.10, -0.70), (0.40, 0.50, 0.10), main=(0.2, 0.6, 0.7)),
+                      Colonne=E(20), Torse=E(10), Tete=E(-16))),
+        cle(0.09, pose(jambes(62, 114, 50, 110, 0.13), bras(G, (0.50, 0.45, -0.75), (0.15, 0.55, -0.80)),
+                       bras(D, (0.65, 0.00, -0.60), (0.45, 0.50, 0.15), main=(0.2, 0.6, 0.7)),
+                       Colonne=E(30), Torse=E(14), Tete=E(-26))),
+        cle(0.32, garde(0.0)),
     ]))
 
     # ---- esquive, touche, garde, K.O. ---------------------------------
@@ -536,144 +553,192 @@ def _attaques_dague() -> list:
             cle(0.26, garde(0.0)),
         ]
 
-    # 3. Pas de l'ombre : une fente tres basse, la lame fauche de cote.
-    ombre = [
+    # 3. Pique final : on arme le bras loin en arriere en tournant le buste, puis
+    # tout le corps plonge derriere la lame. Le heros reste sur place.
+    final = [
         cle(0.0, garde(0.0)),
-        cle(0.10, pose(jambes(36, 80, -30, 80, 0.14),
-                       bras(D, (-0.8, -0.3, -0.1), (-0.7, 0.3, 0.1), main=(-0.9, 0.2, 0.3)),
-                       bras(G, (0.8, 0.2, -0.2), (0.3, 0.8, 0.3)),
-                       Colonne=E(24, 0, -14), Torse=E(16, 0, -34), Tete=E(-20, 0, 28), Bassin=E(0, 0, -10))),
-        cle(0.22, pose(jambes(74, 86, -56, 8, 0.12),
-                       bras(D, (-0.1, 0.9, -0.1), (-0.2, 1.0, 0.0), main=(-0.9, 0.7, 0.0)),
-                       bras(G, (0.9, -0.5, 0.0), (0.7, -0.4, 0.2)),
-                       Colonne=E(34, 0, 12), Torse=E(22, 0, 34), Tete=E(-34, 0, -30), Bassin=E(10, 0, 12),
-                       traine=45),
-            deplace=(0.0, 0.25)),
-        cle(0.34, pose(jambes(64, 76, -48, 10, 0.12),
-                       bras(D, (-0.3, 0.7, -0.2), (-0.5, 0.8, -0.1), main=(-1.0, 0.4, -0.2)),
-                       bras(G, (0.9, -0.5, 0.0), (0.7, -0.4, 0.2)),
-                       Colonne=E(28, 0, 16), Torse=E(18, 0, 40), Tete=E(-28, 0, -34), Bassin=E(8, 0, 12)),
-            deplace=(0.0, 0.2)),
+        cle(0.13, pose(jambes(10, 40, -14, 44, 0.10),
+                       bras(D, (0.45, -0.85, -0.25), (0.20, 0.30, 0.10), main=(0.0, 1.0, 0.15)),
+                       bras(G, (0.30, 0.70, 0.00), (0.00, 0.95, 0.20)),
+                       Colonne=E(6, 0, -16), Torse=E(4, 0, -38), Tete=E(-6, 0, 34), Bassin=E(0, 0, -10)),
+            deplace=(0.0, -0.05)),
+        cle(0.22, pose(jambes(58, 66, -40, 8, 0.10),
+                       bras(D, (-0.10, 1.0, 0.05), (-0.08, 1.0, 0.05), main=(0.0, 1.0, 0.0)),
+                       bras(G, (0.85, -0.55, -0.20), (0.60, -0.40, 0.10)),
+                       Colonne=E(24, 0, 10), Torse=E(14, 0, 30), Tete=E(-24, 0, -26), Bassin=E(4, 0, 12),
+                       traine=30),
+            deplace=(0.0, 0.22)),
+        cle(0.33, pose(jambes(54, 62, -38, 10, 0.10),
+                       bras(D, (-0.10, 1.0, 0.02), (-0.08, 1.0, 0.02), main=(0.0, 1.0, -0.05)),
+                       bras(G, (0.85, -0.55, -0.20), (0.60, -0.40, 0.10)),
+                       Colonne=E(22, 0, 10), Torse=E(13, 0, 28), Tete=E(-22, 0, -24), Bassin=E(4, 0, 12)),
+            deplace=(0.0, 0.22)),
         cle(0.46, garde(0.0)),
     ]
     return [("dague_1", 0.26, estoc(0.15, 0.1)), ("dague_2", 0.26, estoc(0.55, -0.35)),
-            ("dague_3", 0.46, ombre)]
+            ("dague_3", 0.46, final)]
 
 
 def _attaques_katana() -> list:
-    pas = jambes(26, 38, -18, 20, 0.1)
-    # 1. Diagonale : de l'epaule droite vers le bas gauche.
-    diagonale = [
+    # Un coup d'epee a du poids quand on voit ses trois temps :
+    #   1. la PREPARATION : on arme la lame, le buste tourne, le poids recule ;
+    #   2. l'IMPACT : tout part d'un coup, le corps plonge derriere la lame ;
+    #   3. le RETOUR : la lame finit sa course, on tient la pose, puis on se remet en garde.
+    # La preparation et le retour sont lents, l'impact est tres rapide : c'est ce
+    # contraste qui donne l'impression de force.
+    fente = jambes(40, 50, -28, 14, 0.11)
+    appui_arriere = jambes(8, 30, -14, 40, 0.10)
+
+    # 1. Taille : de l'epaule droite vers la hanche gauche.
+    taille = [
         cle(0.0, garde(0.0)),
-        cle(0.08, pose(jambes(14, 30, -12, 26, 0.09),
-                       bras(D, (0.6, 0.0, 0.8), (0.6, -0.3, 0.9), main=(0.5, -0.2, 0.9)),
-                       bras(G, (0.7, 0.2, -0.3), (0.3, 0.6, 0.3)),
-                       Colonne=E(0, 0, -12), Torse=E(-2, 0, -28), Tete=E(-4, 0, 20), Bassin=E(0, 0, -8))),
-        cle(0.18, pose(pas,
-                       bras(D, (-0.2, 0.9, 0.1), (-0.3, 1.0, -0.1), main=(-0.5, 0.9, -0.1)),
-                       bras(G, (0.8, -0.3, -0.3), (0.5, -0.2, 0.1)),
-                       Colonne=E(12, 0, 8), Torse=E(8, 0, 24), Tete=E(-10, 0, -20), Bassin=E(0, 0, 8)),
-            deplace=(0.0, 0.15)),
-        cle(0.30, pose(pas,
-                       bras(D, (-0.6, 0.6, -0.5), (-0.9, 0.5, -0.5), main=(-0.9, 0.3, -0.5)),
-                       bras(G, (0.8, -0.3, -0.3), (0.5, -0.2, 0.1)),
-                       Colonne=E(14, 0, 14), Torse=E(10, 0, 36), Tete=E(-10, 0, -32), Bassin=E(0, 0, 10)),
-            deplace=(0.0, 0.15)),
-        cle(0.46, garde(0.0)),
+        cle(0.16, pose(appui_arriere,
+                       bras(D, (0.45, -0.10, 0.75), (0.25, -0.55, 0.80), main=(0.25, -0.75, 0.60)),
+                       bras(G, (0.35, 0.65, -0.15), (0.00, 0.95, 0.25)),
+                       Colonne=E(-2, 0, -14), Torse=E(-4, 0, -34), Tete=E(0, 0, 30), Bassin=E(0, 0, -10)),
+            deplace=(0.0, -0.06)),
+        cle(0.21, pose(appui_arriere,
+                       bras(D, (0.45, -0.15, 0.75), (0.25, -0.60, 0.78), main=(0.25, -0.80, 0.50)),
+                       bras(G, (0.35, 0.65, -0.15), (0.00, 0.95, 0.25)),
+                       Colonne=E(-3, 0, -16), Torse=E(-5, 0, -38), Tete=E(0, 0, 34), Bassin=E(0, 0, -12)),
+            deplace=(0.0, -0.06)),
+        cle(0.26, pose(fente,
+                       bras(D, (-0.15, 0.95, 0.05), (-0.25, 1.00, -0.15), main=(-0.40, 0.90, -0.30)),
+                       bras(G, (0.80, -0.40, -0.35), (0.55, -0.30, 0.05)),
+                       Colonne=E(14, 0, 8), Torse=E(10, 0, 22), Tete=E(-12, 0, -18), Bassin=E(0, 0, 8),
+                       traine=30),
+            deplace=(0.0, 0.18)),
+        cle(0.33, pose(fente,
+                       bras(D, (-0.55, 0.60, -0.50), (-0.85, 0.40, -0.60), main=(-0.80, 0.20, -0.70)),
+                       bras(G, (0.80, -0.40, -0.35), (0.55, -0.30, 0.05)),
+                       Colonne=E(18, 0, 14), Torse=E(12, 0, 40), Tete=E(-14, 0, -34), Bassin=E(0, 0, 12)),
+            deplace=(0.0, 0.18)),
+        cle(0.46, pose(fente,
+                       bras(D, (-0.55, 0.55, -0.55), (-0.85, 0.35, -0.62), main=(-0.80, 0.15, -0.72)),
+                       bras(G, (0.80, -0.40, -0.35), (0.55, -0.30, 0.05)),
+                       Colonne=E(17, 0, 14), Torse=E(11, 0, 38), Tete=E(-13, 0, -32), Bassin=E(0, 0, 12)),
+            deplace=(0.0, 0.18)),
+        cle(0.62, garde(0.0)),
     ]
-    # 2. Revers : de gauche a droite, la lame a plat.
+    # 2. Revers : la lame part de la hanche gauche et fauche a plat vers la droite.
     revers = [
         cle(0.0, garde(0.0)),
-        cle(0.06, pose(pas,
-                       bras(D, (-0.8, 0.4, -0.4), (-0.9, 0.4, -0.4), main=(-0.9, 0.3, -0.3)),
-                       bras(G, (0.8, -0.3, -0.3), (0.5, -0.2, 0.1)),
-                       Colonne=E(12, 0, 12), Torse=E(8, 0, 34), Tete=E(-10, 0, -28), Bassin=E(0, 0, 10))),
-        cle(0.165, pose(pas,
-                        bras(D, (0.0, 1.0, 0.1), (0.1, 1.0, 0.1), main=(0.3, 0.9, 0.1)),
-                        bras(G, (0.8, -0.3, -0.3), (0.5, -0.2, 0.1)),
-                        Colonne=E(10, 0, -6), Torse=E(8, 0, -16), Tete=E(-8, 0, 14), Bassin=E(0, 0, -6)),
-            deplace=(0.0, 0.12)),
-        cle(0.28, pose(pas,
-                       bras(D, (0.8, 0.5, 0.3), (1.0, 0.3, 0.3), main=(1.0, 0.2, 0.3)),
-                       bras(G, (0.8, -0.3, -0.3), (0.5, -0.2, 0.1)),
-                       Colonne=E(10, 0, -12), Torse=E(8, 0, -32), Tete=E(-8, 0, 26), Bassin=E(0, 0, -10)),
-            deplace=(0.0, 0.12)),
-        cle(0.44, garde(0.0)),
+        cle(0.15, pose(jambes(22, 36, -14, 30, 0.10),
+                       bras(D, (-0.60, 0.50, -0.40), (-0.90, 0.25, -0.15), main=(-0.85, -0.45, 0.05)),
+                       bras(G, (0.75, -0.25, -0.45), (0.50, 0.10, -0.10)),
+                       Colonne=E(10, 0, 14), Torse=E(8, 0, 40), Tete=E(-8, 0, -34), Bassin=E(0, 0, 12)),
+            deplace=(0.0, -0.04)),
+        cle(0.20, pose(jambes(22, 38, -14, 32, 0.10),
+                       bras(D, (-0.60, 0.45, -0.40), (-0.92, 0.20, -0.15), main=(-0.80, -0.55, 0.05)),
+                       bras(G, (0.75, -0.25, -0.45), (0.50, 0.10, -0.10)),
+                       Colonne=E(10, 0, 16), Torse=E(8, 0, 44), Tete=E(-8, 0, -38), Bassin=E(0, 0, 14)),
+            deplace=(0.0, -0.04)),
+        cle(0.25, pose(fente,
+                       bras(D, (0.05, 1.00, 0.08), (0.12, 1.00, 0.08), main=(0.30, 0.90, 0.08)),
+                       bras(G, (0.80, -0.35, -0.35), (0.55, -0.25, 0.05)),
+                       Colonne=E(12, 0, -6), Torse=E(8, 0, -16), Tete=E(-8, 0, 14), Bassin=E(0, 0, -6),
+                       traine=25),
+            deplace=(0.0, 0.14)),
+        cle(0.32, pose(fente,
+                       bras(D, (0.80, 0.50, 0.25), (1.00, 0.20, 0.28), main=(0.90, -0.15, 0.30)),
+                       bras(G, (0.70, -0.10, -0.55), (0.30, 0.45, -0.05)),
+                       Colonne=E(12, 0, -14), Torse=E(8, 0, -36), Tete=E(-8, 0, 30), Bassin=E(0, 0, -12)),
+            deplace=(0.0, 0.14)),
+        cle(0.45, pose(fente,
+                       bras(D, (0.80, 0.45, 0.22), (1.00, 0.15, 0.25), main=(0.90, -0.20, 0.28)),
+                       bras(G, (0.70, -0.10, -0.55), (0.30, 0.45, -0.05)),
+                       Colonne=E(11, 0, -13), Torse=E(8, 0, -34), Tete=E(-8, 0, 28), Bassin=E(0, 0, -11)),
+            deplace=(0.0, 0.14)),
+        cle(0.62, garde(0.0)),
     ]
-    # 3. Coup final : on s'enroule, puis un grand fauchage tout autour.
+    # 3. Coup final : la lame monte loin derriere la tete, on la retient un
+    # instant, puis elle s'abat droit devant jusqu'au sol.
     final = [
         cle(0.0, garde(0.0)),
-        cle(0.18, pose(jambes(20, 70, -22, 70, 0.14),
-                       bras(D, (0.9, -0.5, 0.5), (1.0, -0.4, 0.5), main=(0.8, -0.5, 0.4)),
-                       bras(G, (0.9, 0.0, -0.1), (0.5, 0.6, 0.2)),
-                       Colonne=E(14, 0, -22), Torse=E(8, 0, -52), Tete=E(-10, 0, 42), Bassin=E(0, 0, -16),
-                       traine=-10)),
-        cle(0.30, pose(jambes(24, 76, -24, 74, 0.14),
-                       bras(D, (0.9, -0.6, 0.4), (1.0, -0.5, 0.4), main=(0.9, -0.5, 0.3)),
-                       bras(G, (0.9, 0.0, -0.1), (0.5, 0.6, 0.2)),
-                       Colonne=E(16, 0, -26), Torse=E(8, 0, -60), Tete=E(-12, 0, 50), Bassin=E(0, 0, -18))),
-        cle(0.36, pose(jambes(52, 60, -34, 14, 0.14),
-                       bras(D, (-0.1, 1.0, 0.0), (-0.2, 1.0, 0.0), main=(-0.2, 1.0, 0.0)),
-                       bras(G, (0.9, -0.4, -0.2), (0.8, -0.3, 0.1)),
-                       Colonne=E(16, 0, 6), Torse=E(10, 0, 14), Tete=E(-12, 0, -12), Bassin=E(0, 0, 8),
-                       traine=40),
-            deplace=(0.0, 0.25)),
-        cle(0.52, pose(jambes(44, 54, -30, 16, 0.14),
-                       bras(D, (-1.0, 0.1, 0.0), (-1.0, -0.2, 0.0), main=(-1.0, -0.2, 0.0)),
-                       bras(G, (0.9, -0.4, -0.2), (0.8, -0.3, 0.1)),
-                       Colonne=E(14, 0, 28), Torse=E(8, 0, 60), Tete=E(-10, 0, -50), Bassin=E(0, 0, 20),
+        cle(0.24, pose(jambes(12, 46, -16, 56, 0.13),
+                       bras(D, (0.30, 0.05, 1.00), (0.10, -0.65, 0.75), main=(0.00, -0.95, 0.25)),
+                       bras(G, (0.40, 0.60, 0.10), (0.05, 0.90, 0.40)),
+                       Colonne=E(-8, 0, -8), Torse=E(-8, 0, -20), Tete=E(8, 0, 18), Bassin=E(-2, 0, -6),
+                       traine=-12),
+            deplace=(0.0, -0.10)),
+        cle(0.40, pose(jambes(14, 52, -18, 62, 0.13),
+                       bras(D, (0.30, 0.00, 1.00), (0.10, -0.72, 0.70), main=(0.00, -1.00, 0.10)),
+                       bras(G, (0.40, 0.60, 0.10), (0.05, 0.90, 0.40)),
+                       Colonne=E(-10, 0, -10), Torse=E(-10, 0, -24), Tete=E(10, 0, 22), Bassin=E(-2, 0, -8)),
+            deplace=(0.0, -0.12)),
+        cle(0.48, pose(jambes(60, 70, -38, 16, 0.13),
+                       bras(D, (-0.05, 0.95, -0.10), (-0.05, 1.00, -0.30), main=(0.00, 0.90, -0.45)),
+                       bras(G, (0.85, -0.50, -0.20), (0.70, -0.40, 0.10)),
+                       Colonne=E(26, 0, 6), Torse=E(16, 0, 14), Tete=E(-26, 0, -12), Bassin=E(6, 0, 6),
+                       traine=45),
+            deplace=(0.0, 0.30)),
+        cle(0.58, pose(jambes(70, 88, -42, 26, 0.13),
+                       bras(D, (-0.05, 0.75, -0.60), (-0.05, 0.70, -0.75), main=(0.00, 0.60, -0.80)),
+                       bras(G, (0.85, -0.50, -0.20), (0.70, -0.40, 0.10)),
+                       Colonne=E(34, 0, 8), Torse=E(20, 0, 18), Tete=E(-34, 0, -14), Bassin=E(8, 0, 8),
                        traine=30),
-            deplace=(0.0, 0.25)),
-        cle(0.7, garde(0.0)),
+            deplace=(0.0, 0.30)),
+        cle(0.76, pose(jambes(68, 86, -40, 26, 0.13),
+                       bras(D, (-0.05, 0.75, -0.62), (-0.05, 0.68, -0.77), main=(0.00, 0.58, -0.82)),
+                       bras(G, (0.85, -0.50, -0.20), (0.70, -0.40, 0.10)),
+                       Colonne=E(33, 0, 8), Torse=E(19, 0, 18), Tete=E(-32, 0, -14), Bassin=E(8, 0, 8)),
+            deplace=(0.0, 0.30)),
+        cle(0.95, garde(0.0)),
     ]
-    return [("katana_1", 0.46, diagonale), ("katana_2", 0.44, revers), ("katana_3", 0.7, final)]
+    return [("katana_1", 0.62, taille), ("katana_2", 0.62, revers), ("katana_3", 0.95, final)]
 
 
 def _attaques_lance() -> list:
     # La lance est tenue d'une main : le bras droit pousse, le gauche equilibre.
+    # Memes trois temps que l'epee : on tire la lance en arriere, on la retient,
+    # on plonge, on tient la pose.
     def estoc(bas: float, torsion: float) -> list:
+        arme_en_arriere = pose(jambes(10, 38, -16, 40, 0.1),
+                               bras(D, (0.45, -0.75, -0.40), (0.20, 0.25, 0.05 + bas), main=(0.0, 0.95, 0.20 + bas)),
+                               bras(G, (0.40, 0.65, -0.10), (0.05, 0.95, 0.20)),
+                               Colonne=E(6, 0, -16 + torsion), Torse=E(4, 0, -34 + torsion), Tete=E(-6, 0, 30))
+        plonge = pose(jambes(56, 64, -38, 10, 0.1),
+                      bras(D, (-0.05, 1.0, 0.1 + bas), (-0.05, 1.0, 0.1 + bas), main=(0.0, 1.0, 0.0 + bas)),
+                      bras(G, (0.9, -0.4, -0.2), (0.7, -0.3, 0.0)),
+                      Colonne=E(24, 0, 10), Torse=E(14, 0, 26), Tete=E(-22, 0, -22), Bassin=E(2, 0, 10),
+                      traine=30)
         return [
             cle(0.0, garde(0.0)),
-            cle(0.12, pose(jambes(14, 36, -16, 30, 0.1),
-                           bras(D, (0.5, -0.5, -0.5), (0.2, 0.2, 0.0 + bas), main=(0.0, 0.9, 0.3 + bas)),
-                           bras(G, (0.8, 0.2, -0.3), (0.3, 0.7, 0.3)),
-                           Colonne=E(8, 0, -12 + torsion), Torse=E(6, 0, -24 + torsion), Tete=E(-8, 0, 20))),
-            cle(0.21, pose(jambes(52, 60, -34, 10, 0.1),
-                           bras(D, (-0.05, 1.0, 0.1 + bas), (-0.05, 1.0, 0.1 + bas), main=(0.0, 1.0, 0.0 + bas)),
-                           bras(G, (0.9, -0.3, -0.2), (0.7, -0.2, 0.0)),
-                           Colonne=E(22, 0, 8), Torse=E(14, 0, 22), Tete=E(-20, 0, -18), Bassin=E(0, 0, 8)),
-                deplace=(0.0, 0.2)),
-            cle(0.34, pose(jambes(48, 56, -30, 12, 0.1),
-                           bras(D, (-0.05, 1.0, 0.1 + bas), (-0.05, 1.0, 0.1 + bas), main=(0.0, 1.0, 0.0 + bas)),
-                           bras(G, (0.9, -0.3, -0.2), (0.7, -0.2, 0.0)),
-                           Colonne=E(20, 0, 8), Torse=E(12, 0, 20), Tete=E(-18, 0, -16), Bassin=E(0, 0, 8)),
-                deplace=(0.0, 0.2)),
-            cle(0.5, garde(0.0)),
+            cle(0.19, arme_en_arriere, deplace=(0.0, -0.06)),
+            cle(0.25, pose(arme_en_arriere, Torse=E(4, 0, -38 + torsion)), deplace=(0.0, -0.07)),
+            cle(0.30, plonge, deplace=(0.0, 0.22)),
+            cle(0.46, pose(plonge, Colonne=E(22, 0, 10), traine=10), deplace=(0.0, 0.22)),
+            cle(0.66, garde(0.0)),
         ]
 
     balayage = [
         cle(0.0, garde(0.0)),
-        cle(0.22, pose(jambes(22, 80, -26, 76, 0.16),
+        cle(0.26, pose(jambes(22, 80, -26, 76, 0.16),
                        bras(D, (1.0, -0.4, 0.2), (1.0, -0.3, 0.2), main=(1.0, -0.5, 0.15)),
                        bras(G, (0.9, 0.0, -0.1), (0.5, 0.6, 0.2)),
                        Colonne=E(14, 0, -24), Torse=E(8, 0, -62), Tete=E(-10, 0, 48), Bassin=E(0, 0, -18))),
-        cle(0.34, pose(jambes(24, 84, -28, 80, 0.16),
+        cle(0.45, pose(jambes(24, 84, -28, 80, 0.16),
                        bras(D, (1.0, -0.5, 0.2), (1.0, -0.4, 0.2), main=(1.0, -0.6, 0.15)),
                        bras(G, (0.9, 0.0, -0.1), (0.5, 0.6, 0.2)),
                        Colonne=E(16, 0, -28), Torse=E(8, 0, -70), Tete=E(-12, 0, 56), Bassin=E(0, 0, -20))),
-        cle(0.46, pose(jambes(46, 58, -30, 16, 0.16),
+        cle(0.55, pose(jambes(46, 58, -30, 16, 0.16),
                        bras(D, (0.0, 1.0, 0.1), (-0.05, 1.0, 0.1), main=(0.0, 1.0, 0.1)),
                        bras(G, (0.9, -0.4, -0.2), (0.8, -0.3, 0.1)),
                        Colonne=E(14, 0, 4), Torse=E(8, 0, 10), Tete=E(-10, 0, -8), Bassin=E(0, 0, 6),
                        traine=35),
             deplace=(0.0, 0.2)),
-        cle(0.64, pose(jambes(40, 50, -28, 18, 0.16),
+        cle(0.66, pose(jambes(40, 50, -28, 18, 0.16),
                        bras(D, (-1.0, 0.0, 0.1), (-1.0, -0.3, 0.1), main=(-1.0, -0.3, 0.1)),
                        bras(G, (0.9, -0.4, -0.2), (0.8, -0.3, 0.1)),
                        Colonne=E(12, 0, 30), Torse=E(8, 0, 68), Tete=E(-10, 0, -54), Bassin=E(0, 0, 22),
                        traine=28),
             deplace=(0.0, 0.2)),
-        cle(0.82, garde(0.0)),
+        cle(0.82, pose(jambes(40, 50, -28, 18, 0.16),
+                       bras(D, (-1.0, -0.05, 0.08), (-1.0, -0.35, 0.08), main=(-1.0, -0.35, 0.08)),
+                       bras(G, (0.9, -0.4, -0.2), (0.8, -0.3, 0.1)),
+                       Colonne=E(12, 0, 30), Torse=E(8, 0, 66), Tete=E(-10, 0, -52), Bassin=E(0, 0, 22)),
+            deplace=(0.0, 0.2)),
+        cle(1.0, garde(0.0)),
     ]
-    return [("lance_1", 0.5, estoc(0.0, 0.0)), ("lance_2", 0.5, estoc(-0.25, 6.0)),
-            ("lance_3", 0.82, balayage)]
+    return [("lance_1", 0.66, estoc(0.0, 0.0)), ("lance_2", 0.66, estoc(-0.25, 6.0)),
+            ("lance_3", 1.0, balayage)]

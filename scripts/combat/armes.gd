@@ -90,7 +90,10 @@ static func _creer_dague() -> Arme:
 	return arme
 
 
-# Duelliste : coups larges.
+# Duelliste : coups larges, et du poids.
+# Réglage après essai en jeu (« comme un vrai jeu d'épée ») : chaque coup est
+# plus long qu'avant, avec une vraie préparation avant de toucher
+# (`moment_touche`) et un retour après. L'arrêt sur image est plus marqué.
 # Réglage après essai en jeu : dans la V33, le coup final lançait en plus une
 # onde de lame. Elle a été retirée. Pour la remettre, ajouter cette ligne au
 # « Coup final » :  "special": CoupArme.Special.ONDE_DE_LAME,
@@ -102,20 +105,21 @@ static func _creer_katana() -> Arme:
 	arme.coups = [
 		_creer_coup({
 			"nom": "Diagonale", "forme": CONE, "ouverture": 0.1,
-			"force_recul": 12.0,
-			"duree": 0.46, "moment_touche": 0.18, "pas": 0.8,
+			"force_recul": 12.0, "arret_image": 0.07,
+			"duree": 0.62, "moment_touche": 0.26, "pas": 0.8,
 		}),
 		_creer_coup({
 			"nom": "Revers", "forme": CONE, "ouverture": 0.0,
 			"multiplicateur_portee": 1.15, "multiplicateur_degats": 1.1,
 			"force_recul": 14.0, "poussee_avant": 0.6, "poussee_cote": 0.4,
-			"duree": 0.44, "moment_touche": 0.165, "pas": 0.7,
+			"arret_image": 0.07,
+			"duree": 0.62, "moment_touche": 0.25, "pas": 0.7,
 		}),
 		_creer_coup({
 			"nom": "Coup final", "forme": CONE, "ouverture": -0.1,
 			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
-			"force_recul": 22.0,
-			"duree": 0.7, "moment_touche": 0.36, "pas": 1.3,
+			"force_recul": 22.0, "arret_image": 0.12,
+			"duree": 0.95, "moment_touche": 0.48, "pas": 1.3,
 		}),
 	]
 	return arme
@@ -131,18 +135,18 @@ static func _creer_lance() -> Arme:
 		_creer_coup({
 			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
 			"force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9,
+			"duree": 0.66, "moment_touche": 0.30, "pas": 0.9,
 		}),
 		_creer_coup({
 			"nom": "Estoc", "forme": LIGNE, "demi_largeur": 0.85,
 			"multiplicateur_degats": 1.15, "force_recul": 18.0, "arret_image": 0.08,
-			"duree": 0.5, "moment_touche": 0.21, "pas": 0.9,
+			"duree": 0.66, "moment_touche": 0.30, "pas": 0.9,
 		}),
 		_creer_coup({
 			"nom": "Grand balayage", "forme": CONE, "ouverture": 0.2,
 			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
-			"force_recul": 26.0, "etourdissement": 0.7, "arret_image": 0.1,
-			"duree": 0.82, "moment_touche": 0.46, "pas": 0.6,
+			"force_recul": 26.0, "etourdissement": 0.7, "arret_image": 0.12,
+			"duree": 1.0, "moment_touche": 0.55, "pas": 0.6,
 		}),
 	]
 	return arme

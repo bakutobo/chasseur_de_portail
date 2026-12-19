@@ -33,5 +33,6 @@ func lancer(couleur: Color, nombre: int) -> void:
 	matiere.set_shader_parameter(&"taille", TAILLE_ECLAT_BASE + TAILLE_ECLAT_PAR_ETINCELLE * nombre)
 	matiere.set_shader_parameter(&"rotation", randf() * TAU)
 	# Le « film » de l'éclat : `avance` va de 0 à 1.
+	matiere.set_shader_parameter(&"avance", 0.0)
 	create_tween().tween_property(matiere, "shader_parameter/avance", 1.0, DUREE_ECLAT)
 	get_tree().create_timer(DUREE_AVANT_SUPPRESSION).timeout.connect(queue_free)
