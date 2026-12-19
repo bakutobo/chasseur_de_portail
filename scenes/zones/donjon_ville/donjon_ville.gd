@@ -11,14 +11,17 @@ class_name DonjonVille
 ## Pour changer la taille du couloir ou le nombre de créatures : les constantes
 ## juste en dessous. Pour ajouter un obstacle : une ligne dans `_poser_obstacles`.
 ##
-## LE BOSS : il n'existe pas encore (tâche 16). Le Marker3D `EmplacementBoss`
-## marque l'endroit où il apparaîtra. En attendant, le portail de sortie
-## s'ouvre quelques secondes après l'entrée dans la salle du boss.
+## LE BOSS : quand le héros entre dans la dernière salle, une barrière se
+## ferme derrière lui, un portail s'ouvre à `EmplacementBoss` et le Chevalier
+## du Néant en sort. Le portail de sortie s'ouvre quelques secondes après sa
+## mort (plus tard : après l'extraction de son ombre).
 
 const RODEUR: PackedScene = preload("res://scenes/ennemis/rodeur/rodeur.tscn")
 const OMBRE_RAPIDE: PackedScene = preload("res://scenes/ennemis/ombre_rapide/ombre_rapide.tscn")
 const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn")
 const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_neant.tscn")
+const BOSS: PackedScene = preload("res://scenes/ennemis/chevalier_neant/chevalier_neant.tscn")
+const PORTAIL: PackedScene = preload("res://scenes/effets/portail/portail.tscn")
 const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
 const ZONE_DE_RETOUR: String = "res://scenes/zones/salle_test/salle_test.tscn"
 
@@ -30,7 +33,15 @@ const LONGUEUR_SALLE_BOSS: float = 30.0
 ## Derrière le point de départ, un mur ferme le couloir.
 const RECUL_DEPART: float = 4.0
 const PAS_DECOR: float = 4.0
-const DELAI_SORTIE_SANS_BOSS: float = 5.0
+## La salle du boss.
+const DISTANCE_SEUIL_BOSS: float = 4.0
+const DISTANCE_BARRIERE_BOSS: float = 1.5
+const RAYON_PORTAIL_BOSS: float = 2.4
+const COULEUR_PORTAIL_BOSS: Color = Color(0.75, 0.15, 0.55)
+const DELAI_AVANT_BOSS: float = 1.0
+const DELAI_FERMETURE_PORTAIL: float = 2.0
+const DELAI_SORTIE_APRES_BOSS: float = 3.0
+const HAUTEUR_ANNONCE: float = 6.5
 
 ## Les créatures de chaque salle. Cahier des charges : 5 + 2 × (salle − 1)
 ## créatures dans le donjon 1 ; Rôdeurs et Ombres dès la salle 1, Mages à
@@ -44,6 +55,9 @@ const SALLES: Array[Dictionary] = [
 var _z_fin: float = 0.0
 var _z_salle_boss: float = 0.0
 var _est_boss_lance: bool = false
+var _emplacement_boss: Marker3D = null
+var _barriere_boss: StaticBody3D = null
+var _annonce_boss: Label3D = null
 
 @onready var _navigation: NavigationRegion3D = $Navigation
 
@@ -169,6 +183,7 @@ func _creer_salle_du_boss() -> void:
 	emplacement.position = Vector3(0.0, 0.0, _z_fin + 6.0)
 	emplacement.rotation_degrees.y = 0.0   # regarde vers -Z ; le boss se tournera vers le héros
 	add_child(emplacement)
+	_emplacement_boss = emplacement
 
 	var seuil: Area3D = Area3D.new()
 	seuil.name = "SeuilBoss"
@@ -178,7 +193,7 @@ func _creer_salle_du_boss() -> void:
 	forme.size = Vector3(LARGEUR, 4.0, 1.0)
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	collision.shape = forme
-	collision.position = Vector3(0.0, 2.0, _z_salle_boss - 4.0)
+	collision.position = Vector3(0.0, 2.0, _z_salle_boss - DISTANCE_SEUIL_BOSS)
 	seuil.add_child(collision)
 	seuil.body_entered.connect(_on_seuil_boss_franchi)
 	add_child(seuil)
@@ -188,20 +203,52 @@ func _on_seuil_boss_franchi(_corps: Node3D) -> void:
 	if _est_boss_lance:
 		return
 	_est_boss_lance = true
-	var annonce: Label3D = Label3D.new()
-	annonce.text = "Ici, le Chevalier du Néant\n(boss pas encore fabriqué)"
-	annonce.pixel_size = 0.02
-	annonce.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	annonce.no_depth_test = true
-	annonce.position = Vector3(0.0, 6.0, _z_fin + 6.0)
-	add_child(annonce)
-	await get_tree().create_timer(DELAI_SORTIE_SANS_BOSS).timeout
+
+	# 1. Une barrière se ferme derrière le héros.
+	_barriere_boss = SalleDonjon.creer_barriere(_z_salle_boss - DISTANCE_BARRIERE_BOSS)
+	add_child(_barriere_boss)
+
+	# 2. Un portail s'ouvre au fond de la salle. Il regarde vers le héros (+Z).
+	var portail: Portail = PORTAIL.instantiate() as Portail
+	portail.est_ouvert = false
+	add_child(portail)
+	portail.rayon = RAYON_PORTAIL_BOSS
+	portail.couleur = COULEUR_PORTAIL_BOSS
+	portail.global_transform = Transform3D(Basis(Vector3.UP, PI), _emplacement_boss.global_position)
+	portail.ouvrir()
+	await get_tree().create_timer(DELAI_AVANT_BOSS).timeout
+
+	# 3. Le boss en sort.
+	var boss: Boss = BOSS.instantiate() as Boss
+	add_child(boss)
+	boss.global_position = _emplacement_boss.global_position
+	boss.mort.connect(_on_boss_mort)
+	portail.pulser()
+	boss.entrer_en_scene(Vector3.BACK)   # Vector3.BACK = vers +Z, vers le héros.
+
+	# 4. Le portail se referme derrière lui.
+	await get_tree().create_timer(DELAI_FERMETURE_PORTAIL).timeout
+	portail.fermer()
+
+
+func _on_boss_mort() -> void:
+	_annonce_boss = Label3D.new()
+	_annonce_boss.pixel_size = 0.02
+	_annonce_boss.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_annonce_boss.no_depth_test = true
+	_annonce_boss.position = Vector3(0.0, HAUTEUR_ANNONCE, _z_fin + 10.0)
+	_annonce_boss.text = "Chevalier du Néant vaincu !"
+	add_child(_annonce_boss)
+	await get_tree().create_timer(DELAI_SORTIE_APRES_BOSS).timeout
+
+	# La barrière tombe et le portail de sortie s'ouvre.
+	_barriere_boss.queue_free()
 	var sortie: PortailZone = PORTAIL_ZONE.instantiate() as PortailZone
 	sortie.zone = ZONE_DE_RETOUR
 	sortie.titre = "Retour au QG"
 	add_child(sortie)
 	sortie.position = Vector3(0.0, 0.0, _z_fin + 10.0)
-	annonce.text = "Portail de sortie ouvert"
+	_annonce_boss.text = "Portail de sortie ouvert"
 
 
 func _ajouter_boite_solide(nom: String, taille: Vector3, position_boite: Vector3) -> void:

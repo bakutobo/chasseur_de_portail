@@ -19,6 +19,9 @@ var force_recul: float = 0.0
 var est_critique: bool = false
 ## Vrai si c'est la riposte d'un contre réussi.
 var est_contre: bool = false
+## Vrai si la garde ne peut rien contre ce coup (le saut écrasant d'un boss) :
+## il faut l'esquiver ou sortir de la zone.
+var est_imparable: bool = false
 ## Combien de secondes la cible reste sonnée. 0 = pas du tout.
 var etourdissement: float = 0.0
 ## Si la cible décolle : jusqu'à quelle hauteur, et pendant combien de temps.

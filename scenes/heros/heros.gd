@@ -240,7 +240,7 @@ func direction_regard() -> Vector3:
 func recevoir_coup(coup: Coup) -> bool:
 	if est_mort:
 		return false
-	if _combat.est_en_garde:
+	if _combat.est_en_garde and not coup.est_imparable:
 		_combat.reussir_contre(coup)
 		return false
 	if est_intouchable:

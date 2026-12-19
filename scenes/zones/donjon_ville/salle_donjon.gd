@@ -92,6 +92,15 @@ func _fabriquer_seuil() -> void:
 
 
 func _fabriquer_barriere(z: float) -> StaticBody3D:
+	var corps: StaticBody3D = creer_barriere(z)
+	add_child(corps)
+	return corps
+
+
+## Fabrique une barrière en travers du couloir, à la profondeur `z`. Elle
+## n'est pas encore accrochée : celui qui l'a demandée fait `add_child`.
+## (`static` : on peut l'appeler sans avoir de salle, la salle du boss s'en sert.)
+static func creer_barriere(z: float) -> StaticBody3D:
 	var corps: StaticBody3D = StaticBody3D.new()
 	corps.collision_layer = 1
 	corps.collision_mask = 0
@@ -113,7 +122,6 @@ func _fabriquer_barriere(z: float) -> StaticBody3D:
 	maillage.mesh = boite
 	corps.add_child(maillage)
 	corps.position = Vector3(0.0, HAUTEUR_BARRIERE / 2.0, z)
-	add_child(corps)
 	return corps
 
 

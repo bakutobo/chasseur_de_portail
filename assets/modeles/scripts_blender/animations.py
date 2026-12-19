@@ -137,11 +137,18 @@ def cle(t: float, p: dict, sol: bool = True, haut: float = 0.0, deplace=(0.0, 0.
 class Squelette:
     """Connait le squelette au repos et sait le mettre en pose."""
 
-    def __init__(self, armature, maillage, ordre=None):
+    def __init__(self, armature, maillage, ordre=None, os_du_sol=None):
         # `ordre` : les os du parent aux enfants. Ceux du heros si on ne dit rien.
+        # `os_du_sol` : pour poser les pieds au sol, on ne regarde que les points
+        # qui suivent ces os (le boss : ses jambes, pas son epee). Tous si on ne dit rien.
         self.armature = armature
         self.maillage = maillage
         self.ordre = ordre if ordre is not None else ORDRE
+        self.points_du_sol = None
+        if os_du_sol is not None:
+            numeros = {maillage.vertex_groups[nom].index for nom in os_du_sol}
+            self.points_du_sol = [v.index for v in maillage.data.vertices
+                                  if any(g.group in numeros and g.weight > 0.5 for g in v.groups)]
         self.repos = {}
         for os_ in armature.data.bones:
             self.repos[os_.name] = {
@@ -204,7 +211,10 @@ class Squelette:
         graphe = bpy.context.evaluated_depsgraph_get()
         evalue = self.maillage.evaluated_get(graphe)
         maillage = evalue.to_mesh()
-        bas = min(v.co.z for v in maillage.vertices)
+        if self.points_du_sol is None:
+            bas = min(v.co.z for v in maillage.vertices)
+        else:
+            bas = min(maillage.vertices[i].co.z for i in self.points_du_sol)
         evalue.to_mesh_clear()
         return bas
 

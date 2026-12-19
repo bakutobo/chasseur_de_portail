@@ -15,7 +15,8 @@ assets/modeles/
 │   ├── katana.glb
 │   └── lance.glb
 ├── monstres/             Les 4 créatures (rodeur, ombre_rapide, colosse, mage_neant),
-│                         chacune avec son squelette et ses 8 animations
+│                         chacune avec son squelette et ses 8 animations,
+│                         et le boss chevalier_neant (15 animations)
 ├── sources_blender/      Les .blend : les mêmes modèles en pièces détachées
 ├── apercus/              Les images pour voir le résultat
 └── scripts_blender/      Les scripts qui fabriquent tout
@@ -195,3 +196,26 @@ Comme pour le héros, ces créatures sont un premier jet : les formes sont simpl
 - La photo du kit est dans `apercus/decor_ville.png`.
 
 Règles du kit : grille de 4 m, origine au sol au milieu de la pièce, murs le long de X avec la face « belle » vers +Z dans Godot. Les tailles de collision sont recopiées dans `scenes/zones/donjon_ville/kit_decor.gd`.
+
+## Le boss : le Chevalier du Néant
+
+Il se fabrique comme une créature, avec la même commande :
+
+```
+"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" -b --python assets/modeles/scripts_blender/generer_monstres.py -- chevalier_neant
+```
+
+| Fichier | Rôle |
+| --- | --- |
+| `boss.py` | Le modèle, pièce par pièce : armure, casque à cornes, cape, grande épée. 2,7 m, 16 000 triangles. |
+| `animations_boss.py` | Ses 15 animations. Le début du fichier les liste. |
+
+Trois différences avec une créature :
+
+- **Son épée fait partie du modèle.** Elle suit l'os de la main droite. Dans une pose, on écrit seulement vers où regarde sa pointe : `epee(haut_bras, avant_bras, pointe)`.
+- **Il a une cape** avec deux os (`Cape1`, `Cape2`). `traine=20` dans une pose la fait voler en arrière.
+- **Pour le poser au sol, le script ne regarde que ses jambes** (`OS_DU_SOL`). Sinon la pointe de l'épée, quand elle descend, soulèverait tout le corps.
+
+**Les horaires des coups sont écrits deux fois** : en haut de `animations_boss.py` (`TOUCHE_BALAYAGE`...) et en haut de `scenes/ennemis/chevalier_neant/chevalier_neant.gd`. Si on en change un, il faut changer l'autre et relancer Blender.
+
+Les images sont dans `apercus/monstres/chevalier_neant*.png`.

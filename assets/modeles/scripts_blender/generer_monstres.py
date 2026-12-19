@@ -1,4 +1,4 @@
-"""Fabrique les 4 creatures : modele, squelette, animations, images.
+"""Fabrique les 4 creatures et le boss : modele, squelette, animations, images.
 
 A lancer depuis un terminal ouvert dans le dossier du projet :
 
@@ -12,7 +12,7 @@ Ce que ca ecrit dans assets/modeles :
 
 Apres un `--`, on peut ecrire :
 - le nom d'une ou plusieurs creatures pour ne refaire que celles-la
-  (rodeur, ombre_rapide, colosse, mage_neant) ;
+  (rodeur, ombre_rapide, colosse, mage_neant, chevalier_neant) ;
 - `--sans-images` pour sauter les images (plus rapide).
 
 Exemple : refaire seulement le Colosse, sans images
@@ -30,13 +30,19 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import animations  # noqa: E402
+import animations_boss  # noqa: E402
 import animations_monstres  # noqa: E402
+import boss  # noqa: E402
 import monstres  # noqa: E402
 import outils_modele as om  # noqa: E402
 import rendu  # noqa: E402
 import squelette as sq  # noqa: E402
 
 RACINE = os.path.dirname(DOSSIER_SCRIPTS)   # le dossier assets/modeles
+
+# Le boss se fabrique comme une creature : on l'ajoute aux deux listes.
+monstres.CREATURES.update(boss.CREATURES)
+animations_monstres.ANIMATIONS.update(animations_boss.ANIMATIONS)
 
 # Les animations dont on photographie les poses (les autres se regardent dans Godot).
 ANIMATIONS_EN_IMAGES = ["marche-loop", "preparation", "attaque", "mort", "apparition"]
@@ -59,10 +65,11 @@ def construire(nom: str) -> tuple:
     nom_objet = "".join(mot.capitalize() for mot in nom.split("_"))
     maillage = om.fusionner(pieces, nom_objet, rangs=rangs)
     armature = sq.construire_squelette(fiche["os"]())
-    sq.coller_sur_squelette(maillage, armature, rangs, fiche["os"](), monstres.REGLES)
+    sq.coller_sur_squelette(maillage, armature, rangs, fiche["os"](),
+                            fiche.get("regles", monstres.REGLES))
     bpy.context.view_layer.update()
 
-    anime = animations.Squelette(armature, maillage, fiche["ordre"])
+    anime = animations.Squelette(armature, maillage, fiche["ordre"], fiche.get("os_du_sol"))
     clips = animations_monstres.ANIMATIONS[nom]()
     for nom_clip, duree, cles in clips:
         animations.fabriquer_clip(anime, nom_clip, duree, cles)
@@ -124,7 +131,7 @@ def photographier(nom: str, maillage, armature, pieces: list, clips: list) -> No
 
     # 2. Les poses des animations, vues de trois quarts.
     par_nom = {clip[0]: clip for clip in clips}
-    for nom_clip in ANIMATIONS_EN_IMAGES:
+    for nom_clip in fiche.get("images", ANIMATIONS_EN_IMAGES):
         _n, _duree, cles = par_nom[nom_clip]
         temps = sorted({t for t, _p, _o in cles})
         if nom_clip.endswith("-loop"):

@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/effets/zone_danger/zone_danger.gd" id="1_script"]
+
+[node name="ZoneDanger" type="Node3D"]
+top_level = true
+script = ExtResource("1_script")
+
+[node name="Fond" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Remplissage" type="MeshInstance3D" parent="."]
+cast_shadow = 0

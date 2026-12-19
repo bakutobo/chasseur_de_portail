@@ -16,8 +16,8 @@ chasseur_de_portail/
 │   ├── principal/         La scène lancée au démarrage
 │   ├── zones/             Un sous-dossier par zone (salle_test, arene_test, qg, donjons) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
-│   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), un sous-dossier par créature, portail_creatures
-│   └── effets/            Traînées de coup, étincelles, onde de lame, chiffres et mots volants, image du portail
+│   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
+│   └── effets/            Traînées de coup, étincelles, onde de lame, zone de danger, chiffres et mots volants, image du portail
 ├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
 │   └── combat/            Les fiches du combat : coups, armes, zones de touche
@@ -270,7 +270,61 @@ Un coup du héros ne casse pas l'attaque d'une créature. Pour l'arrêter, il fa
 
 **La boule du Mage** (`mage_neant/boule_neant.gd`) vole tout droit. Si le héros la contre, elle repart vers le mage.
 
-Quand une créature meurt, elle annonce `Evenements.ennemi_tue`. Personne n'écoute encore : l'or, l'expérience et les quêtes viendront s'y brancher.
+Quand une créature meurt, elle annonce `Evenements.ennemi_tue`. `Partie` écoute et donne l'expérience ; l'or et les quêtes viendront s'y brancher.
+
+### Les boss
+
+Un quatrième étage au-dessus de `Creature` :
+
+| Fichier | Rôle |
+| --- | --- |
+| `scenes/ennemis/boss.gd` | **Ce que tous les boss ont en commun** : l'entrée en scène, les phases, le choix des attaques, les zones rouges, le contre parfait, la barre de vie. |
+| `scenes/ennemis/chevalier_neant/` | Le boss du donjon 1 : ses 6 attaques et ses chiffres. |
+| `scenes/effets/zone_danger/` | La zone rouge dessinée au sol avant un coup. Elle se remplit : quand elle est pleine, le coup part. |
+
+Le boss est toujours dans un seul **moment** :
+
+```
+ENTREE → MARCHE → ATTAQUE → MARCHE → ATTAQUE ...
+            RUGISSEMENT (il passe en phase 2)     A_GENOUX (contré ou essoufflé)     MORT
+```
+
+- **Les phases.** Sous 50 % de ses PV, il rugit 1,6 s et passe en phase 2 : vitesse × 1,3, 0,6 s entre deux attaques au lieu de 1 s, avertissements 25 % plus courts, et de nouvelles attaques.
+- **Les attaques.** Entre deux attaques il marche vers le héros. Il en tire une au sort parmi celles qui sont possibles à cette distance, jamais deux fois la même d'affilée. Après 3 attaques, il reste à genoux 1,3 s : c'est le moment de frapper.
+- **Le contre parfait.** Contrer un de ses coups lui retire 40 + 3 × Force PV et le met à genoux 2,5 s. Un coup marqué `est_imparable` dans sa fiche `Coup` (le saut écrasant) traverse la garde : il faut l'esquiver.
+- **Un boss ne recule pas** et ne peut être ni étourdi ni projeté (`facteur_recul = 0`, `peut_etre_etourdi` décoché dans sa scène). Il est intouchable pendant son entrée.
+
+**Une attaque est une fonction qui se lit de haut en bas**, comme une recette :
+
+```gdscript
+func balayage() -> void:
+	_viser_le_heros()
+	_annoncer_cone(7.5, 0.2, 0.9)             # la zone rouge, pendant 0,9 s
+	_jouer_pendant(&"preparation", 0.9)
+	if not await _annonce(0.9):               # on attend 0,9 s
+		return
+	_rejouer(&"attaque")
+	if not await _attendre(0.12):             # l'épée arrive
+		return
+	_frapper_cone(7.5, 0.2, 1.0)              # le coup, dégâts × 1
+```
+
+`await` met la fonction en pause et la reprend plus tard. `_attendre` répond faux si l'attaque a été coupée entre-temps (contre, changement de phase, mort) : d'où le `return` après chaque attente.
+
+**Les attaques du Chevalier du Néant** (chiffres du cahier des charges, en haut de `chevalier_neant.gd`) :
+
+| Phase | Attaque | Ce qu'il fait | Comment s'en sortir |
+| --- | --- | --- | --- |
+| 1 | `balayage` | Grand arc devant lui, portée 7,5 | Contrer, ou esquiver au dernier moment |
+| 1 | `combo` | 3 coups en avançant (× 1, × 1, × 1,5) | Contrer le premier, ou passer dans son dos |
+| 1 | `charge` | Fonce sur 11 unités en ligne droite | Faire un pas de côté, ou contrer |
+| 2 | `teleportation` | Réapparaît dans le dos du héros, frappe en cercle (rayon 3,8) | Contrer, ou s'éloigner |
+| 2 | `ondes_de_lame` | 2 salves de 3 projectiles | Les renvoyer avec un contre, ou se décaler |
+| 2 | `saut_ecrasant` | Saute sur le héros, rayon 5. Imparable | Sortir du cercle. Il reste accroupi 0,8 s après |
+
+**Ajouter un boss :** copier le dossier `chevalier_neant/`, changer le modèle sous `Modele/Glb`, régler les chiffres dans l'inspecteur, écrire ses attaques et la liste `_attaques_possibles`. Le modèle doit avoir les animations `repos`, `marche`, `apparition`, `rugissement`, `genoux` et `mort`, plus celles de ses attaques.
+
+Pas encore faits : la phase 3 (la nova), l'extraction de l'ombre du boss, la relique et l'or de la victoire, les dégâts des ombres divisés par deux.
 
 ## 11. Plus tard : les données à part du code
 
@@ -290,7 +344,7 @@ Quand une créature meurt, elle annonce `Evenements.ennemi_tue`. Personne n'éco
 
 Pour régler une salle : le tableau `SALLES` en haut de `donjon_ville.gd`. Pour poser un obstacle : une ligne dans `_poser_obstacles`. On y entre par le portail « Donjon 1 » de `salle_test`.
 
-**Le boss n'existe pas encore.** `EmplacementBoss` (un `Marker3D`) marque où il apparaîtra. En attendant, un portail de sortie s'ouvre 5 secondes après l'entrée dans la salle du boss. Le boss annoncera `Evenements.boss_apparu`, `boss_vie_changee` et `boss_vaincu` : la barre du boss est déjà branchée dessus.
+**La salle du boss.** Quand le héros franchit son seuil, une barrière se ferme derrière lui, un portail s'ouvre à `EmplacementBoss` (un `Marker3D`) et le Chevalier du Néant en sort. Le boss annonce `Evenements.boss_apparu`, `boss_vie_changee` et `boss_vaincu` : la barre du boss les écoute. Trois secondes après sa mort, la barrière tombe et le portail de sortie s'ouvre (plus tard : après l'extraction de son ombre). Voir « Les boss » dans la section 10.
 
 ### L'expérience et les niveaux
 
