@@ -21,6 +21,7 @@
 # noms que le jeu attend : repos, marche, preparation, attaque, touche,
 # etourdi, mort, apparition (voir scenes/ennemis/creature.gd).
 
+import math
 import os
 import sys
 
@@ -327,6 +328,129 @@ GESTES_OMBRE = [
 ]
 
 
+# --- Le Colosse ------------------------------------------------------------
+# Une brute énorme et lente : casque de fer fermé, épaules comme des rochers,
+# plaques rouillées, et une masse à pointes qu'il abat sur le sol.
+# (Dans le jeu, sa scène le grossit : il fait presque 3 mètres.)
+
+def colosse_tete():
+    tete = "DEF-head"
+    # Un casque en forme de seau, avec une fente qui brille et une crête de fer.
+    profil(tete, [((0, 0.012, 1.585), 0.122, 0.134), ((0, 0.012, 1.790), 0.112, 0.124),
+                  ((0, 0.012, 1.835), 0.070, 0.080)], "AcierSombre", cotes=16)
+    boite(tete, (0, -0.122, 1.712), (0.150, 0.012, 0.020), "Braise", biseau=0.003)
+    boite(tete, (0, -0.126, 1.640), (0.014, 0.012, 0.110), "Noir", biseau=0.003)
+    boite(tete, (0, 0.012, 1.850), (0.022, 0.240, 0.050), "Rouille", biseau=0.008)
+    profil(tete, [((0, 0.012, 1.585), 0.130, 0.142), ((0, 0.012, 1.610), 0.130, 0.142)],
+           "Rouille", cotes=16)
+
+
+def colosse_torse():
+    haut, milieu, bas, bassin = "DEF-spine.003", "DEF-spine.002", "DEF-spine.001", "DEF-hips"
+    # Un torse en tonneau : plastron rouillé, plaque de ventre, bosse dans le dos.
+    profil(haut, [((0, 0.020, 1.230), 0.250, 0.205), ((0, 0.024, 1.370), 0.310, 0.230),
+                  ((0, 0.024, 1.500), 0.250, 0.195), ((0, 0.020, 1.560), 0.150, 0.140)],
+           "Rouille", cotes=18)
+    profil(milieu, [((0, 0.004, 1.040), 0.225, 0.195), ((0, 0.006, 1.160), 0.262, 0.218),
+                    ((0, 0.010, 1.240), 0.250, 0.208)], "AcierSombre", cotes=18)
+    coque(haut, (0, 0.170, 1.440), (0.250, 0.150, 0.190), "ChairSombre")
+    for x, z, taille in ((0.0, 1.560, 0.060), (-0.120, 1.470, 0.050), (0.120, 1.470, 0.050),
+                         (0.0, 1.360, 0.044)):
+        corne(haut, [(x, 0.280, z), (x * 1.2, 0.390, z + 0.060), (x * 1.3, 0.470, z + 0.170)],
+              taille, "Cristal")
+    # De gros rivets sur le plastron.
+    for x in (-0.180, -0.060, 0.060, 0.180):
+        coque(haut, (x, -0.196, 1.400), (0.020, 0.016, 0.020), "AcierSombre")
+    # Une chaîne en guise de ceinture, et des peaux en lambeaux.
+    profil(bassin, [((0, 0.006, 0.985), 0.205, 0.180), ((0, 0.006, 1.040), 0.210, 0.184)],
+           "Rouille", cotes=18)
+    boite(bassin, (0, -0.186, 0.830), (0.230, 0.016, 0.340), "Haillons", biseau=0.004,
+          tourne=(3, 0, 0), effile=(0.8, 1.0))
+    boite(bassin, (0, 0.186, 0.820), (0.260, 0.016, 0.360), "Haillons", biseau=0.004,
+          tourne=(-3, 0, 0))
+    boite(bassin, (0, -0.200, 0.960), (0.090, 0.020, 0.090), "AcierSombre", biseau=0.014,
+          tourne=(0, 45, 0))
+
+
+def colosse_bras():
+    def cote(c, suffixe):
+        bras, avant_bras, main = "DEF-upper_arm" + suffixe, "DEF-forearm" + suffixe, "DEF-hand" + suffixe
+        y, z = 0.070, 1.441
+        # Une épaule comme un rocher, avec ses pointes.
+        coque(bras, (c * 0.270, y, 1.490), (0.185, 0.170, 0.150), "AcierSombre")
+        for dy, hauteur in ((-0.070, 0.150), (0.060, 0.190)):
+            tube(bras, (c * 0.290, y + dy, 1.600), (c * 0.340, y + dy, 1.600 + hauteur), 0.040, 0.0,
+                 "Os", cotes=8, lisse=True)
+        # Le haut du bras cerclé de fer, et un énorme brassard.
+        profil(bras, [((c * 0.400, y, z), 0.088, 0.088), ((c * 0.450, y, z), 0.090, 0.090)],
+               "Rouille", axe='X', cotes=12)
+        profil(avant_bras, [((c * 0.510, y, z), 0.082, 0.082), ((c * 0.640, y, z), 0.104, 0.104),
+                            ((c * 0.770, y, z), 0.094, 0.094), ((c * 0.800, y, z), 0.070, 0.070)],
+               "Rouille", axe='X', cotes=14)
+        for x in (0.560, 0.640, 0.720):
+            tube(avant_bras, (c * x, y, z + 0.090), (c * x, y, z + 0.140), 0.022, 0.0, "Os", cotes=6)
+        # Une plaque sur le dos de la main.
+        coque(main, (c * 0.860, 0.070, z + 0.020), (0.070, 0.066, 0.040), "AcierSombre")
+    gauche_et_droite(cote)
+
+
+def colosse_jambes():
+    def cote(c, suffixe):
+        cuisse, tibia = "DEF-thigh" + suffixe, "DEF-shin" + suffixe
+        x = c * 0.089
+        # Des plaques épaisses sur les cuisses, des jambières comme des troncs.
+        profil(cuisse, [((x, 0.000, 0.600), 0.100, 0.108), ((x, 0.000, 0.760), 0.114, 0.124),
+                        ((x, 0.000, 0.860), 0.108, 0.118)], "AcierSombre", cotes=12)
+        coque(tibia, (x, -0.050, 0.520), (0.080, 0.064, 0.086), "Rouille")
+        profil(tibia, [((x, 0.030, 0.090), 0.082, 0.092), ((x, 0.024, 0.300), 0.094, 0.102),
+                       ((x, 0.012, 0.450), 0.088, 0.094)], "Rouille", cotes=12)
+        tube(tibia, (x, -0.060, 0.540), (x, -0.150, 0.600), 0.034, 0.0, "Os", cotes=8, lisse=True)
+    gauche_et_droite(cote)
+
+
+def colosse_masse():
+    """Une masse de fer : long manche, grosse tête ronde hérissée de pointes."""
+    main = "DEF-hand.R"
+    x, z = POING_X, POING_Z
+    tube(main, (x, 0.260, z), (x, -0.900, z), 0.030, 0.034, "AcierSombre", cotes=10, lisse=True)
+    tube(main, (x, 0.260, z), (x, 0.320, z), 0.050, 0.030, "Rouille", cotes=10, lisse=True)
+    for y in (-0.200, -0.500, -0.860):
+        tube(main, (x, y, z), (x, y - 0.040, z), 0.044, 0.044, "Rouille", cotes=10)
+    coque(main, (x, -1.080, z), (0.170, 0.190, 0.170), "Rouille")
+    tube(main, (x, -1.250, z), (x, -1.400, z), 0.050, 0.0, "Os", cotes=8, lisse=True)
+    for dy in (-0.070, 0.070):
+        for i in range(6):
+            angle = math.radians(i * 60 + (30 if dy > 0 else 0))
+            dx, dz = math.cos(angle), math.sin(angle)
+            tube(main, (x + dx * 0.130, -1.080 + dy, z + dz * 0.130),
+                 (x + dx * 0.285, -1.080 + dy * 1.6, z + dz * 0.285), 0.040, 0.0, "Os",
+                 cotes=8, lisse=True)
+
+
+def faire_le_colosse(corps):
+    colorier_le_corps(corps, ["Chair", "ChairSombre"],
+                      lambda nom_de_l_os, est_une_articulation:
+                      "ChairSombre" if est_une_articulation else "Chair")
+    colosse_tete()
+    colosse_torse()
+    colosse_bras()
+    colosse_jambes()
+    colosse_masse()
+
+
+GESTES_COLOSSE = [
+    ("repos-loop", 1, "Idle_Loop", 0, 60),
+    ("marche-loop", 1, "Walk_Loop", 0, 32),
+    # Le coup de masse est coupé en deux : il la lève, puis il l'abat.
+    ("preparation", 1, "Sword_Attack", 0, 9),
+    ("attaque", 1, "Sword_Attack", 9, 37),
+    ("touche", 1, "Hit_Chest", 0, 8),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("mort", 1, "Death01", 0, 57),
+    ("apparition", 1, "Jump_Land", 0, 30),
+]
+
+
 def vues(marche, image_de_frappe):
     """Les photos d'aperçu : la pose bras en croix, puis les gestes."""
     return [
@@ -345,6 +469,7 @@ def vues(marche, image_de_frappe):
 CREATURES = {
     "rodeur": (faire_le_rodeur, GESTES_RODEUR, vues(6, 3)),
     "ombre_rapide": (faire_l_ombre, GESTES_OMBRE, vues(4, 2)),
+    "colosse": (faire_le_colosse, GESTES_COLOSSE, vues(8, 3)),
 }
 
 
