@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/heros/heros.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/heros/heros.glb" id="2_modele"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 0.4
+height = 2.0
+
+[sub_resource type="SphereShape3D" id="Sphere_camera"]
+radius = 0.3
+
+[node name="Heros" type="CharacterBody3D" groups=["heros"]]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_script")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Modele" type="Node3D" parent="."]
+
+[node name="Visuel" type="Node3D" parent="Modele"]
+
+[node name="HerosGlb" parent="Modele/Visuel" instance=ExtResource("2_modele")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="PivotCamera" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+
+[node name="BrasCamera" type="SpringArm3D" parent="PivotCamera"]
+shape = SubResource("Sphere_camera")
+spring_length = 5.0
+margin = 0.1
+
+[node name="Camera" type="Camera3D" parent="PivotCamera/BrasCamera"]
+current = true
+fov = 70.0

@@ -1,10 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/principal/principal.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/heros/heros.tscn" id="2_heros"]
 
 [node name="Principal" type="Node"]
 script = ExtResource("1_script")
 
 [node name="ZoneActuelle" type="Node3D" parent="."]
+
+[node name="Heros" parent="." instance=ExtResource("2_heros")]
 
 [node name="Interface" type="CanvasLayer" parent="."]

@@ -57,7 +57,7 @@ Pour changer de zone depuis n'importe quel script :
 Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 ```
 
-`salle_test` est la salle grise pour essayer le héros. Sa caméra s'appelle `CameraProvisoire` : on la supprime quand le héros a la sienne.
+`salle_test` est la salle grise pour essayer le héros. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
 
 ## 3. Les autoloads
 
@@ -138,7 +138,7 @@ On ne teste jamais une touche directement dans le code. On teste une **action**,
 
 Pourquoi : le même code marche au clavier et à la manette, et on peut changer une touche sans toucher au code.
 
-Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`.
+Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `regarder_gauche`, `regarder_droite`, `regarder_haut`, `regarder_bas` (caméra à la manette ; à la souris, la caméra suit le mouvement directement), `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`.
 
 Pour ZQSD, on choisit des touches « physiques » : c'est la position de la touche qui compte, donc ça marche aussi sur un clavier QWERTY.
 

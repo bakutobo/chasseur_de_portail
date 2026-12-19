@@ -38,7 +38,3 @@ shadow_enabled = true
 environment = SubResource("Environment_salle")
 
 [node name="DepartHeros" type="Marker3D" parent="."]
-
-[node name="CameraProvisoire" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 8, 14)
-current = true
