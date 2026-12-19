@@ -63,6 +63,10 @@ const FONDU_GESTE: float = 0.1
 const FONDU_RETOUR: float = 0.25
 ## On peut couper un retour en se déplaçant, mais pas avant ce délai.
 const DELAI_AVANT_DE_COUPER: float = 0.2
+## Après un coup, une parade ou un coup reçu, le héros reste en garde de combat
+## pendant ce temps. Ensuite il se redresse : hors combat, il se tient droit.
+const DUREE_EN_GARDE_APRES_COMBAT: float = 4.0
+const FONDU_GARDE: float = 0.45
 ## Un saut plus court que ça ne joue pas de geste d'atterrissage.
 const DUREE_MINIMALE_EN_L_AIR: float = 0.25
 
@@ -78,6 +82,7 @@ var _geste_de_retour: StringName = &""
 var _duree_du_vol: float = 0.0
 var _etait_en_garde: bool = false
 var _est_arme: bool = false
+var _temps_depuis_le_combat: float = 100.0   # Grand = le héros n'est pas en combat.
 # L'avancée du geste pas encore donnée au héros (voir « L'AVANCÉE »).
 var _deplacement_local: Vector3 = Vector3.ZERO
 
@@ -110,8 +115,11 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 		est_en_garde: bool, est_arme: bool) -> void:
 	var delta: float = get_physics_process_delta_time()
 	_est_arme = est_arme
+	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
 
+	if est_en_garde:
+		_temps_depuis_le_combat = 0.0
 	if est_en_garde and not _etait_en_garde and etat != Etat.KO:
 		_lancer_geste(&"ual2/Sword_Block", 1.6, 0.3)
 	_etait_en_garde = est_en_garde
@@ -166,6 +174,7 @@ func prendre_deplacement() -> Vector3:
 
 ## Un coup part : on joue son geste, puis son retour en garde.
 func jouer_attaque(coup: CoupArme) -> void:
+	_temps_depuis_le_combat = 0.0
 	_lancer_geste(coup.animation, 1.0, coup.duree, coup.animation_retour)
 
 
@@ -174,6 +183,7 @@ func jouer_esquive(duree: float) -> void:
 
 
 func jouer_touche() -> void:
+	_temps_depuis_le_combat = 0.0
 	_lancer_geste(&"Hit_Chest", 1.0, 0.3)
 
 
@@ -212,7 +222,9 @@ func _lancer_geste(nom: StringName, vitesse: float, duree_bloquee: float,
 
 
 func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool) -> void:
-	var nom: StringName = &"Sword_Idle" if _est_arme else &"Idle"
+	# À l'arrêt : en garde s'il vient de se battre, sinon debout et droit.
+	var est_en_combat: bool = _temps_depuis_le_combat < DUREE_EN_GARDE_APRES_COMBAT
+	var nom: StringName = &"Sword_Idle" if (_est_arme and est_en_combat) else &"Idle"
 	var vitesse_du_geste: float = 1.0
 	if not est_au_sol and _duree_du_vol > 0.1:
 		nom = &"Jump"
@@ -228,7 +240,10 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 			vitesse_du_geste = vitesse_sol / VITESSE_DU_GESTE_MARCHE
 	if _joueur.current_animation != nom:
 		var vient_d_un_geste: bool = not EN_BOUCLE.has(StringName(_joueur.current_animation))
-		_joueur.play(nom, FONDU_RETOUR if vient_d_un_geste else FONDU_DEPLACEMENT)
+		var fondu: float = FONDU_RETOUR if vient_d_un_geste else FONDU_DEPLACEMENT
+		if nom == &"Idle" and _joueur.current_animation == &"Sword_Idle":
+			fondu = FONDU_GARDE  # Il se redresse doucement.
+		_joueur.play(nom, fondu)
 	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
 
 
