@@ -49,6 +49,9 @@ COULEURS = {
     "Corde":      ((0.210, 0.160, 0.095), 0.95, 0.0),
     "Rouille":    ((0.130, 0.070, 0.040), 0.75, 0.6),
     "Cristal":    ((0.110, 0.030, 0.210), 0.25, 0.0),
+    "Ombre":      ((0.016, 0.015, 0.024), 0.70, 0.0),
+    "OmbreClaire": ((0.050, 0.046, 0.070), 0.80, 0.0),
+    "Voile":      ((0.075, 0.032, 0.095), 0.95, 0.0),
 }
 # Les couleurs qui brillent toutes seules : (rouge, vert, bleu), force.
 LUEURS = {

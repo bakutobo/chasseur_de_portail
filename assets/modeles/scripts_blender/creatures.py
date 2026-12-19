@@ -3,11 +3,17 @@
 # Comment le lancer (depuis le dossier du projet) :
 #
 #   blender -b --python assets/modeles/scripts_blender/creatures.py -- \
+#       rodeur \
 #       assets/animations/quaternius/ual1_standard.glb \
 #       assets/animations/quaternius/ual2_standard.glb \
 #       assets/modeles/monstres
 #
-# (Un quatrième dossier, en plus, reçoit des photos d'aperçu.)
+# Le premier mot est le nom de la créature à fabriquer (la liste est tout en
+# bas : CREATURES). Un dernier dossier, en plus, reçoit des photos d'aperçu.
+#
+# Chaque créature tient une arme dans la main droite. L'arme est dessinée
+# bras en croix : le manche traverse le poing d'arrière en avant, et la
+# lame ou la tête de l'arme part vers l'avant (du côté du pouce).
 #
 # La méthode est celle du chevalier (voir `atelier.py`) : le mannequin du
 # pack sert de corps, et on pose dessus des pièces accrochées chacune à un os.
@@ -27,10 +33,14 @@ from atelier import (PIECES, accrocher, boite, colorier_le_corps, copier_un_gest
                      photographier, profil, reunir, tube)
 
 ARGUMENTS = sys.argv[sys.argv.index("--") + 1:]
-PACK_1 = ARGUMENTS[0]
-PACK_2 = ARGUMENTS[1]
-DOSSIER_SORTIE = ARGUMENTS[2]
-DOSSIER_APERCUS = ARGUMENTS[3] if len(ARGUMENTS) > 3 else ""
+NOM = ARGUMENTS[0]
+PACK_1 = ARGUMENTS[1]
+PACK_2 = ARGUMENTS[2]
+DOSSIER_SORTIE = ARGUMENTS[3]
+DOSSIER_APERCUS = ARGUMENTS[4] if len(ARGUMENTS) > 4 else ""
+
+# Où est le poing droit quand le mannequin a les bras en croix.
+POING_X, POING_Z = -0.830, 1.425
 
 
 def corne(os_, points, rayon, materiau):
@@ -120,12 +130,33 @@ def rodeur_bras():
         corne(avant_bras, [(c * 0.560, y + 0.050, z), (c * 0.490, y + 0.110, z),
                            (c * 0.410, y + 0.190, z + 0.020)], 0.030, "Os")
         # Les griffes : quatre longues, une pour le pouce.
+        # (La main droite tient la massue : ses griffes sont plus courtes.)
+        taille = 1.0 if c > 0 else 0.45
         for y_doigt, longueur in ((0.020, 0.150), (0.052, 0.175), (0.084, 0.165), (0.114, 0.135)):
+            longueur *= taille
             corne(main, [(c * 0.850, y_doigt, z + 0.004), (c * (0.850 + longueur * 0.6), y_doigt, z - 0.012),
                          (c * (0.850 + longueur), y_doigt, z - 0.050)], 0.015, "Noir")
-        corne(main, [(c * 0.790, -0.010, z - 0.010), (c * 0.840, -0.060, z - 0.030),
-                     (c * 0.880, -0.090, z - 0.070)], 0.014, "Noir")
+        if c > 0:
+            corne(main, [(c * 0.790, -0.010, z - 0.010), (c * 0.840, -0.060, z - 0.030),
+                         (c * 0.880, -0.090, z - 0.070)], 0.014, "Noir")
     gauche_et_droite(cote)
+
+
+def rodeur_massue():
+    """Une massue faite d'un gros os, cerclée de fer rouillé et hérissée de pointes."""
+    main = "DEF-hand.R"
+    x, z = POING_X, POING_Z
+    tube(main, (x, 0.130, z), (x, -0.380, z), 0.022, 0.030, "OsSombre", cotes=10, lisse=True)
+    tube(main, (x, 0.130, z), (x, 0.165, z), 0.034, 0.028, "Os", cotes=10, lisse=True)
+    tube(main, (x, -0.380, z), (x, -0.700, z), 0.046, 0.074, "Os", cotes=12, lisse=True)
+    tube(main, (x, -0.700, z), (x, -0.745, z), 0.074, 0.040, "Os", cotes=12, lisse=True)
+    for y in (-0.400, -0.560):
+        tube(main, (x, y, z), (x, y - 0.030, z), 0.066, 0.070, "Rouille", cotes=12)
+    for y, dx, dz in ((-0.480, 1, 0), (-0.480, -1, 0), (-0.480, 0, 1), (-0.480, 0, -1),
+                      (-0.640, 0.7, 0.7), (-0.640, -0.7, 0.7), (-0.640, 0.7, -0.7),
+                      (-0.640, -0.7, -0.7)):
+        tube(main, (x + dx * 0.050, y, z + dz * 0.050), (x + dx * 0.145, y - 0.020, z + dz * 0.145),
+             0.022, 0.0, "Rouille", cotes=6)
 
 
 def rodeur_jambes():
@@ -153,6 +184,7 @@ def faire_le_rodeur(corps):
     rodeur_torse()
     rodeur_bras()
     rodeur_jambes()
+    rodeur_massue()
 
 
 # Les gestes : (nom dans le jeu, pack, geste du pack, première image, dernière image).
@@ -170,29 +202,164 @@ GESTES_RODEUR = [
     ("apparition", 2, "Zombie_Walk_Fwd_Loop", 0, 17),
 ]
 
-VUES_RODEUR = [
-    ("01_pose_face", None, 0, 0), ("02_pose_trois_quarts", None, 0, 35),
-    ("03_pose_dos", None, 0, 180), ("04_pose_cote", None, 0, 90),
-    ("05_repos_face", "repos-loop", 8, -20), ("06_repos_cote", "repos-loop", 8, 75),
-    ("07_repos_dos", "repos-loop", 8, 150), ("08_course", "marche-loop", 6, 70),
-    ("09_arme_le_coup", "preparation", 11, -40), ("10_frappe", "attaque", 3, -40),
-    ("11_frappe_cote", "attaque", 3, 80), ("12_touche", "touche", 2, 50),
-    ("13_mort", "mort", 50, 50),
-    ("14_gros_plan", "repos-loop", 8, -25, 2.6, 1.35, (0, -0.15, 1.25)),
+
+
+# --- L'Ombre rapide --------------------------------------------------------
+# Une tueuse maigre et vive : capuche, masque lisse aux yeux fendus, longue
+# écharpe en lambeaux, un sabre fin dans la main droite, une dague à gauche.
+
+def ombre_tete():
+    tete, haut = "DEF-head", "DEF-spine.003"
+    # La capuche, avec sa pointe qui retombe derrière.
+    coque(tete, (0, 0.028, 1.725), (0.128, 0.150, 0.140), "Voile")
+    tube(tete, (0, 0.130, 1.790), (0, 0.290, 1.700), 0.070, 0.0, "Voile", cotes=10, lisse=True)
+    # Le masque, lisse, et ses deux yeux fendus.
+    boite(tete, (0, -0.112, 1.700), (0.128, 0.034, 0.176), "Os", biseau=0.022,
+          tourne=(-6, 0, 0), effile=(0.72, 1.0))
+    boite(tete, (0, -0.132, 1.640), (0.050, 0.012, 0.050), "OsSombre", biseau=0.006,
+          tourne=(-6, 0, 0))
+    def cote(c, suffixe):
+        boite(tete, (c * 0.034, -0.131, 1.722), (0.046, 0.010, 0.013), "Braise", biseau=0.003,
+              tourne=(-6, c * 22, 0))
+    gauche_et_droite(cote)
+    # L'écharpe autour du cou.
+    profil(haut, [((0, 0.022, 1.455), 0.165, 0.150), ((0, 0.018, 1.515), 0.150, 0.142),
+                  ((0, 0.012, 1.565), 0.118, 0.122)], "Voile", cotes=18)
+
+
+def ombre_torse():
+    haut, milieu, bassin = "DEF-spine.003", "DEF-spine.002", "DEF-hips"
+    # Les deux pans de l'écharpe, qui flottent dans le dos.
+    boite(haut, (0.060, 0.230, 1.330), (0.085, 0.014, 0.460), "Voile", biseau=0.004,
+          tourne=(28, 0, 5))
+    boite(haut, (-0.050, 0.210, 1.270), (0.075, 0.014, 0.560), "Voile", biseau=0.004,
+          tourne=(22, 0, -6))
+    # Un plastron de cuir, et les sangles croisées qui tiennent ses lames.
+    profil(milieu, [((0, 0.004, 1.150), 0.156, 0.130), ((0, 0.006, 1.260), 0.176, 0.142),
+                    ((0, 0.010, 1.350), 0.190, 0.146)], "CuirSombre", cotes=18)
+    boite(milieu, (0, -0.146, 1.250), (0.340, 0.012, 0.036), "Cuir", biseau=0.004,
+          tourne=(0, 38, 0))
+    boite(milieu, (0, -0.146, 1.250), (0.340, 0.012, 0.036), "Cuir", biseau=0.004,
+          tourne=(0, -38, 0))
+    boite(milieu, (0, -0.154, 1.250), (0.044, 0.012, 0.044), "Rouille", biseau=0.008,
+          tourne=(0, 45, 0))
+    # La ceinture, et un pan de tissu sur la hanche.
+    profil(bassin, [((0, 0.006, 0.990), 0.172, 0.148), ((0, 0.006, 1.040), 0.170, 0.146)],
+           "Cuir", cotes=18)
+    boite(bassin, (0.150, -0.060, 0.860), (0.014, 0.150, 0.280), "Voile", biseau=0.004,
+          tourne=(0, 0, 14))
+    boite(bassin, (-0.020, 0.156, 0.880), (0.170, 0.014, 0.240), "Voile", biseau=0.004,
+          tourne=(-4, 0, 3))
+
+
+def ombre_bras():
+    def cote(c, suffixe):
+        bras, avant_bras = "DEF-upper_arm" + suffixe, "DEF-forearm" + suffixe
+        y, z = 0.070, 1.441
+        # Une petite épaulière pointue, et un brassard de cuir clouté.
+        coque(bras, (c * 0.232, y, 1.462), (0.088, 0.086, 0.066), "CuirSombre", coupe_sous=-0.005)
+        tube(bras, (c * 0.250, y, 1.500), (c * 0.345, y, 1.545), 0.030, 0.0, "CuirSombre",
+             cotes=8, lisse=True)
+        profil(avant_bras, [((c * 0.540, y, z), 0.058, 0.058), ((c * 0.640, y, z), 0.054, 0.052),
+                            ((c * 0.730, y, z), 0.046, 0.042)], "CuirSombre", axe='X', cotes=12)
+        for x in (0.570, 0.640, 0.705):
+            tube(avant_bras, (c * x, y, z + 0.046), (c * x, y, z + 0.072), 0.012, 0.0, "Rouille",
+                 cotes=6)
+    gauche_et_droite(cote)
+
+
+def ombre_jambes():
+    def cote(c, suffixe):
+        cuisse, tibia = "DEF-thigh" + suffixe, "DEF-shin" + suffixe
+        x = c * 0.089
+        # Des bandes de tissu sur la cuisse et le tibia, une genouillère de cuir.
+        profil(cuisse, [((x, 0.000, 0.640), 0.086, 0.094), ((x, 0.000, 0.760), 0.094, 0.104)],
+               "Voile", cotes=12)
+        coque(tibia, (x, -0.040, 0.520), (0.062, 0.050, 0.070), "CuirSombre")
+        profil(tibia, [((x, 0.034, 0.120), 0.050, 0.056), ((x, 0.024, 0.300), 0.062, 0.068),
+                       ((x, 0.012, 0.420), 0.060, 0.064)], "CuirSombre", cotes=12)
+    gauche_et_droite(cote)
+
+
+def ombre_lames():
+    """Un sabre long et fin dans la main droite, une dague dans la main gauche."""
+    for main, x, garde, longueur in (("DEF-hand.R", POING_X, 0.050, 0.860),
+                                     ("DEF-hand.L", -POING_X, 0.036, 0.340)):
+        z = POING_Z
+        # La poignée et son pommeau, la garde, puis la lame, de plus en plus fine.
+        tube(main, (x, 0.095, z), (x, -0.085, z), 0.017, 0.017, "CuirSombre", cotes=10, lisse=True)
+        tube(main, (x, 0.095, z), (x, 0.125, z), 0.026, 0.018, "Rouille", cotes=8, lisse=True)
+        boite(main, (x, -0.095, z), (garde * 0.5, 0.022, garde * 2.4), "Rouille", biseau=0.006)
+        debut = -0.106
+        for part, largeur in ((0.45, 0.046), (0.35, 0.040), (0.20, 0.030)):
+            fin = debut - longueur * part
+            boite(main, (x, (debut + fin) * 0.5, z), (0.008, debut - fin, largeur), "AcierSombre",
+                  biseau=0.003)
+            boite(main, (x, (debut + fin) * 0.5, z - largeur * 0.5), (0.010, debut - fin, 0.008),
+                  "Cristal", biseau=0.003)
+            debut = fin
+        tube(main, (x, debut, z + 0.015), (x, debut - 0.075, z - 0.012), 0.016, 0.0, "AcierSombre",
+             cotes=4)
+
+
+def faire_l_ombre(corps):
+    colorier_le_corps(corps, ["Ombre", "OmbreClaire"],
+                      lambda nom_de_l_os, est_une_articulation:
+                      "OmbreClaire" if est_une_articulation else "Ombre")
+    ombre_tete()
+    ombre_torse()
+    ombre_bras()
+    ombre_jambes()
+    ombre_lames()
+
+
+GESTES_OMBRE = [
+    ("repos-loop", 1, "Sword_Idle", 0, 40),
+    ("marche-loop", 1, "Sprint_Loop", 0, 16),
+    # Le coup de sabre est coupé en deux : elle arme, puis elle tranche.
+    ("preparation", 2, "Sword_Regular_A", 0, 4),
+    ("attaque", 2, "Sword_Regular_A", 4, 10),
+    ("touche", 1, "Hit_Chest", 0, 8),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("mort", 1, "Death01", 0, 57),
+    # Elle sort du portail en atterrissant d'un bond.
+    ("apparition", 2, "NinjaJump_Land", 0, 30),
 ]
 
 
+def vues(marche, image_de_frappe):
+    """Les photos d'aperçu : la pose bras en croix, puis les gestes."""
+    return [
+        ("01_pose_face", None, 0, 0), ("02_pose_trois_quarts", None, 0, 35),
+        ("03_pose_dos", None, 0, 180), ("04_pose_cote", None, 0, 90),
+        ("05_repos_face", "repos-loop", 8, -20), ("06_repos_cote", "repos-loop", 8, 75),
+        ("07_repos_dos", "repos-loop", 8, 150), ("08_course", "marche-loop", marche, 70),
+        ("09_arme_le_coup", "preparation", 99, -40), ("10_frappe", "attaque", image_de_frappe, -40),
+        ("11_frappe_cote", "attaque", image_de_frappe, 80), ("12_touche", "touche", 2, 50),
+        ("13_mort", "mort", 50, 50),
+        ("14_gros_plan", "repos-loop", 8, -25, 2.6, 1.35, (0, -0.15, 1.25)),
+    ]
+
+
+# Toutes les créatures : nom du fichier -> (fabrication, gestes, photos).
+CREATURES = {
+    "rodeur": (faire_le_rodeur, GESTES_RODEUR, vues(6, 3)),
+    "ombre_rapide": (faire_l_ombre, GESTES_OMBRE, vues(4, 2)),
+}
+
+
 def principal():
+    fabriquer, gestes, photos = CREATURES[NOM]
     squelette, corps = ouvrir_le_pack(PACK_1)
     for geste in list(bpy.data.actions):
         bpy.data.actions.remove(geste)
-    faire_le_rodeur(corps)
+    fabriquer(corps)
     equipement = reunir(PIECES, "Equipement")
     accrocher(equipement, squelette)
 
     packs = {1: ouvrir_un_modele_de_gestes(PACK_1), 2: ouvrir_un_modele_de_gestes(PACK_2)}
     gestes_des_packs = set(bpy.data.actions)
-    for nom, pack, geste, debut, fin in GESTES_RODEUR:
+    for nom, pack, geste, debut, fin in gestes:
         copier_un_geste(squelette, packs[pack], geste, debut, fin, nom,
                         sur_place=nom != "mort")
     # On ne garde que les gestes de la créature : les packs ont fini de servir.
@@ -202,10 +369,10 @@ def principal():
         bpy.data.objects.remove(modele)
 
     os.makedirs(DOSSIER_SORTIE, exist_ok=True)
-    exporter([squelette, corps, equipement], os.path.join(DOSSIER_SORTIE, "rodeur.glb"),
+    exporter([squelette, corps, equipement], os.path.join(DOSSIER_SORTIE, NOM + ".glb"),
              avec_les_gestes=True)
     if DOSSIER_APERCUS:
-        photographier(squelette, DOSSIER_APERCUS, VUES_RODEUR)
+        photographier(squelette, DOSSIER_APERCUS, photos)
 
 
 principal()
