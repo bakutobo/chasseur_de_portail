@@ -24,12 +24,12 @@ signal esquive_commencee
 
 ## Vitesses en unités par seconde (1 unité = 1 mètre).
 ## Ce sont des vitesses humaines : une course tranquille, un sprint, une roulade.
-const VITESSE_MARCHE: float = 3.6
-const VITESSE_SPRINT: float = 6.0
+const VITESSE_MARCHE: float = 4.8
+const VITESSE_SPRINT: float = 7.4
 const VITESSE_ESQUIVE: float = 6.5
 
 ## Vitesse de changement de vitesse (plus grand = démarre et freine plus sec).
-const ACCELERATION_SOL: float = 22.0
+const ACCELERATION_SOL: float = 30.0
 const ACCELERATION_AIR: float = 8.0
 
 ## Saut : vitesse de départ vers le haut et gravité (saut d'environ 1,4 m).

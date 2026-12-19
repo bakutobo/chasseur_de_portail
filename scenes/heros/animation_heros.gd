@@ -217,7 +217,7 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 	if _joueur.current_animation != nom:
 		var vient_d_un_geste: bool = not EN_BOUCLE.has(StringName(_joueur.current_animation))
 		_joueur.play(nom, FONDU_RETOUR if vient_d_un_geste else FONDU_DEPLACEMENT)
-	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.6)
+	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
 
 
 # --- Préparation, une fois au lancement ------------------------------------
