@@ -439,8 +439,7 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
-			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom != "Poings",
-			_combat.bouclier_sorti)
+			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom != "Poings")
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:

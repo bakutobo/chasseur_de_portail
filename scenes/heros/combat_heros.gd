@@ -26,7 +26,7 @@ class_name CombatHeros
 ##
 ## Le contre : `contrer` lève une garde de 0,3 seconde. Si un coup arrive
 ## pendant la garde, c'est l'attaquant qui le paie (voir `reussir_contre`).
-## Si le bouclier est sorti (touche C) et que le joueur garde le bouton enfoncé,
+## Si le bouclier est sorti (il sort avec l'épée, touche X) et que le joueur garde le bouton enfoncé,
 ## le héros tient ensuite son bouclier levé (`leve_le_bouclier`) : les coups de face sont arrêtés, sans riposte.
 ##
 ## Ce nœud ne déplace jamais le héros lui-même. Il annonce ce qu'il veut
@@ -129,8 +129,12 @@ var peut_attaquer: bool = true
 var est_en_garde: bool:
 	get:
 		return _temps_garde > 0.0
-## Vrai quand le bouclier est au bras. La touche C le sort du dos ou l'y range.
-var bouclier_sorti: bool = false
+## Vrai quand le bouclier est au bras. Pour l'instant, l'épée et le bouclier
+## sortent et se rangent ensemble (touche X). Plus tard, d'autres armes
+## (massue, deux sabres...) n'auront pas de bouclier.
+var bouclier_sorti: bool:
+	get:
+		return arme != null and arme.nom == "Epee"
 ## Vrai tant que le joueur garde le bouton `contrer` enfoncé, bouclier sorti :
 ## le héros tient son bouclier devant lui. Un coup qui arrive de face est
 ## arrêté (voir `recevoir_coup` dans heros.gd). Les tout premiers instants
@@ -182,8 +186,6 @@ func _input(evenement: InputEvent) -> void:
 		equiper(0)
 	elif evenement.is_action_pressed("equiper_dague") or evenement.is_action_pressed("equiper_katana"):
 		equiper(1)  # Touche 2 (ou 3) : l'épée.
-	elif evenement.is_action_pressed("sortir_bouclier"):
-		bouclier_sorti = not bouclier_sorti
 	elif evenement.is_action_pressed("rengainer"):
 		# Touche X : range l'épée au fourreau, ou la ressort.
 		equiper(1 if _numero_arme == 0 else 0)

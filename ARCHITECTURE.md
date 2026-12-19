@@ -235,7 +235,7 @@ Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs
 | `scripts/combat/armes.gd` | Pour chaque coup : le nom du geste, son retour en garde, et les moments où la lame peut toucher. |
 | `scenes/heros/tenue_de_lame.gd` | Tourne la main droite pour que la lame pointe où on veut (vers le sol au repos, le long du fourreau quand on dégaine). |
 
-**Le fourreau et le bouclier.** La touche X range ou sort l'épée. Ce geste n'existe pas dans les packs : `animation_heros.gd` le fait par calcul (voir « LE FOURREAU » dans le script). La main droite va à la poignée, tire l'épée le long du fourreau, puis le bras se replace. Il y a deux épées et deux boucliers dans la scène du héros : épée en main ou au fourreau, bouclier au bras ou dans le dos. Un seul de chaque est visible à la fois. La touche C sort le bouclier du dos ou l'y range. Tant qu'on garde le bouton `contrer` enfoncé, bouclier sorti, le héros lève son bouclier : un coup qui arrive de face est arrêté (`recevoir_coup` dans `heros.gd`).
+**Le fourreau et le bouclier.** La touche X range ou sort l'épée. Ce geste n'existe pas dans les packs : `animation_heros.gd` le fait par calcul (voir « LE FOURREAU » dans le script). La main droite va à la poignée, tire l'épée le long du fourreau, puis le bras se replace. Il y a deux épées et deux boucliers dans la scène du héros : épée en main ou au fourreau, bouclier au bras ou dans le dos. Un seul de chaque est visible à la fois. Le bouclier sort et se range avec l'épée (touche X). Tant qu'on garde le bouton `contrer` enfoncé, bouclier sorti, le héros lève son bouclier : un coup qui arrive de face est arrêté (`recevoir_coup` dans `heros.gd`).
 
 Trois règles à connaître :
 
