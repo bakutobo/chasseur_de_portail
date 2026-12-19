@@ -26,7 +26,11 @@ class_name AnimationHeros
 
 enum Etat { DEPLACEMENT, GESTE, RETOUR, KO }
 
+## Les deux packs de gestes. Le premier est rangé sans nom (on écrit `Walk`),
+## le second sous le nom « ual2 » (on écrit `ual2/Sword_Block`).
+const PACK_1: PackedScene = preload("res://assets/animations/quaternius/ual1_standard.glb")
 const PACK_2: PackedScene = preload("res://assets/animations/quaternius/ual2_standard.glb")
+const NOM_PACK_1: StringName = &""
 const NOM_PACK_2: StringName = &"ual2"
 
 ## Les gestes qui tournent en boucle.
@@ -65,6 +69,7 @@ const DUREE_MINIMALE_EN_L_AIR: float = 0.25
 var etat: Etat = Etat.DEPLACEMENT
 
 var _joueur: AnimationPlayer = null
+var _squelette: Skeleton3D = null
 var _bras_arme: BrasArme = null
 var _modele: Node3D = null
 var _temps_bloque: float = 0.0       # Temps avant la fin de la partie qu'on ne coupe pas.
@@ -82,12 +87,19 @@ var _deplacement_local: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_modele = get_node(chemin_du_modele)
-	_joueur = _modele.find_children("*", "AnimationPlayer", true, false)[0]
+	_squelette = _modele.find_children("*", "Skeleton3D", true, false)[0]
+	_ajouter_l_os_racine()
+	# Le modèle du héros n'a pas de gestes à lui : on lui ajoute un lecteur
+	# de gestes, et on y range ceux des deux packs.
+	_joueur = AnimationPlayer.new()
+	_joueur.name = "Gestes"
+	_modele.add_child(_joueur)
 	# Les gestes avancent au même rythme que la physique : la lame de l'arme
 	# est ainsi toujours là où on la voit quand on regarde ce qu'elle touche.
 	_joueur.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_joueur.root_motion_track = PISTE_RACINE
-	_ajouter_le_pack_2()
+	_ajouter_un_pack(PACK_1, NOM_PACK_1)
+	_ajouter_un_pack(PACK_2, NOM_PACK_2)
 	_preparer_les_gestes()
 	_preparer_le_bras_arme()
 	_joueur.play(&"Idle")
@@ -222,13 +234,20 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 
 # --- Préparation, une fois au lancement ------------------------------------
 
-func _ajouter_le_pack_2() -> void:
-	if _joueur.has_animation_library(NOM_PACK_2):
+func _ajouter_un_pack(pack: PackedScene, nom: StringName) -> void:
+	var scene: Node = pack.instantiate()
+	var joueur_du_pack: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	_joueur.add_animation_library(nom, joueur_du_pack.get_animation_library(&""))
+	scene.free()
+
+
+# Les gestes déplacent un os « Root » placé sous le bassin (voir « L'AVANCÉE »).
+# Le modèle du héros n'en a pas : on l'ajoute, et on y accroche le bassin.
+func _ajouter_l_os_racine() -> void:
+	if _squelette.find_bone(&"Root") >= 0:
 		return
-	var pack: Node = PACK_2.instantiate()
-	var joueur_du_pack: AnimationPlayer = pack.find_children("*", "AnimationPlayer", true, false)[0]
-	_joueur.add_animation_library(NOM_PACK_2, joueur_du_pack.get_animation_library(&""))
-	pack.free()
+	var racine: int = _squelette.add_bone(&"Root")
+	_squelette.set_bone_parent(_squelette.find_bone(&"Hips"), racine)
 
 
 func _preparer_les_gestes() -> void:
@@ -237,7 +256,7 @@ func _preparer_les_gestes() -> void:
 
 
 func _preparer_le_bras_arme() -> void:
-	var squelette: Skeleton3D = _modele.find_children("*", "Skeleton3D", true, false)[0]
+	var squelette: Skeleton3D = _squelette
 	# Le squelette fait ses corrections au même rythme que les gestes.
 	squelette.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
 	_bras_arme = BrasArme.new()

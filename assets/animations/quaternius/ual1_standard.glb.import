@@ -43,7 +43,8 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:Rig/Skeleton3D": {
-"retarget/bone_map": Resource("res://assets/animations/quaternius/carte_os_ual1.tres")
+"retarget/bone_map": Resource("res://assets/animations/quaternius/carte_os_ual1.tres"),
+"retarget/rest_fixer/fix_silhouette/enable": true
 }
 }
 }
