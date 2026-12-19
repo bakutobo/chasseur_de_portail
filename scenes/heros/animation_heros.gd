@@ -104,8 +104,8 @@ var _squelette: Skeleton3D = null
 var _bras_arme: BrasArme = null
 var _lame_basse: TenueDeLame = null
 var _bras_bouclier: BrasArme = null
-## Fait faire un vrai pas aux jambes pendant un coup de poing.
-var _pas_de_frappe: PasDeFrappe = null
+## Fait participer tout le corps à un coup de poing (voir `elan_du_corps.gd`).
+var _elan: ElanDuCorps = null
 # Le geste du fourreau (voir « LE FOURREAU »).
 var _bras_vers_le_fourreau: TwoBoneIK3D = null
 var _main_sur_le_fourreau: TenueDeLame = null
@@ -165,7 +165,7 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 	var delta: float = get_physics_process_delta_time()
 	_est_arme = est_arme
 	_avancer_le_fourreau(delta)
-	_pas_de_frappe.avancer(delta)
+	_elan.avancer(delta)
 	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
 
@@ -241,8 +241,8 @@ func jouer_attaque(coup: CoupArme, longueur_du_pas: float = 0.0) -> void:
 	_temps_depuis_le_combat = 0.0
 	_finir_le_fourreau()  # Un coup n'attend pas la fin du geste du fourreau.
 	_lancer_geste(coup.animation, 1.0, coup.duree, coup.animation_retour)
-	if longueur_du_pas > 0.0:
-		_pas_de_frappe.commencer(longueur_du_pas, coup.moment_touche)
+	if longueur_du_pas > 0.0 or coup.rotation_du_corps != 0.0 or coup.est_un_uppercut:
+		_elan.commencer(coup, longueur_du_pas)
 
 
 func jouer_esquive(duree: float) -> void:
@@ -287,7 +287,7 @@ func _lancer_geste(nom: StringName, vitesse: float, duree_bloquee: float,
 	if etat == Etat.KO:
 		return
 	etat = Etat.GESTE
-	_pas_de_frappe.arreter()
+	_elan.arreter()
 	_temps_bloque = duree_bloquee
 	_geste_de_retour = retour
 	_joueur.play(nom, fondu)
@@ -399,10 +399,10 @@ func _preparer_le_bras_arme() -> void:
 	var squelette: Skeleton3D = _squelette
 	# Le squelette fait ses corrections au même rythme que les gestes.
 	squelette.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
-	_pas_de_frappe = PasDeFrappe.new()
-	_pas_de_frappe.name = "PasDeFrappe"
-	squelette.add_child(_pas_de_frappe)
-	_pas_de_frappe.installer()
+	_elan = ElanDuCorps.new()
+	_elan.name = "ElanDuCorps"
+	squelette.add_child(_elan)
+	_elan.installer()
 	_bras_arme = BrasArme.new()
 	_bras_arme.name = "BrasArme"
 	_bras_arme.influence = 0.0

@@ -65,6 +65,14 @@ enum Special {
 @export var moment_touche: float = 0.12
 ## Le pas en avant que le héros fait pendant le coup, en mètres. Il le fait
 ## entre le début du geste et le moment où le coup touche, et ses jambes
-## font vraiment le pas (voir `pas_de_frappe.gd`). À laisser à 0 si le geste
+## font vraiment le pas (voir `elan_du_corps.gd`). À laisser à 0 si le geste
 ## de l'animateur avance déjà tout seul (les coups d'épée).
 @export var pas: float = 0.0
+## De combien de degrés les hanches et le buste tournent pour porter le coup.
+## Plus de 0 : l'épaule droite part devant (coup du poing droit). Moins de
+## 0 : c'est l'épaule gauche (coup du poing gauche). 0 = le corps ne tourne pas.
+@export var rotation_du_corps: float = 0.0
+## De combien le héros plie les genoux en armant son coup, en mètres.
+@export var flexion: float = 0.0
+## Vrai pour l'uppercut : le poing droit monte de la hanche au menton.
+@export var est_un_uppercut: bool = false

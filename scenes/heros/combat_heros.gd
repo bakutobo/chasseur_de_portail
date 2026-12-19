@@ -73,7 +73,7 @@ const VITESSE_EN_ATTAQUE: float = 0.0
 const VITESSE_EN_GARDE: float = 0.3
 ## Le héros s'arrête de marcher vers une créature à cette distance d'elle :
 ## c'est la bonne distance pour un coup de poing.
-const DISTANCE_DE_FRAPPE: float = 1.3
+const DISTANCE_DE_FRAPPE: float = 1.0
 ## Bouclier levé, le héros avance à 45 % de sa vitesse.
 const VITESSE_BOUCLIER_LEVE: float = 0.45
 

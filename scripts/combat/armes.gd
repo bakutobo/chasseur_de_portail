@@ -28,10 +28,10 @@ static func creer_toutes() -> Array[Arme]:
 # le geste de l'animateur : c'est le moment où le poing ou la lame passe
 # devant le héros. Si on change de geste, il faut les régler de nouveau.
 
-# Les poings : direct du gauche, direct du droit, puis un coup de marteau, le
-# poing levé qui retombe de haut en bas. À chaque coup, le héros fait un pas
-# en avant (`pas`), avec ses jambes : sans ça, il fallait être collé à
-# l'ennemi pour le toucher.
+# Les poings : direct du gauche, direct du droit, puis uppercut.
+# Chaque coup vient du corps : le héros fait un pas (`pas`), tourne les hanches
+# et le buste (`rotation_du_corps`) et pousse sur ses jambes (`flexion`).
+# Voir `scenes/heros/elan_du_corps.gd`.
 static func _creer_poings() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Poings", "couleur": Color("ffffff"),
@@ -42,18 +42,21 @@ static func _creer_poings() -> Arme:
 		_creer_coup({
 			"nom": "Direct", "animation": &"Punch_Jab",
 			"duree": 0.42, "debut_frappe": 0.12, "fin_frappe": 0.3, "moment_touche": 0.18,
-			"force_recul": 3.0, "arret_image": 0.04, "pas": 0.7,
+			"force_recul": 3.0, "arret_image": 0.04,
+			"pas": 0.7, "rotation_du_corps": -22.0, "flexion": 0.04,
 		}),
 		_creer_coup({
 			"nom": "Direct du droit", "animation": &"Punch_Cross",
 			"duree": 0.5, "debut_frappe": 0.15, "fin_frappe": 0.36, "moment_touche": 0.22,
-			"multiplicateur_degats": 1.2, "force_recul": 4.0, "arret_image": 0.05, "pas": 0.7,
+			"multiplicateur_degats": 1.2, "force_recul": 4.0, "arret_image": 0.05,
+			"pas": 0.7, "rotation_du_corps": 32.0, "flexion": 0.06,
 		}),
 		_creer_coup({
-			"nom": "Marteau", "animation": &"Sword_Attack",
-			"duree": 0.8, "debut_frappe": 0.36, "fin_frappe": 0.58, "moment_touche": 0.46,
+			"nom": "Uppercut", "animation": &"Punch_Cross", "est_un_uppercut": true,
+			"duree": 0.7, "debut_frappe": 0.24, "fin_frappe": 0.44, "moment_touche": 0.32,
 			"multiplicateur_degats": 1.8, "force_recul": 6.0,
-			"etourdissement": 0.4, "arret_image": 0.07, "pas": 0.9,
+			"etourdissement": 0.4, "arret_image": 0.07,
+			"pas": 0.6, "rotation_du_corps": 48.0, "flexion": 0.2,
 		}),
 	]
 	return arme
