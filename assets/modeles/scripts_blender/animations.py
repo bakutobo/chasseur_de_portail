@@ -126,9 +126,11 @@ def cle(t: float, p: dict, sol: bool = True, haut: float = 0.0, deplace=(0.0, 0.
 class Squelette:
     """Connait le squelette au repos et sait le mettre en pose."""
 
-    def __init__(self, armature, maillage):
+    def __init__(self, armature, maillage, ordre=None):
+        # `ordre` : les os du parent aux enfants. Ceux du heros si on ne dit rien.
         self.armature = armature
         self.maillage = maillage
+        self.ordre = ordre if ordre is not None else ORDRE
         self.repos = {}
         for os_ in armature.data.bones:
             self.repos[os_.name] = {
@@ -143,7 +145,7 @@ class Squelette:
                        sol: bool = True) -> None:
         """Applique la pose p. Corrige la hauteur pour que les pieds touchent le sol."""
         cumul: dict = {}
-        for nom in ORDRE:
+        for nom in self.ordre:
             info = self.repos[nom]
             parent = cumul[info["parent"]] if info["parent"] else Matrix.Identity(3)
             racine = cumul.get("Racine", Matrix.Identity(3))

@@ -98,38 +98,49 @@ def _distance_segment(p: Vector, a: Vector, b: Vector) -> float:
     return (p - (a + ab * t)).length
 
 
-def construire_squelette():
-    """Cree l'armature (le squelette) dans la scene et la renvoie."""
+def construire_squelette(os_=None):
+    """Cree l'armature (le squelette) dans la scene et la renvoie.
+
+    `os_` : la liste des os (nom, parent, debut, fin). Si on ne dit rien, ce
+    sont ceux du heros. Les monstres donnent les leurs (voir monstres.py).
+    """
+    if os_ is None:
+        os_ = _os_du_heros()
     donnees = bpy.data.armatures.new(NOM_SQUELETTE)
     objet = bpy.data.objects.new(NOM_SQUELETTE, donnees)
     bpy.context.scene.collection.objects.link(objet)
     bpy.context.view_layer.objects.active = objet
     objet.select_set(True)
     bpy.ops.object.mode_set(mode="EDIT")
-    for nom, parent, debut, fin in _os_du_heros():
-        os_ = donnees.edit_bones.new(nom)
-        os_.head, os_.tail = debut, fin
+    for nom, parent, debut, fin in os_:
+        nouvel_os = donnees.edit_bones.new(nom)
+        nouvel_os.head, nouvel_os.tail = debut, fin
         if parent is not None:
-            os_.parent = donnees.edit_bones[parent]
+            nouvel_os.parent = donnees.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
     donnees.display_type = "STICK"
     return objet
 
 
-def coller_sur_squelette(maillage, squelette, rangs: dict) -> None:
+def coller_sur_squelette(maillage, squelette, rangs: dict, os_=None, regles=None) -> None:
     """Calcule les poids de chaque point et accroche le maillage au squelette.
 
     `rangs` vient de `fusionner(..., rangs={})` : il dit quels points du
     maillage viennent de quelle piece.
+    `os_` et `regles` : ceux du heros si on ne dit rien, sinon ceux d'un monstre.
     """
-    os_ = {nom: (debut, fin) for nom, _p, debut, fin in _os_du_heros()}
+    if os_ is None:
+        os_ = _os_du_heros()
+    if regles is None:
+        regles = REGLES
+    os_ = {nom: (debut, fin) for nom, _p, debut, fin in os_}
     points = [v.co.copy() for v in maillage.data.vertices]
     groupes = {nom: maillage.vertex_groups.new(name=nom) for nom in os_}
     inconnues = set()
 
     for nom_piece, (debut, fin) in rangs.items():
         famille = nom_piece.split(".")[0]
-        regle = REGLES.get(famille)
+        regle = regles.get(famille)
         if regle is None:
             inconnues.add(famille)
             regle = ["Torse"]

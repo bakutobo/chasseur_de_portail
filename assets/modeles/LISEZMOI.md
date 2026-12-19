@@ -1,6 +1,6 @@
 # Les modèles 3D
 
-Ici se trouvent le héros et ses 4 armes. Ils ne sont pas modelés à la souris : ce sont des **scripts Python** qui les fabriquent dans Blender. On change un chiffre, on relance, le modèle est refait.
+Ici se trouvent le héros, ses 4 armes et les 4 créatures de base. Ils ne sont pas modelés à la souris : ce sont des **scripts Python** qui les fabriquent dans Blender. On change un chiffre, on relance, le modèle est refait.
 
 ## Ce qu'il y a dans ce dossier
 
@@ -14,6 +14,8 @@ assets/modeles/
 │   ├── dague.glb
 │   ├── katana.glb
 │   └── lance.glb
+├── monstres/             Les 4 créatures (rodeur, ombre_rapide, colosse, mage_neant),
+│                         chacune avec son squelette et ses 8 animations
 ├── sources_blender/      Les .blend : les mêmes modèles en pièces détachées
 ├── apercus/              Les images pour voir le résultat
 └── scripts_blender/      Les scripts qui fabriquent tout
@@ -128,3 +130,47 @@ Ouvrir `animations.py`, trouver l'animation (par exemple `_attaques_katana`), ch
 ### Où sont accrochées les armes
 
 Dans Godot, `heros.tscn` accroche les armes aux mains avec des `BoneAttachment3D` (`Armes/MainGauche` et `Armes/MainDroite`) : l'arme suit l'os de la main, donc le geste. La dague, le katana et la lance sont tenus par la main droite ; les poings sont un gantelet par main.
+
+## Les créatures
+
+Quatre créatures originales, fabriquées par les mêmes outils que le héros (lofts, squelette, poses).
+
+| Créature | Idée | Taille | Triangles |
+| --- | --- | --- | --- |
+| Rôdeur | Voûté, longs bras, masque d'os, épines violettes | 1,7 m | 11 524 |
+| Ombre rapide | Fine et noire, deux lames lumineuses à la place des mains | 1,85 m | 7 300 |
+| Colosse | 3 mètres de roche, poings énormes, cœur et cristaux roses | 3,05 m | 12 702 |
+| Mage du néant | Robe qui flotte, visage vide, halo et orbe | 2,5 m avec le halo | 6 308 |
+
+Pour tout refabriquer (deux à trois minutes avec les images) :
+
+```
+"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" -b --python assets/modeles/scripts_blender/generer_monstres.py
+```
+
+Pour une seule créature, sans images : ajouter `-- colosse --sans-images` à la fin.
+
+| Fichier | Rôle |
+| --- | --- |
+| `monstres.py` | Les pièces et les os de chaque créature. Les couleurs sont au début de chaque fonction `construire_...`. |
+| `animations_monstres.py` | Les animations, avec le même langage de poses que le héros. |
+| `generer_monstres.py` | Le chef d'orchestre : fabrique, exporte, prend les photos. |
+
+Les quatre squelettes portent les mêmes noms d'os que le héros (`Bassin`, `Torse`, `BrasG`...). Le Mage n'a pas de jambes : il a deux os `Robe1` et `Robe2` à la place.
+
+Chaque créature a les 8 mêmes animations, et le script Godot `scenes/ennemis/creature.gd` compte dessus :
+
+| Animation | Quand |
+| --- | --- |
+| `repos` (boucle) | Elle attend |
+| `marche` (boucle) | Elle avance |
+| `preparation` | Elle arme son coup : c'est l'avertissement avant de frapper |
+| `attaque` | Le coup part, il touche à 0,07 s |
+| `touche` | Elle encaisse un coup |
+| `etourdi` (boucle) | Elle est sonnée |
+| `mort` | Elle tombe |
+| `apparition` | Elle sort du portail |
+
+Les images sont dans `apercus/monstres/` : `rodeur.png` montre la créature sous quatre angles, `rodeur_attaque.png` les poses d'une animation de gauche à droite.
+
+Comme pour le héros, ces créatures sont un premier jet : les formes sont simples, et le style dessin animé des images n'existe pas encore dans Godot. Les premiers endroits à retoucher : la tête du Rôdeur, les mains du Mage, les articulations (des boules cachent les coudes et les genoux).
