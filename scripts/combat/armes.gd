@@ -7,7 +7,7 @@ class_name Armes
 ## longue), on change le chiffre ici et on relance le jeu.
 ##
 ## À l'étape 7, ces fiches deviendront des fichiers `.tres` réglables dans
-## l'éditeur (voir ARCHITECTURE.md, section 10). Le reste du code ne changera
+## l'éditeur (voir ARCHITECTURE.md, section 11). Le reste du code ne changera
 ## pas, parce qu'il lit déjà des fiches `Arme` et `CoupArme`.
 ##
 ## Utilisation :
