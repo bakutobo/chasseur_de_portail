@@ -62,6 +62,10 @@ const VITESSE_ROTATION_MODELE: float = 9.0
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
 const SECOUSSE_BLESSE: float = 0.6
+## Le bouclier arrête un coup s'il vient assez de face (1 = pile en face).
+const FACE_DU_BOUCLIER: float = 0.2
+## Le choc sur le bouclier fait reculer moitié moins qu'un coup reçu.
+const RECUL_SUR_LE_BOUCLIER: float = 0.5
 
 ## Vie (cahier des charges : « PV max 100 »).
 const POINTS_DE_VIE_DEPART: int = 100
@@ -133,12 +137,10 @@ var _recul: Vector3 = Vector3.ZERO
 @onready var _pivot_camera: Node3D = $PivotCamera
 @onready var _bras_camera: SpringArm3D = $PivotCamera/BrasCamera
 @onready var _camera: Camera3D = $PivotCamera/BrasCamera/Camera
-@onready var _epee_au_fourreau: Node3D = $Modele/Visuel/Armes/Hanche/EpeeAuFourreau
 # Les modèles des armes. Chacun porte le nom de son arme (« Epee »...).
 @onready var _modeles_armes: Array[Node3D] = [
 	$Modele/Visuel/Armes/MainGauche/Poings,
 	$Modele/Visuel/Armes/MainDroite/Poings,
-	$Modele/Visuel/Armes/MainDroite/Epee,
 ]
 
 
@@ -238,7 +240,8 @@ func direction_regard() -> Vector3:
 ## Un coup arrive sur le héros. Trois cas, dans cet ordre :
 ##   1. il est en garde : c'est un contre, l'attaquant le paie ;
 ##   2. il est intouchable (esquive, ou déjà blessé il y a un instant) : rien ;
-##   3. sinon, il est blessé.
+##   3. son bouclier est levé et le coup vient de face : le bouclier l'arrête ;
+##   4. sinon, il est blessé.
 ## Répond vrai si ce coup a fait tomber le héros à 0 PV.
 func recevoir_coup(coup: Coup) -> bool:
 	if est_mort:
@@ -249,6 +252,13 @@ func recevoir_coup(coup: Coup) -> bool:
 	if est_intouchable:
 		if _temps_esquive_parfaite_possible > 0.0 and _recharge_esquive_parfaite <= 0.0:
 			_reussir_esquive_parfaite()
+		return false
+	if _combat.leve_le_bouclier and not coup.est_imparable \
+			and direction_regard().dot(coup.direction) < -FACE_DU_BOUCLIER:
+		# Le bouclier encaisse : pas de blessure, mais le choc fait reculer.
+		_recul = coup.direction * coup.force_recul * RECUL_SUR_LE_BOUCLIER
+		Rythme.secouer(SECOUSSE_BLESSE * 0.5)
+		_animation.jouer_choc_sur_le_bouclier()
 		return false
 
 	est_intouchable = true
@@ -429,7 +439,7 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
-			est_en_sprint, _combat.est_en_garde, _combat.arme.nom != "Poings")
+			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom != "Poings")
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
@@ -460,10 +470,10 @@ func _on_combat_attaque_commencee(direction: Vector3) -> void:
 
 # On montre seulement le modèle de l'arme en main.
 func _on_combat_arme_changee(arme: Arme) -> void:
+	# L'épée, elle, est montrée par `animation_heros.gd` : elle passe du
+	# fourreau à la main pendant le geste.
 	for modele_arme: Node3D in _modeles_armes:
 		modele_arme.visible = modele_arme.name == arme.nom
-	# Quand l'épée n'est pas en main, on la voit rangée dans son fourreau.
-	_epee_au_fourreau.visible = arme.nom != "Epee"
 
 
 # Esquiver pile au moment où un coup arrive : le temps ralentit.

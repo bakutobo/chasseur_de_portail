@@ -8,7 +8,7 @@
 #
 # (Un troisième dossier, en plus, reçoit des photos d'aperçu.)
 #
-# Ce que fait le script :
+# Ce que fait le script (les outils communs sont dans `atelier.py`) :
 #   1. Il ouvre le pack d'animations Quaternius. Ce pack contient un squelette
 #      humain et un corps de mannequin aux bonnes proportions.
 #   2. Il garde ce corps comme « corps sous l'armure » : la cotte de mailles,
@@ -17,13 +17,11 @@
 #      gantelets, jambières, bouclier...) avec des formes simples.
 #      Chaque pièce est accrochée à UN os : elle le suit sans se déformer,
 #      comme une vraie plaque d'armure.
-#   4. Il exporte le chevalier (chevalier.glb) et l'épée (epee.glb).
+#   4. Il exporte le chevalier (chevalier.glb), l'épée (epee.glb) et le
+#      bouclier (bouclier.glb).
 #
 # Comme le chevalier garde le squelette du pack, tous les gestes du pack
 # marchent sur lui sans réglage.
-#
-# Repères dans Blender : Z = le haut, -Y = devant le personnage,
-# +X = SA gauche. Les mesures sont en mètres. Le personnage fait 1,83 m.
 
 import math
 import os
@@ -33,196 +31,27 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+# Pour que Blender trouve `atelier.py`, rangé à côté de ce fichier.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from atelier import (PIECES, _finir, accrocher, boite, colorier_le_corps, coque, exporter,
+                     gauche_et_droite, ouvrir_le_pack, photographier, profil, reunir, tube)
+
 ARGUMENTS = sys.argv[sys.argv.index("--") + 1:]
 PACK = ARGUMENTS[0]
 DOSSIER_SORTIE = ARGUMENTS[1]
 DOSSIER_APERCUS = ARGUMENTS[2] if len(ARGUMENTS) > 2 else ""
-
-# --- Les couleurs de la direction artistique -------------------------------
-# Une palette sourde : acier sombre, mailles, cuir, tissu rouge foncé, un peu
-# de laiton. Pas de bleu : il est réservé aux portails et aux pouvoirs.
-# Chaque ligne : (rouge, vert, bleu), rugosité (1 = mat), métal (1 = métal).
-COULEURS = {
-    "Maille":     ((0.085, 0.088, 0.095), 0.62, 0.7),
-    "Gambison":   ((0.060, 0.050, 0.042), 0.95, 0.0),
-    "Gants":      ((0.040, 0.030, 0.022), 0.80, 0.0),
-    "Acier":      ((0.230, 0.240, 0.260), 0.46, 1.0),
-    "AcierSombre": ((0.085, 0.090, 0.100), 0.50, 1.0),
-    "AcierLame":  ((0.620, 0.630, 0.640), 0.22, 1.0),
-    "Laiton":     ((0.360, 0.250, 0.085), 0.45, 1.0),
-    "Cuir":       ((0.090, 0.055, 0.032), 0.75, 0.0),
-    "CuirSombre": ((0.030, 0.022, 0.018), 0.80, 0.0),
-    "Tissu":      ((0.230, 0.028, 0.030), 0.95, 0.0),
-    "TissuSombre": ((0.110, 0.016, 0.018), 0.95, 0.0),
-    "Noir":       ((0.004, 0.004, 0.005), 0.90, 0.0),
-}
-MATERIAUX = {}
-PIECES = []        # Les pièces d'équipement, avant de les réunir.
-
-
-def creer_materiaux():
-    for nom, (couleur, rugosite, metal) in COULEURS.items():
-        materiau = bpy.data.materials.new(nom)
-        materiau.use_nodes = True
-        shader = materiau.node_tree.nodes["Principled BSDF"]
-        shader.inputs["Base Color"].default_value = (*couleur, 1.0)
-        shader.inputs["Roughness"].default_value = rugosite
-        shader.inputs["Metallic"].default_value = metal
-        MATERIAUX[nom] = materiau
-
-
-# --- Les outils pour fabriquer une pièce -----------------------------------
-
-def _finir(bm, os_, materiau, lisse, liste):
-    """Transforme la forme en objet Blender accroché à l'os `os_`."""
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    maillage = bpy.data.meshes.new("Piece")
-    bm.to_mesh(maillage)
-    bm.free()
-    objet = bpy.data.objects.new("Piece", maillage)
-    bpy.context.scene.collection.objects.link(objet)
-    maillage.materials.append(MATERIAUX[materiau])
-    for face in maillage.polygons:
-        face.use_smooth = lisse
-    groupe = objet.vertex_groups.new(name=os_)
-    groupe.add(range(len(maillage.vertices)), 1.0, 'REPLACE')
-    liste.append(objet)
-    return objet
-
-
-def boite(os_, centre, taille, materiau, tourne=(0, 0, 0), biseau=0.006,
-          effile=(1.0, 1.0), repere=None, liste=None):
-    """Une boîte aux arêtes adoucies.
-
-    centre : où elle est. taille : largeur (X), profondeur (Y), hauteur (Z).
-    tourne : rotation en degrés autour de X, Y, Z.
-    effile : le haut est plus étroit que le bas (1.0 = pareil).
-    """
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    for sommet in bm.verts:
-        sommet.co.x *= taille[0]
-        sommet.co.y *= taille[1]
-        sommet.co.z *= taille[2]
-        if sommet.co.z > 0:
-            sommet.co.x *= effile[0]
-            sommet.co.y *= effile[1]
-    if biseau > 0:
-        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=biseau, segments=1,
-                        affect='EDGES', profile=0.5)
-    rotation = Euler([math.radians(a) for a in tourne]).to_matrix().to_4x4()
-    matrice = Matrix.Translation(Vector(centre)) @ rotation
-    if repere is not None:
-        matrice = repere @ matrice
-    bm.transform(matrice)
-    return _finir(bm, os_, materiau, False, PIECES if liste is None else liste)
-
-
-def tube(os_, depart, arrivee, rayon_depart, rayon_arrivee, materiau,
-         cotes=10, lisse=False, repere=None, liste=None):
-    """Un tube (ou un cône) entre deux points."""
-    depart, arrivee = Vector(depart), Vector(arrivee)
-    axe = arrivee - depart
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=cotes,
-                          radius1=rayon_depart, radius2=rayon_arrivee,
-                          depth=axe.length)
-    rotation = axe.to_track_quat('Z', 'Y').to_matrix().to_4x4()
-    matrice = Matrix.Translation((depart + arrivee) / 2) @ rotation
-    if repere is not None:
-        matrice = repere @ matrice
-    bm.transform(matrice)
-    return _finir(bm, os_, materiau, lisse, PIECES if liste is None else liste)
-
-
-def coque(os_, centre, rayons, materiau, coupe_sous=None, coupe_devant=None,
-          segments=20, anneaux=12, lisse=True):
-    """Une boule aplatie. On peut en couper le bas (casque, épaulière)."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=anneaux,
-                              radius=1.0)
-    for sommet in bm.verts:
-        sommet.co.x *= rayons[0]
-        sommet.co.y *= rayons[1]
-        sommet.co.z *= rayons[2]
-    if coupe_sous is not None:
-        # On enlève tout ce qui est plus bas que `coupe_sous`.
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
-                               plane_co=(0, 0, coupe_sous), plane_no=(0, 0, -1),
-                               clear_outer=True)
-    if coupe_devant is not None:
-        position, normale = coupe_devant
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
-                               plane_co=position, plane_no=normale,
-                               clear_outer=True)
-    bmesh.ops.holes_fill(bm, edges=bm.edges[:])
-    bm.transform(Matrix.Translation(Vector(centre)))
-    return _finir(bm, os_, materiau, lisse, PIECES)
-
-
-def profil(os_, etapes, materiau, axe='Z', cotes=16, lisse=True, ferme=True):
-    """Une forme ronde qui change de taille en chemin (plastron, jambière...).
-
-    etapes : une liste de (centre, rayon_a, rayon_b). Chaque étape est un
-    anneau ovale ; la forme relie les anneaux entre eux.
-    axe 'Z' : la forme est debout (anneaux à plat, rayon_a en X, rayon_b en Y).
-    axe 'X' : la forme est couchée le long d'un bras (rayon_a en Y, rayon_b en Z).
-    """
-    bm = bmesh.new()
-    anneaux = []
-    for centre, rayon_a, rayon_b in etapes:
-        anneau = []
-        for i in range(cotes):
-            angle = 2 * math.pi * i / cotes
-            a, b = math.cos(angle) * rayon_a, math.sin(angle) * rayon_b
-            decalage = Vector((a, b, 0)) if axe == 'Z' else Vector((0, a, b))
-            anneau.append(bm.verts.new(Vector(centre) + decalage))
-        anneaux.append(anneau)
-    for bas, haut in zip(anneaux, anneaux[1:]):
-        for i in range(cotes):
-            j = (i + 1) % cotes
-            bm.faces.new((bas[i], bas[j], haut[j], haut[i]))
-    if ferme:
-        bm.faces.new(anneaux[0])
-        bm.faces.new(anneaux[-1])
-    return _finir(bm, os_, materiau, lisse, PIECES)
-
-
-def gauche_et_droite(fabriquer):
-    """Appelle `fabriquer` deux fois : côté gauche (+1) puis côté droit (-1)."""
-    fabriquer(1.0, ".L")
-    fabriquer(-1.0, ".R")
 
 
 # --- Le corps : le mannequin en tenue --------------------------------------
 
 def habiller_le_corps(corps):
     """Pose les couleurs sur le mannequin : c'est ce qu'on voit sous l'armure."""
-    corps.name = "Corps"
-    maillage = corps.data
-    maillage.materials.clear()
-    ordre = ["Maille", "Gambison", "Gants"]
-    for nom in ordre:
-        maillage.materials.append(MATERIAUX[nom])
-    noms_des_groupes = {groupe.index: groupe.name for groupe in corps.vertex_groups}
-
-    def os_principal(sommet):
-        if not sommet.groups:
-            return ""
-        plus_fort = max(sommet.groups, key=lambda g: g.weight)
-        return noms_des_groupes[plus_fort.group]
-
-    os_des_sommets = [os_principal(s) for s in maillage.vertices]
-    for face in maillage.polygons:
-        etait_une_articulation = face.material_index == 1
-        noms = [os_des_sommets[i] for i in face.vertices]
-        nom = max(set(noms), key=noms.count)
-        if "hand" in nom or "f_" in nom or "thumb" in nom or "palm" in nom:
-            face.material_index = ordre.index("Gants")
-        elif etait_une_articulation:
-            face.material_index = ordre.index("Gambison")
-        else:
-            face.material_index = ordre.index("Maille")
+    def choisir(nom_de_l_os, est_une_articulation):
+        if "hand" in nom_de_l_os or "f_" in nom_de_l_os or "thumb" in nom_de_l_os \
+                or "palm" in nom_de_l_os:
+            return "Gants"
+        return "Gambison" if est_une_articulation else "Maille"
+    colorier_le_corps(corps, ["Maille", "Gambison", "Gants"], choisir)
 
 
 # --- L'armure --------------------------------------------------------------
@@ -294,16 +123,6 @@ def faire_le_plastron():
            "AcierSombre", cotes=20)
     profil(bas, [((0, 0.000, 1.060), 0.170, 0.146), ((0, 0.000, 1.140), 0.154, 0.132)],
            "AcierSombre", cotes=20)
-    # Le bouclier porté dans le dos, la pointe vers le bas.
-    boite(haut, (0, 0.205, 1.300), (0.400, 0.030, 0.520), "AcierSombre",
-          biseau=0.014, effile=(0.42, 1.0), tourne=(0, 180, 0))
-    boite(haut, (0, 0.222, 1.300), (0.340, 0.012, 0.450), "Tissu",
-          biseau=0.006, effile=(0.36, 1.0), tourne=(0, 180, 0))
-    # Le blason : une bande de laiton et un losange d'acier au centre.
-    boite(haut, (0, 0.230, 1.300), (0.036, 0.010, 0.400), "Laiton", biseau=0.004)
-    boite(haut, (0, 0.236, 1.370), (0.085, 0.010, 0.085), "Acier", biseau=0.004,
-          tourne=(0, 45, 0))
-    boite(haut, (0, 0.175, 1.380), (0.050, 0.040, 0.300), "CuirSombre", biseau=0.006)
 
 
 def faire_la_ceinture():
@@ -432,104 +251,42 @@ def faire_l_epee(liste, os_="Epee", repere=None):
     _finir(bm, os_, "AcierLame", False, liste)
 
 
-# --- Réunir, exporter, photographier ---------------------------------------
 
-def reunir(pieces, nom):
-    """Fait un seul objet avec toutes les pièces."""
-    with bpy.context.temp_override(active_object=pieces[0], selected_editable_objects=pieces,
-                                   selected_objects=pieces):
-        bpy.ops.object.join()
-    pieces[0].name = nom
-    pieces[0].data.name = nom
-    return pieces[0]
+# --- Le bouclier -----------------------------------------------------------
+
+def faire_le_bouclier(liste, os_="Bouclier", repere=None):
+    """Un écu, la pointe vers le bas. Son centre est en (0, 0, 0) et sa face
+    décorée regarde vers +Y. Dans le jeu, il est accroché dans le dos ou au bras gauche."""
+    options = {"repere": repere, "liste": liste}
+    boite(os_, (0, 0, 0), (0.400, 0.030, 0.520), "AcierSombre",
+          biseau=0.014, effile=(0.42, 1.0), tourne=(0, 180, 0), **options)
+    boite(os_, (0, 0.017, 0), (0.340, 0.012, 0.450), "Tissu",
+          biseau=0.006, effile=(0.36, 1.0), tourne=(0, 180, 0), **options)
+    # Le blason : une bande de laiton et un losange d'acier au centre.
+    boite(os_, (0, 0.025, 0), (0.036, 0.010, 0.400), "Laiton", biseau=0.004, **options)
+    boite(os_, (0, 0.031, 0.070), (0.085, 0.010, 0.085), "Acier", biseau=0.004,
+          tourne=(0, 45, 0), **options)
+    # La sangle, derrière.
+    boite(os_, (0, -0.030, 0.080), (0.050, 0.040, 0.300), "CuirSombre", biseau=0.006, **options)
 
 
-def exporter(objets, chemin):
-    bpy.ops.object.select_all(action='DESELECT')
-    for objet in objets:
-        objet.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=chemin, export_format='GLB', use_selection=True,
-                              export_animations=False, export_yup=True)
+# --- Les photos d'aperçu ---------------------------------------------------
 
-
-def photographier(squelette, dossier):
-    """Des aperçus du chevalier, au repos et en mouvement, sous plusieurs angles."""
-    scene = bpy.context.scene
-    scene.render.engine = 'BLENDER_EEVEE_NEXT'
-    scene.render.resolution_x = 800
-    scene.render.resolution_y = 1000
-    scene.view_settings.view_transform = 'Standard'
-    monde = bpy.data.worlds.new("Monde")
-    monde.use_nodes = True
-    monde.node_tree.nodes["Background"].inputs[0].default_value = (0.42, 0.45, 0.50, 1)
-    monde.node_tree.nodes["Background"].inputs[1].default_value = 0.9
-    scene.world = monde
-    soleil = bpy.data.objects.new("Soleil", bpy.data.lights.new("Soleil", 'SUN'))
-    soleil.data.energy = 3.5
-    soleil.rotation_euler = Euler((math.radians(55), 0, math.radians(-35)))
-    scene.collection.objects.link(soleil)
-    bpy.ops.mesh.primitive_plane_add(size=30)
-    sol = bpy.context.active_object
-    materiau_sol = bpy.data.materials.new("Sol")
-    materiau_sol.use_nodes = True
-    materiau_sol.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.20, 0.20, 0.21, 1)
-    sol.data.materials.append(materiau_sol)
-    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    camera.data.lens = 60
-    scene.collection.objects.link(camera)
-    scene.camera = camera
-
-    def viser(angle, distance=5.2, hauteur=1.15, cible=(0, 0, 0.95)):
-        a = math.radians(angle)
-        camera.location = Vector((math.sin(a) * distance, -math.cos(a) * distance, hauteur))
-        direction = Vector(cible) - camera.location
-        camera.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
-
-    def poser(nom_du_geste, image):
-        if nom_du_geste is None:
-            squelette.animation_data_clear()
-            for os_pose in squelette.pose.bones:
-                os_pose.matrix_basis = Matrix.Identity(4)
-            return
-        geste = bpy.data.actions[nom_du_geste]
-        if squelette.animation_data is None:
-            squelette.animation_data_create()
-        squelette.animation_data.action = geste
-        if hasattr(squelette.animation_data, "action_slot") and geste.slots:
-            squelette.animation_data.action_slot = geste.slots[0]
-        scene.frame_set(image)
-
-    vues = [
-        ("01_pose_face", None, 0, 0), ("02_pose_trois_quarts", None, 0, 35),
-        ("03_pose_dos", None, 0, 180), ("04_pose_cote", None, 0, 90),
-        ("05_garde_face", "Sword_Idle", 30, 0), ("06_garde_dos", "Sword_Idle", 30, 150),
-        ("07_garde_epee", "Sword_Idle", 10, -30), ("08_garde_epee_cote", "Sword_Idle", 10, 60),
-        ("09_course_cote", "Jog_Fwd_Loop", 6, 90), ("10_course_trois_quarts", "Jog_Fwd_Loop", 14, 35),
-        ("11_course_dos", "Jog_Fwd_Loop", 6, 160), ("12_coup_epee", "Sword_Attack", 14, -35),
-        ("13_roulade", "Roll", 16, 60), ("14_marche", "Walk_Loop", 10, 40),
-    ]
-    for nom, geste, image, angle in vues:
-        poser(geste, image)
-        viser(angle)
-        scene.render.filepath = os.path.join(dossier, nom + ".png")
-        bpy.ops.render.render(write_still=True)
+VUES = [
+    ("01_pose_face", None, 0, 0), ("02_pose_trois_quarts", None, 0, 35),
+    ("03_pose_dos", None, 0, 180), ("04_pose_cote", None, 0, 90),
+    ("05_garde_face", "Sword_Idle", 30, 0), ("06_garde_dos", "Sword_Idle", 30, 150),
+    ("07_garde_epee", "Sword_Idle", 10, -30), ("08_garde_epee_cote", "Sword_Idle", 10, 60),
+    ("09_course_cote", "Jog_Fwd_Loop", 6, 90), ("10_course_trois_quarts", "Jog_Fwd_Loop", 14, 35),
+    ("11_course_dos", "Jog_Fwd_Loop", 6, 160), ("12_coup_epee", "Sword_Attack", 14, -35),
+    ("13_roulade", "Roll", 16, 60), ("14_marche", "Walk_Loop", 10, 40),
     # Un gros plan sur le buste.
-    poser("Idle_Loop", 10)
-    viser(-25, distance=2.4, hauteur=1.55, cible=(0, 0, 1.45))
-    scene.render.filepath = os.path.join(dossier, "15_gros_plan.png")
-    bpy.ops.render.render(write_still=True)
-    poser(None, 0)
+    ("15_gros_plan", "Idle_Loop", 10, -25, 2.4, 1.55, (0, 0, 1.45)),
+]
 
 
 def principal():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=PACK)
-    creer_materiaux()
-    squelette = bpy.data.objects["Rig"]
-    corps = bpy.data.objects["Mannequin"]
-    for objet in list(bpy.data.objects):
-        if objet not in (squelette, corps):
-            bpy.data.objects.remove(objet)
+    squelette, corps = ouvrir_le_pack(PACK)
     habiller_le_corps(corps)
 
     faire_le_heaume()
@@ -538,8 +295,7 @@ def principal():
     faire_les_bras()
     faire_les_jambes()
     equipement = reunir(PIECES, "Equipement")
-    equipement.parent = squelette
-    equipement.modifiers.new("Squelette", 'ARMATURE').object = squelette
+    accrocher(equipement, squelette)
 
     # L'épée du jeu : un objet à part, sans squelette.
     pieces_epee = []
@@ -547,23 +303,31 @@ def principal():
     epee = reunir(pieces_epee, "Epee")
     epee.vertex_groups.clear()
 
+    # Le bouclier du jeu : un objet à part lui aussi.
+    pieces_bouclier = []
+    faire_le_bouclier(pieces_bouclier)
+    bouclier = reunir(pieces_bouclier, "Bouclier")
+    bouclier.vertex_groups.clear()
+
     os.makedirs(DOSSIER_SORTIE, exist_ok=True)
     exporter([squelette, corps, equipement], os.path.join(DOSSIER_SORTIE, "chevalier.glb"))
     exporter([epee], os.path.join(DOSSIER_SORTIE, "epee.glb"))
+    exporter([bouclier], os.path.join(DOSSIER_SORTIE, "bouclier.glb"))
 
     if DOSSIER_APERCUS:
         # Pour les photos seulement : une épée dans la main droite.
         epee.hide_render = True
+        bouclier.hide_render = True
         pieces = []
+        faire_le_bouclier(pieces, os_="DEF-spine.003", repere=Matrix.Translation((0, 0.205, 1.300)))
         main = Matrix.Translation((-0.800, 0.070, 1.405)) @ Euler((math.radians(90), 0, 0)).to_matrix().to_4x4()
         faire_l_epee(pieces, os_="DEF-hand.R", repere=main)
         epee_en_main = reunir(pieces, "EpeeEnMain")
-        epee_en_main.parent = squelette
-        epee_en_main.modifiers.new("Squelette", 'ARMATURE').object = squelette
-        os.makedirs(DOSSIER_APERCUS, exist_ok=True)
-        photographier(squelette, DOSSIER_APERCUS)
+        accrocher(epee_en_main, squelette)
+        photographier(squelette, DOSSIER_APERCUS, VUES)
         bpy.data.objects.remove(epee_en_main)
         epee.hide_render = False
+        bouclier.hide_render = False
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(
         os.path.join(DOSSIER_SORTIE, "..", "sources_blender", "chevalier.blend")))

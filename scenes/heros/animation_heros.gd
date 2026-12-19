@@ -42,9 +42,36 @@ const EN_BOUCLE: Array[StringName] = [
 const OS_DU_BRAS_ARME: Array[StringName] = [
 	&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand",
 ]
+## Le bras qui tient le bouclier. Bouclier levé, il prend la pose du geste
+## « Idle_Shield » du pack 2, quel que soit le geste du reste du corps.
+const OS_DU_BRAS_BOUCLIER: Array[StringName] = [
+	&"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
+]
+const GESTE_DU_BOUCLIER: StringName = &"ual2/Idle_Shield"
+const VITESSE_BRAS_BOUCLIER: float = 5.0
+## À quel point le bras reste plié quand le bouclier n'est pas levé (0 à 1).
+const BOUCLIER_AU_REPOS: float = 0.55
 const GESTES_BRAS_ARME: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint", &"Jump", &"Jump_Land"]
 ## La vitesse à laquelle le bras passe d'une tenue à l'autre (par seconde).
 const VITESSE_BRAS_ARME: float = 6.0
+## Debout au repos, épée en main : la lame pointe vers le sol, devant lui et
+## un peu à droite, loin des jambes (X = sa gauche, Y = le haut, Z = devant).
+const DIRECTION_LAME_BASSE: Vector3 = Vector3(-0.32, -0.62, 0.72)
+
+## LE FOURREAU. Sortir ou ranger l'épée dure ce temps. Le geste est fait par
+## calcul : la main droite va chercher la poignée à la hanche gauche, tire
+## l'épée le long du fourreau, puis le bras reprend sa place. Les jambes
+## continuent leur geste : on peut dégainer en courant.
+const DUREE_FOURREAU: float = 0.75
+## Les étapes du geste, de 0 (épée rangée) à 1 (épée sortie) :
+## avant ce moment la main va vers la poignée, et l'épée est au fourreau...
+const MOMENT_MAIN_SUR_LA_POIGNEE: float = 0.34
+## ...puis elle tire l'épée jusqu'à ce moment, et enfin le bras se replace.
+const MOMENT_EPEE_SORTIE: float = 0.62
+## De combien la main tire l'épée le long du fourreau (en mètres).
+const LONGUEUR_TIREE: float = 0.5
+## Où va le coude pendant le geste (repère du squelette).
+const POSITION_DU_COUDE: Vector3 = Vector3(-0.75, 0.75, 0.15)
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -75,12 +102,19 @@ var etat: Etat = Etat.DEPLACEMENT
 var _joueur: AnimationPlayer = null
 var _squelette: Skeleton3D = null
 var _bras_arme: BrasArme = null
+var _lame_basse: TenueDeLame = null
+var _bras_bouclier: BrasArme = null
+# Le geste du fourreau (voir « LE FOURREAU »).
+var _bras_vers_le_fourreau: TwoBoneIK3D = null
+var _main_sur_le_fourreau: TenueDeLame = null
+var _cible_de_la_main: Marker3D = null
+var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
+var _epee_en_main: bool = false
 var _modele: Node3D = null
 var _temps_bloque: float = 0.0       # Temps avant la fin de la partie qu'on ne coupe pas.
 var _temps_dans_le_retour: float = 0.0
 var _geste_de_retour: StringName = &""
 var _duree_du_vol: float = 0.0
-var _etait_en_garde: bool = false
 var _est_arme: bool = false
 var _temps_depuis_le_combat: float = 100.0   # Grand = le héros n'est pas en combat.
 # L'avancée du geste pas encore donnée au héros (voir « L'AVANCÉE »).
@@ -88,6 +122,17 @@ var _deplacement_local: Vector3 = Vector3.ZERO
 
 ## Le modèle 3D du héros (il contient l'AnimationPlayer et le squelette).
 @export var chemin_du_modele: NodePath = ^"../Visuel/HerosGlb"
+## Les deux épées qu'on voit : celle dans la main, celle dans le fourreau.
+## Une seule est visible à la fois.
+@export var chemin_epee_en_main: NodePath = ^"../Visuel/Armes/MainDroite/Epee"
+@export var chemin_epee_au_fourreau: NodePath = ^"../Visuel/Armes/Hanche/EpeeAuFourreau"
+
+@onready var _epee: Node3D = get_node(chemin_epee_en_main)
+@onready var _epee_rangee: Node3D = get_node(chemin_epee_au_fourreau)
+## Le bouclier, lui aussi en deux exemplaires : au bras quand l'épée est
+## sortie, dans le dos quand elle est rangée.
+@onready var _bouclier_au_bras: Node3D = get_node(^"../Visuel/Armes/AvantBrasGauche/BouclierAuBras")
+@onready var _bouclier_au_dos: Node3D = get_node(^"../Visuel/Armes/Dos/BouclierAuDos")
 
 
 func _ready() -> void:
@@ -107,22 +152,33 @@ func _ready() -> void:
 	_ajouter_un_pack(PACK_2, NOM_PACK_2)
 	_preparer_les_gestes()
 	_preparer_le_bras_arme()
+	_preparer_le_fourreau()
+	_montrer_la_bonne_epee()
 	_joueur.play(&"Idle")
 
 
 ## À appeler à chaque image de physique par le script du héros.
 func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
-		est_en_garde: bool, est_arme: bool) -> void:
+		bouclier_leve: bool, est_arme: bool) -> void:
 	var delta: float = get_physics_process_delta_time()
 	_est_arme = est_arme
+	_avancer_le_fourreau(delta)
 	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
 
-	if est_en_garde:
+	# Bouclier levé : le bras gauche le tient devant lui, et il reste en garde.
+	var tient_le_bouclier: bool = bouclier_leve and _epee_en_main and etat != Etat.KO
+	if tient_le_bouclier:
 		_temps_depuis_le_combat = 0.0
-	if est_en_garde and not _etait_en_garde and etat != Etat.KO:
-		_lancer_geste(&"ual2/Sword_Block", 1.6, 0.3)
-	_etait_en_garde = est_en_garde
+	# Épée sortie, il garde le bras du bouclier à moitié plié : un bouclier
+	# sanglé au bras pend de travers si le bras tombe le long du corps.
+	var force_du_bras: float = 0.0
+	if tient_le_bouclier:
+		force_du_bras = 1.0
+	elif _epee_en_main and etat == Etat.DEPLACEMENT:
+		force_du_bras = BOUCLIER_AU_REPOS
+	_bras_bouclier.influence = move_toward(_bras_bouclier.influence,
+			force_du_bras, VITESSE_BRAS_BOUCLIER * delta)
 
 	var vient_d_atterrir: bool = est_au_sol and _duree_du_vol > DUREE_MINIMALE_EN_L_AIR
 	_duree_du_vol = 0.0 if est_au_sol else _duree_du_vol + delta
@@ -157,10 +213,14 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 
 	# Épée en main et en déplacement : le bras droit reste en garde basse,
 	# pour que la lame ne traverse pas le corps.
-	var tient_le_bras: bool = _est_arme and etat != Etat.KO \
-			and GESTES_BRAS_ARME.has(StringName(_joueur.current_animation))
+	var geste: StringName = StringName(_joueur.current_animation)
+	var tient_le_bras: bool = _epee_en_main and etat != Etat.KO and GESTES_BRAS_ARME.has(geste)
 	_bras_arme.influence = move_toward(_bras_arme.influence,
 			1.0 if tient_le_bras else 0.0, VITESSE_BRAS_ARME * delta)
+	# Épée en main et debout au repos : la lame pointe vers le sol, loin du corps.
+	var tient_la_lame_basse: bool = _epee_en_main and etat == Etat.DEPLACEMENT and geste == &"Idle"
+	_lame_basse.influence = move_toward(_lame_basse.influence,
+			1.0 if tient_la_lame_basse else 0.0, VITESSE_BRAS_ARME * delta)
 
 
 ## Le déplacement que le geste en cours demande au héros (voir « L'AVANCÉE »).
@@ -175,6 +235,7 @@ func prendre_deplacement() -> Vector3:
 ## Un coup part : on joue son geste, puis son retour en garde.
 func jouer_attaque(coup: CoupArme) -> void:
 	_temps_depuis_le_combat = 0.0
+	_finir_le_fourreau()  # Un coup n'attend pas la fin du geste du fourreau.
 	_lancer_geste(coup.animation, 1.0, coup.duree, coup.animation_retour)
 
 
@@ -187,8 +248,14 @@ func jouer_touche() -> void:
 	_lancer_geste(&"Hit_Chest", 1.0, 0.3)
 
 
+## Un coup vient de taper sur le bouclier : le héros reste en garde.
+func jouer_choc_sur_le_bouclier() -> void:
+	_temps_depuis_le_combat = 0.0
+
+
 func jouer_ko() -> void:
 	etat = Etat.KO
+	_finir_le_fourreau()
 	_joueur.play(&"Death01", FONDU_GESTE)
 	_joueur.speed_scale = 1.0
 
@@ -224,7 +291,7 @@ func _lancer_geste(nom: StringName, vitesse: float, duree_bloquee: float,
 func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool) -> void:
 	# À l'arrêt : en garde s'il vient de se battre, sinon debout et droit.
 	var est_en_combat: bool = _temps_depuis_le_combat < DUREE_EN_GARDE_APRES_COMBAT
-	var nom: StringName = &"Sword_Idle" if (_est_arme and est_en_combat) else &"Idle"
+	var nom: StringName = &"Sword_Idle" if (_epee_en_main and est_en_combat) else &"Idle"
 	var vitesse_du_geste: float = 1.0
 	if not est_au_sol and _duree_du_vol > 0.1:
 		nom = &"Jump"
@@ -245,6 +312,56 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 			fondu = FONDU_GARDE  # Il se redresse doucement.
 		_joueur.play(nom, fondu)
 	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
+
+
+# --- Le fourreau -----------------------------------------------------------
+
+# Fait avancer le geste du fourreau : vers 1 si le héros veut son épée, vers 0 sinon.
+func _avancer_le_fourreau(delta: float) -> void:
+	var voulu: float = 1.0 if _est_arme else 0.0
+	if _fourreau != voulu:
+		_fourreau = move_toward(_fourreau, voulu, delta / DUREE_FOURREAU)
+	_montrer_la_bonne_epee()
+
+	# La force du geste : elle monte pendant que la main va à la poignée, reste
+	# entière pendant qu'elle tire l'épée, puis redescend.
+	var force: float = 1.0
+	if _fourreau < MOMENT_MAIN_SUR_LA_POIGNEE:
+		force = _fourreau / MOMENT_MAIN_SUR_LA_POIGNEE
+	elif _fourreau > MOMENT_EPEE_SORTIE:
+		force = (1.0 - _fourreau) / (1.0 - MOMENT_EPEE_SORTIE)
+	force = smoothstep(0.0, 1.0, force)
+	_bras_vers_le_fourreau.influence = force
+	_main_sur_le_fourreau.influence = force
+	if force <= 0.0:
+		return
+
+	# Où doit être la main pour que l'épée qu'elle tient soit pile dans le fourreau.
+	var main_sur_la_poignee: Transform3D = _epee_rangee.global_transform * _epee.transform.affine_inverse()
+	# Puis elle recule le long du fourreau (l'axe Y de l'épée va vers la pointe).
+	var tiree: float = smoothstep(MOMENT_MAIN_SUR_LA_POIGNEE, MOMENT_EPEE_SORTIE, _fourreau)
+	var axe: Vector3 = _epee_rangee.global_basis.y.normalized()
+	main_sur_la_poignee.origin -= axe * LONGUEUR_TIREE * tiree
+	_cible_de_la_main.global_transform = main_sur_la_poignee
+	_main_sur_le_fourreau.orientation_complete = \
+			(_squelette.global_basis.inverse() * main_sur_la_poignee.basis).orthonormalized()
+
+
+# Termine le geste du fourreau d'un coup.
+func _finir_le_fourreau() -> void:
+	_fourreau = 1.0 if _est_arme else 0.0
+	_montrer_la_bonne_epee()
+	_bras_vers_le_fourreau.influence = 0.0
+	_main_sur_le_fourreau.influence = 0.0
+
+
+# L'épée est dans la main dès que la main a saisi la poignée.
+func _montrer_la_bonne_epee() -> void:
+	_epee_en_main = _fourreau >= MOMENT_MAIN_SUR_LA_POIGNEE
+	_epee.visible = _epee_en_main
+	_epee_rangee.visible = not _epee_en_main
+	_bouclier_au_bras.visible = _epee_en_main
+	_bouclier_au_dos.visible = not _epee_en_main
 
 
 # --- Préparation, une fois au lancement ------------------------------------
@@ -279,3 +396,50 @@ func _preparer_le_bras_arme() -> void:
 	_bras_arme.influence = 0.0
 	squelette.add_child(_bras_arme)
 	_bras_arme.apprendre_la_pose(_joueur.get_animation(&"Sword_Idle"), OS_DU_BRAS_ARME)
+	_bras_bouclier = BrasArme.new()
+	_bras_bouclier.name = "BrasBouclier"
+	_bras_bouclier.influence = 0.0
+	squelette.add_child(_bras_bouclier)
+	_bras_bouclier.apprendre_la_pose(_joueur.get_animation(GESTE_DU_BOUCLIER), OS_DU_BRAS_BOUCLIER)
+
+
+func _preparer_le_fourreau() -> void:
+	var main: int = _squelette.find_bone(&"RightHand")
+	# Dans quelle direction part la lame, vue depuis la main.
+	var lame: Vector3 = _epee.transform.basis.y.normalized()
+
+	_lame_basse = TenueDeLame.new()
+	_lame_basse.name = "LameBasse"
+	_lame_basse.os_de_la_main = main
+	_lame_basse.lame_dans_la_main = lame
+	_lame_basse.direction = DIRECTION_LAME_BASSE
+	_lame_basse.influence = 0.0
+	_squelette.add_child(_lame_basse)
+
+	# La cible que la main doit atteindre, et un repère pour le coude.
+	_cible_de_la_main = Marker3D.new()
+	_cible_de_la_main.name = "CibleDeLaMain"
+	_squelette.add_child(_cible_de_la_main)
+	var coude: Marker3D = Marker3D.new()
+	coude.name = "Coude"
+	coude.position = POSITION_DU_COUDE
+	_squelette.add_child(coude)
+
+	# Godot sait plier un bras pour que la main atteigne une cible (TwoBoneIK3D).
+	_bras_vers_le_fourreau = TwoBoneIK3D.new()
+	_bras_vers_le_fourreau.name = "BrasVersLeFourreau"
+	_bras_vers_le_fourreau.influence = 0.0
+	_squelette.add_child(_bras_vers_le_fourreau)
+	_bras_vers_le_fourreau.setting_count = 1
+	_bras_vers_le_fourreau.set_root_bone_name(0, "RightUpperArm")
+	_bras_vers_le_fourreau.set_middle_bone_name(0, "RightLowerArm")
+	_bras_vers_le_fourreau.set_end_bone_name(0, "RightHand")
+	_bras_vers_le_fourreau.set_target_node(0, _bras_vers_le_fourreau.get_path_to(_cible_de_la_main))
+	_bras_vers_le_fourreau.set_pole_node(0, _bras_vers_le_fourreau.get_path_to(coude))
+
+	_main_sur_le_fourreau = TenueDeLame.new()
+	_main_sur_le_fourreau.name = "MainSurLeFourreau"
+	_main_sur_le_fourreau.os_de_la_main = main
+	_main_sur_le_fourreau.utilise_l_orientation_complete = true
+	_main_sur_le_fourreau.influence = 0.0
+	_squelette.add_child(_main_sur_le_fourreau)

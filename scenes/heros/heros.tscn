@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
 [ext_resource type="Script" path="res://scenes/heros/animation_heros.gd" id="8_animation"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/epee.glb" id="6_katana"]
+[ext_resource type="PackedScene" path="res://assets/modeles/chevalier/bouclier.glb" id="7_bouclier"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_corps"]
 radius = 0.4
@@ -50,6 +51,23 @@ external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 
 [node name="Poings" type="Node3D" parent="Modele/Visuel/Armes/MainGauche"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+
+[node name="Dos" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
+bone_name = "UpperChest"
+use_external_skeleton = true
+external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
+
+[node name="BouclierAuDos" parent="Modele/Visuel/Armes/Dos" instance=ExtResource("7_bouclier")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0148, -0.2001)
+
+[node name="AvantBrasGauche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
+bone_name = "LeftLowerArm"
+use_external_skeleton = true
+external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
+
+[node name="BouclierAuBras" parent="Modele/Visuel/Armes/AvantBrasGauche" instance=ExtResource("7_bouclier")]
+transform = Transform3D(0, 0, 1, -1, 0, 0, 0, -1, 0, -0.075646, 0.115467, 0.003882)
+visible = false
 
 [node name="Hanche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
 bone_name = "Hips"

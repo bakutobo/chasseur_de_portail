@@ -57,7 +57,9 @@ static func _creer_poings() -> Arme:
 	return arme
 
 
-# L'épée : une taille, un revers, puis un grand coup en deux temps.
+# L'épée : une taille, un revers, puis un grand coup vertical, de haut en bas.
+# (Avant, le coup final était un tournoiement : trop long, il laissait le
+# héros sans défense.)
 static func _creer_katana() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Epee", "couleur": Color("ffffff"),
@@ -78,8 +80,8 @@ static func _creer_katana() -> Arme:
 			"multiplicateur_degats": 1.1, "force_recul": 4.0, "arret_image": 0.05,
 		}),
 		_creer_coup({
-			"nom": "Coup final", "animation": &"ual2/Sword_Regular_C",
-			"duree": 1.25, "debut_frappe": 0.1, "fin_frappe": 0.78, "moment_touche": 0.66,
+			"nom": "Coup final", "animation": &"Sword_Attack",
+			"duree": 0.8, "debut_frappe": 0.36, "fin_frappe": 0.58, "moment_touche": 0.46,
 			"multiplicateur_degats": 1.8, "force_recul": 7.0,
 			"etourdissement": 0.5, "arret_image": 0.09,
 		}),

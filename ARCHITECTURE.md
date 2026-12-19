@@ -233,6 +233,9 @@ Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs
 | `scenes/heros/heros.gd` | Dit ce qui se passe : vitesse, saut, esquive, coup reçu, chute. Il appelle `Modele/Animation`. |
 | `scenes/heros/animation_heros.gd` (nœud `Modele/Animation`) | Choisit le geste à jouer et fait les fondus. Quatre états : DEPLACEMENT, GESTE, RETOUR, KO. |
 | `scripts/combat/armes.gd` | Pour chaque coup : le nom du geste, son retour en garde, et les moments où la lame peut toucher. |
+| `scenes/heros/tenue_de_lame.gd` | Tourne la main droite pour que la lame pointe où on veut (vers le sol au repos, le long du fourreau quand on dégaine). |
+
+**Le fourreau et le bouclier.** La touche X range ou sort l'épée. Ce geste n'existe pas dans les packs : `animation_heros.gd` le fait par calcul (voir « LE FOURREAU » dans le script). La main droite va à la poignée, tire l'épée le long du fourreau, puis le bras se replace. Il y a deux épées et deux boucliers dans la scène du héros : épée en main ou au fourreau, bouclier au bras ou dans le dos. Un seul de chaque est visible à la fois. Tant qu'on garde le bouton `contrer` enfoncé, épée sortie, le héros lève son bouclier : un coup qui arrive de face est arrêté (`recevoir_coup` dans `heros.gd`).
 
 Trois règles à connaître :
 
