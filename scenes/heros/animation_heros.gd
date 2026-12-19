@@ -62,14 +62,19 @@ const DIRECTION_LAME_BASSE: Vector3 = Vector3(-0.32, -0.62, 0.72)
 ## calcul : la main droite va chercher la poignée à la hanche gauche, tire
 ## l'épée le long du fourreau, puis le bras reprend sa place. Les jambes
 ## continuent leur geste : on peut dégainer en courant.
-const DUREE_FOURREAU: float = 0.75
+const DUREE_FOURREAU: float = 0.9
 ## Les étapes du geste, de 0 (épée rangée) à 1 (épée sortie) :
 ## avant ce moment la main va vers la poignée, et l'épée est au fourreau...
-const MOMENT_MAIN_SUR_LA_POIGNEE: float = 0.34
+const MOMENT_MAIN_SUR_LA_POIGNEE: float = 0.42
 ## ...puis elle tire l'épée jusqu'à ce moment, et enfin le bras se replace.
-const MOMENT_EPEE_SORTIE: float = 0.62
+const MOMENT_EPEE_SORTIE: float = 0.68
 ## De combien la main tire l'épée le long du fourreau (en mètres).
 const LONGUEUR_TIREE: float = 0.5
+## Entre sa place de repos et la poignée, la main passe par ce point, devant
+## le ventre (X = vers la gauche du héros, Y = vers le haut, Z = devant lui).
+const DEVANT_LE_VENTRE: Vector3 = Vector3(-0.2, 1.02, 0.4)
+## La part du trajet pendant laquelle la main rejoint ce point (0 à 1).
+const PART_POUR_PRENDRE_LA_MAIN: float = 0.45
 ## Où va le coude pendant le geste (repère du squelette).
 const POSITION_DU_COUDE: Vector3 = Vector3(-0.75, 0.75, 0.15)
 ## L'os que l'animateur déplace pour faire avancer le corps.
@@ -330,12 +335,15 @@ func _avancer_le_fourreau(delta: float) -> void:
 
 	# La force du geste : elle monte pendant que la main va à la poignée, reste
 	# entière pendant qu'elle tire l'épée, puis redescend.
+	# `approche` va de 0 (main au repos) à 1 (main sur la poignée).
+	var approche: float = clampf(_fourreau / MOMENT_MAIN_SUR_LA_POIGNEE, 0.0, 1.0)
 	var force: float = 1.0
 	if _fourreau < MOMENT_MAIN_SUR_LA_POIGNEE:
-		force = _fourreau / MOMENT_MAIN_SUR_LA_POIGNEE
+		# La main est guidée dès le début de son trajet (voir plus bas).
+		force = approche / PART_POUR_PRENDRE_LA_MAIN
 	elif _fourreau > MOMENT_EPEE_SORTIE:
 		force = (1.0 - _fourreau) / (1.0 - MOMENT_EPEE_SORTIE)
-	force = smoothstep(0.0, 1.0, force)
+	force = smoothstep(0.0, 1.0, clampf(force, 0.0, 1.0))
 	_bras_vers_le_fourreau.influence = force
 	_main_sur_le_fourreau.influence = force
 	if force <= 0.0:
@@ -348,6 +356,12 @@ func _avancer_le_fourreau(delta: float) -> void:
 	var axe: Vector3 = _epee_rangee.global_basis.y.normalized()
 	main_sur_la_poignee.origin -= axe * LONGUEUR_TIREE * tiree
 	_cible_de_la_main.global_transform = main_sur_la_poignee
+	# Entre le repos et la poignée, la main passe DEVANT le ventre. Sans ce
+	# détour, elle irait tout droit d'une hanche à l'autre, à travers le corps.
+	if approche < 1.0:
+		var devant: Vector3 = _squelette.global_transform * DEVANT_LE_VENTRE
+		_cible_de_la_main.global_position = devant.lerp(main_sur_la_poignee.origin,
+				smoothstep(PART_POUR_PRENDRE_LA_MAIN, 1.0, approche))
 	_main_sur_le_fourreau.orientation_complete = \
 			(_squelette.global_basis.inverse() * main_sur_la_poignee.basis).orthonormalized()
 
