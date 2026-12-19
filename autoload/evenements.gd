@@ -51,3 +51,16 @@ signal heros_blesse(coup: Coup)
 ## Le héros vient de changer d'arme.
 @warning_ignore("unused_signal")
 signal arme_changee(arme: Arme)
+
+## Les points de vie du héros viennent de changer (coup reçu, soin, renaissance).
+## L'affichage de la barre de vie écoute cette annonce.
+@warning_ignore("unused_signal")
+signal heros_vie_changee(points: int, maximum: int)
+
+## Les points de vie du héros sont tombés à 0.
+@warning_ignore("unused_signal")
+signal heros_mort
+
+## Le héros est revenu à la vie (provisoire : l'écran de défaite viendra plus tard).
+@warning_ignore("unused_signal")
+signal heros_renait

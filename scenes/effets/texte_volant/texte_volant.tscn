@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/effets/texte_volant/texte_volant.gd" id="1_script"]
+
+[node name="TexteVolant" type="Label3D"]
+pixel_size = 0.006
+billboard = 1
+no_depth_test = true
+render_priority = 10
+outline_render_priority = 9
+modulate = Color(1, 1, 1, 1)
+text = "0"
+font_size = 64
+outline_size = 18
+script = ExtResource("1_script")

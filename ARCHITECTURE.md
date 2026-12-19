@@ -17,8 +17,8 @@ chasseur_de_portail/
 │   ├── zones/             Un sous-dossier par zone (salle_test, qg, donjons)
 │   ├── heros/             Le héros (heros.gd) et ses coups (combat_heros.gd)
 │   ├── ennemis/           ennemi.gd (la base commune) et un sous-dossier par créature
-│   └── effets/            Traînées de coup, étincelles, onde de lame
-├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barres, menus)
+│   └── effets/            Traînées de coup, étincelles, onde de lame, chiffres et mots volants
+├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
 │   └── combat/            Les fiches du combat : coups, armes, zones de touche
 ├── assets/              Modèles 3D, textures, sons, musiques
@@ -204,6 +204,20 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 **Toute créature commence par `extends Ennemi`.** Elle hérite de `recevoir_coup` et n'écrit que ce qui lui est propre, dans `_agir`, `_quand_blesse` et `_quand_mort`. Le mannequin (`scenes/ennemis/mannequin/`) est l'exemple le plus court.
 
 Le héros aussi a une fonction `recevoir_coup` : une créature le frappe exactement de la même façon.
+
+### Les retours du combat : vie, chiffres, compteur
+
+Trois morceaux écoutent `Evenements` et ne connaissent ni le héros ni les ennemis :
+
+| Morceau | Rôle |
+| --- | --- |
+| `scenes/effets/retours_combat/` (nœud `RetoursCombat` de la scène principale) | À chaque `coup_porte`, fait apparaître le chiffre de dégâts et un mot (« POW ! ») au-dessus de la cible. Les mots sont dans ses constantes. |
+| `ui/barre_vie/` | La barre de PV, en haut à gauche. Écoute `heros_vie_changee`. |
+| `ui/compteur_coups/` | Le compteur de coups à droite (BIEN à 5, SUPER à 15, INCROYABLE à 30, LÉGENDAIRE à 50). Retombe à 0 après 2,5 s ou quand le héros est blessé. |
+
+La vie du héros est dans `heros.gd` (`points_de_vie`, `recevoir_coup`, `soigner`). À 0 PV il tombe (`heros_mort`), puis il se relève 2,5 s plus tard avec toute sa vie (`heros_renait`). C'est provisoire, en attendant l'écran de défaite.
+
+Le mannequin affiche sous ses PV le dernier coup, le total de la série et les dégâts par seconde (DPS).
 
 ## 11. Plus tard : les données à part du code
 

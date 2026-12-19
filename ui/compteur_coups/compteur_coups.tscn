@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/compteur_coups/compteur_coups.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="Style_fond"]
+bg_color = Color(0, 0, 0, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="Style_remplissage"]
+bg_color = Color(1, 1, 1, 0.85)
+
+[node name="CompteurCoups" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Contenu" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -460.0
+offset_top = 220.0
+offset_right = -40.0
+offset_bottom = 520.0
+grow_horizontal = 0
+
+[node name="Nombre" type="Label" parent="Contenu"]
+layout_mode = 0
+offset_right = 420.0
+offset_bottom = 150.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 130
+text = "0"
+horizontal_alignment = 2
+
+[node name="Palier" type="Label" parent="Contenu"]
+layout_mode = 0
+offset_top = 150.0
+offset_right = 420.0
+offset_bottom = 215.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 52
+horizontal_alignment = 2
+
+[node name="Legende" type="Label" parent="Contenu"]
+layout_mode = 0
+offset_top = 215.0
+offset_right = 420.0
+offset_bottom = 250.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = "COUPS"
+horizontal_alignment = 2
+
+[node name="Chrono" type="ProgressBar" parent="Contenu"]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 258.0
+offset_right = 420.0
+offset_bottom = 270.0
+theme_override_styles/background = SubResource("Style_fond")
+theme_override_styles/fill = SubResource("Style_remplissage")
+max_value = 2.5
+value = 2.5
+show_percentage = false

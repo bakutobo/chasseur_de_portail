@@ -5,7 +5,12 @@ class_name Heros
 ## Ce script s'occupe du corps : marcher, sprinter, sauter, esquiver, tourner
 ## la caméra (souris ou manette) et encaisser un coup. Les coups que le héros
 ## DONNE (combos, contre, armes) sont dans le nœud enfant `Modele/Combat`
-## (`combat_heros.gd`). La vie arrivera dans une étape suivante.
+## (`combat_heros.gd`).
+##
+## Le héros a des points de vie (100 au départ, comme dans la V33). À 0, il
+## tombe : pendant `DELAI_RENAISSANCE` il ne peut plus rien faire, puis il se
+## relève avec toute sa vie. C'est provisoire : plus tard, l'écran de défaite
+## prendra la place de cette renaissance.
 ##
 ## Les chiffres viennent du cahier des charges de la V33 : marche 7, sprint 12,
 ## esquive de 0,28 s avec 0,33 s d'intouchable et 0,75 s de recharge.
@@ -58,6 +63,13 @@ const VITESSE_PENCHE: float = 12.0
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
 const SECOUSSE_BLESSE: float = 0.6
+
+## Vie (cahier des charges : « PV max 100 »).
+const POINTS_DE_VIE_DEPART: int = 100
+## Quand il tombe à 0 PV : un ralenti, puis il se relève.
+const DELAI_RENAISSANCE: float = 2.5
+const RALENTI_MORT: float = 0.8
+const INTOUCHABLE_APRES_RENAISSANCE: float = 1.5
 ## Le recul d'un coup reçu s'éteint à cette vitesse.
 const FREINAGE_RECUL: float = 30.0
 const VITESSE_CLIGNOTEMENT: float = 12.0
@@ -81,6 +93,13 @@ const GROSSISSEMENT_BOUCLIER: float = 0.8
 		if is_node_ready():
 			_bras_camera.spring_length = valeur
 
+## Les points de vie maximum du héros.
+@export var points_de_vie_max: int = POINTS_DE_VIE_DEPART
+
+## Les points de vie en ce moment.
+var points_de_vie: int = POINTS_DE_VIE_DEPART
+## Vrai entre la chute (0 PV) et la renaissance : le héros ne répond plus.
+var est_mort: bool = false
 ## Vrai pendant l'esquive : rien ne peut blesser le héros (étape du combat).
 var est_intouchable: bool = false
 ## Vrai pendant que le héros esquive (déplacement imposé).
@@ -131,6 +150,9 @@ func _ready() -> void:
 	_on_combat_arme_changee(_combat.arme)
 	_reprendre_orientation()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	points_de_vie = points_de_vie_max
+	# On annonce la vie de départ une fois que tout le jeu est prêt à écouter.
+	Evenements.heros_vie_changee.emit.call_deferred(points_de_vie, points_de_vie_max)
 
 
 func _input(evenement: InputEvent) -> void:
@@ -177,10 +199,13 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
-	_combat.peut_attaquer = not est_en_esquive
+	_combat.peut_attaquer = not est_en_esquive and not est_mort
 
-	var direction: Vector3 = _lire_direction()
+	# Tombé, le héros ne lit plus aucune commande.
+	var direction: Vector3 = Vector3.ZERO if est_mort else _lire_direction()
 
+	if _esquive_demandee and est_mort:
+		_esquive_demandee = false
 	if _esquive_demandee:
 		_esquive_demandee = false
 		_essayer_esquiver(direction)
@@ -211,9 +236,10 @@ func direction_regard() -> Vector3:
 ##   1. il est en garde : c'est un contre, l'attaquant le paie ;
 ##   2. il est intouchable (esquive, ou déjà blessé il y a un instant) : rien ;
 ##   3. sinon, il est blessé.
-## Répond toujours faux (« ce coup ne m'a pas achevé ») : la vie du héros
-## arrivera dans une étape suivante.
+## Répond vrai si ce coup a fait tomber le héros à 0 PV.
 func recevoir_coup(coup: Coup) -> bool:
+	if est_mort:
+		return false
 	if _combat.est_en_garde:
 		_combat.reussir_contre(coup)
 		return false
@@ -228,8 +254,23 @@ func recevoir_coup(coup: Coup) -> bool:
 	_recul = coup.direction * coup.force_recul
 	_combat.annuler_attaque()
 	Rythme.secouer(SECOUSSE_BLESSE)
+
+	points_de_vie = maxi(0, points_de_vie - coup.degats)
+	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 	Evenements.heros_blesse.emit(coup)
+
+	if points_de_vie == 0:
+		_tomber()
+		return true
 	return false
+
+
+## Rend des points de vie (potion, pomme, niveau gagné...), sans dépasser le maximum.
+func soigner(quantite: int) -> void:
+	if est_mort:
+		return
+	points_de_vie = mini(points_de_vie_max, points_de_vie + quantite)
+	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 
 
 ## Arrête tout mouvement (changement de zone, cinématique...).
@@ -241,6 +282,27 @@ func immobiliser() -> void:
 	est_intouchable = false
 	_temps_esquive = 0.0
 	_temps_intouchable = 0.0
+
+
+# --- Chute et renaissance --------------------------------------------------
+
+func _tomber() -> void:
+	est_mort = true
+	est_intouchable = true
+	_combat.annuler_attaque()
+	Rythme.ralentir(RALENTI_MORT)
+	Evenements.heros_mort.emit()
+	# `true` en dernier : ce chrono ignore le ralenti, il dure 2,5 vraies secondes.
+	get_tree().create_timer(DELAI_RENAISSANCE, true, false, true).timeout.connect(_renaitre)
+
+
+func _renaitre() -> void:
+	est_mort = false
+	points_de_vie = points_de_vie_max
+	_temps_intouchable = INTOUCHABLE_APRES_RENAISSANCE
+	est_intouchable = true
+	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
+	Evenements.heros_renait.emit()
 
 
 # --- Déplacement -----------------------------------------------------------
@@ -285,7 +347,7 @@ func _appliquer_gravite_et_saut(delta: float) -> void:
 
 	var peut_sauter: bool = _temps_depuis_sol <= DELAI_BORD
 	var a_demande: bool = _temps_depuis_demande_saut <= DELAI_ANTICIPATION
-	if peut_sauter and a_demande and not est_en_esquive:
+	if peut_sauter and a_demande and not est_en_esquive and not est_mort:
 		velocity.y = VITESSE_SAUT
 		_temps_depuis_sol = DELAI_BORD + 1.0  # Pas de double saut.
 		_temps_depuis_demande_saut = 999.0

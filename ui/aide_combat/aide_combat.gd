@@ -14,6 +14,10 @@ const COULEUR_CONTRE: Color = Color("66ffff")
 const COULEUR_ESQUIVE: Color = Color("99ddff")
 const COULEUR_BLESSE: Color = Color("ff5544")
 const COULEUR_CRITIQUE: Color = Color("ffdd33")
+const COULEUR_MORT: Color = Color("ff3322")
+const COULEUR_RENAISSANCE: Color = Color("66ff88")
+## Le message de chute dure autant que la chute du héros.
+const DUREE_MESSAGE_MORT: float = 2.4
 
 var _animation: Tween = null
 
@@ -28,6 +32,8 @@ func _ready() -> void:
 	Evenements.contre_reussi.connect(_on_contre_reussi)
 	Evenements.esquive_parfaite.connect(_on_esquive_parfaite)
 	Evenements.heros_blesse.connect(_on_heros_blesse)
+	Evenements.heros_mort.connect(_on_heros_mort)
+	Evenements.heros_renait.connect(_on_heros_renait)
 
 
 func _on_arme_changee(arme: Arme) -> void:
@@ -52,11 +58,19 @@ func _on_heros_blesse(_coup: Coup) -> void:
 	_afficher_message("TOUCHÉ", COULEUR_BLESSE)
 
 
+func _on_heros_mort() -> void:
+	_afficher_message("K.O. !", COULEUR_MORT, DUREE_MESSAGE_MORT)
+
+
+func _on_heros_renait() -> void:
+	_afficher_message("DE RETOUR !", COULEUR_RENAISSANCE)
+
+
 # Le mot apparaît d'un coup, puis s'efface doucement.
-func _afficher_message(texte: String, couleur: Color) -> void:
+func _afficher_message(texte: String, couleur: Color, duree: float = DUREE_MESSAGE) -> void:
 	_message.text = texte
 	_message.modulate = couleur
 	if _animation != null:
 		_animation.kill()
 	_animation = create_tween()
-	_animation.tween_property(_message, "modulate:a", 0.0, DUREE_MESSAGE)
+	_animation.tween_property(_message, "modulate:a", 0.0, duree)

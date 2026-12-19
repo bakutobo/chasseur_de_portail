@@ -233,6 +233,8 @@ func reussir_contre(coup_recu: Coup) -> void:
 		riposte.etourdissement = ETOURDISSEMENT_CONTRE
 		riposte.attaquant = self
 		attaquant.recevoir_coup(riposte)
+		# La riposte compte comme un coup porté : chiffres, compteur de coups...
+		Evenements.coup_porte.emit(riposte, attaquant)
 
 	Rythme.ralentir(RALENTI_CONTRE)
 	Rythme.secouer(SECOUSSE_CONTRE)

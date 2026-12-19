@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scenes/principal/principal.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/heros/heros.tscn" id="2_heros"]
 [ext_resource type="PackedScene" path="res://ui/aide_combat/aide_combat.tscn" id="3_aide"]
+[ext_resource type="Script" path="res://scenes/effets/retours_combat/retours_combat.gd" id="4_retours"]
+[ext_resource type="PackedScene" path="res://ui/barre_vie/barre_vie.tscn" id="5_vie"]
+[ext_resource type="PackedScene" path="res://ui/compteur_coups/compteur_coups.tscn" id="6_compteur"]
 
 [node name="Principal" type="Node"]
 script = ExtResource("1_script")
@@ -11,6 +14,13 @@ script = ExtResource("1_script")
 
 [node name="Heros" parent="." instance=ExtResource("2_heros")]
 
+[node name="RetoursCombat" type="Node" parent="."]
+script = ExtResource("4_retours")
+
 [node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="BarreVie" parent="Interface" instance=ExtResource("5_vie")]
+
+[node name="CompteurCoups" parent="Interface" instance=ExtResource("6_compteur")]
 
 [node name="AideCombat" parent="Interface" instance=ExtResource("3_aide")]

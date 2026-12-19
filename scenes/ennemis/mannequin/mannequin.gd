@@ -6,6 +6,9 @@ class_name Mannequin
 ## décoller. Ce script ajoute seulement ce qui se voit et ce qui lui est propre :
 ##   - il clignote en blanc et penche quand il est touché ;
 ##   - il affiche ses points de vie au-dessus de sa tête ;
+##   - en dessous, il compte les dégâts de la « série » en cours : le dernier
+##     coup, le total, et les dégâts par seconde (DPS). C'est l'outil pour
+##     comparer deux armes : on frappe 5 secondes avec l'une, puis avec l'autre ;
 ##   - à 0 PV il tombe, puis se relève tout neuf ;
 ##   - il revient à sa place quand on le laisse tranquille ;
 ##   - si `frappe` est coché, il donne un coup de temps en temps : il devient
@@ -28,6 +31,11 @@ const VITESSE_TANGAGE: float = 18.0
 ## Quand il tombe à 0 PV.
 const DUREE_CHUTE: float = 0.3
 const DELAI_AVANT_RELEVE: float = 2.0
+
+## Les statistiques : une série se termine après ce temps sans coup (vraies secondes).
+const DELAI_FIN_SERIE: float = 3.0
+## Pour le DPS, une série dure au moins ce temps (sinon un seul coup donnerait un DPS énorme).
+const DUREE_MIN_SERIE: float = 1.0
 
 ## Retour à sa place.
 const DELAI_AVANT_RETOUR: float = 2.5
@@ -60,11 +68,19 @@ var _temps_avant_frappe: float = PAUSE_ENTRE_FRAPPES
 var _temps_preparation: float = 0.0
 var _temps_avant_releve: float = 0.0
 var _animation: Tween = null
+# La série en cours. On compte en vraies secondes (`Time.get_ticks_msec`) :
+# l'arrêt sur image fige le temps du jeu, mais pas l'horloge de l'ordinateur.
+var _dernier_degats: int = 0
+var _degats_serie: int = 0
+var _coups_serie: int = 0
+var _debut_serie_ms: int = 0
+var _dernier_coup_ms: int = 0
 
 @onready var _visuel: Node3D = $Visuel
 @onready var _corps: MeshInstance3D = $Visuel/Corps
 @onready var _bras: MeshInstance3D = $Visuel/Bras
 @onready var _etiquette: Label3D = $Etiquette
+@onready var _statistiques: Label3D = $Statistiques
 # La matière est « locale à la scène » : chaque mannequin a la sienne,
 # donc un seul clignote à la fois.
 @onready var _matiere: StandardMaterial3D = _corps.get_surface_override_material(0)
@@ -73,6 +89,7 @@ var _animation: Tween = null
 func _ready() -> void:
 	super()  # Fait d'abord le `_ready` d'Ennemi (remplit les points de vie).
 	_depart = global_transform
+	_statistiques.text = ""
 	_mettre_a_jour_etiquette()
 
 
@@ -122,6 +139,7 @@ func _agir(delta: float) -> void:
 
 
 func _quand_blesse(coup: Coup) -> void:
+	_compter_degats(coup.degats)
 	_temps_depuis_coup = 0.0
 	_temps_flash = DUREE_FLASH
 	_pencher(coup.direction, ANGLE_PENCHE, DUREE_PENCHE)
@@ -176,6 +194,27 @@ func _revenir_a_sa_place() -> void:
 		vitesse_voulue = vers_depart.normalized() * VITESSE_RETOUR
 	elif not frappe:
 		global_basis = _depart.basis
+
+
+# Ajoute un coup à la série. Si le dernier coup date, c'est une nouvelle série.
+func _compter_degats(degats: int) -> void:
+	var maintenant: int = Time.get_ticks_msec()
+	if maintenant - _dernier_coup_ms > DELAI_FIN_SERIE * 1000.0:
+		_degats_serie = 0
+		_coups_serie = 0
+		_debut_serie_ms = maintenant
+	_dernier_coup_ms = maintenant
+	_dernier_degats = degats
+	_degats_serie += degats
+	_coups_serie += 1
+	_mettre_a_jour_statistiques()
+
+
+func _mettre_a_jour_statistiques() -> void:
+	var duree: float = maxf(DUREE_MIN_SERIE, (_dernier_coup_ms - _debut_serie_ms) / 1000.0)
+	var dps: float = _degats_serie / duree
+	_statistiques.text = "dernier coup : %d\nsérie : %d dégâts en %d coups\nDPS : %.1f" % [
+			_dernier_degats, _degats_serie, _coups_serie, dps]
 
 
 func _mettre_a_jour_etiquette() -> void:
