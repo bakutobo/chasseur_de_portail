@@ -43,7 +43,7 @@ const MOT_HEROS_BLESSE: String = "AÏE !"
 const MOTS_PAR_ARME: Dictionary = {
 	"Poings": ["POW !", "BAM !", "PAF !"],
 	"Dague": ["TCHAK !", "SHK !", "ZIP !"],
-	"Katana": ["SHING !", "ZWIP !", "SWISH !"],
+	"Epee": ["SHING !", "ZWIP !", "SWISH !"],
 	"Lance": ["FWOUSH !", "TCHAK !", "SPLATCH !"],
 }
 const MOTS_PAR_DEFAUT: Array[String] = ["PAF !"]

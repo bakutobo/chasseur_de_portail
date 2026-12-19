@@ -60,7 +60,7 @@ static func _creer_poings() -> Arme:
 # L'épée : une taille, un revers, puis un grand coup en deux temps.
 static func _creer_katana() -> Arme:
 	var arme: Arme = _creer_arme({
-		"nom": "Katana", "couleur": Color("ffffff"),
+		"nom": "Epee", "couleur": Color("ffffff"),
 		"degats": 2, "portee": 2.6, "attente": 0.25,
 		"part_du_manche": 0.25, "rayon_lame": 0.1,
 	})

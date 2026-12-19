@@ -133,11 +133,11 @@ var _recul: Vector3 = Vector3.ZERO
 @onready var _pivot_camera: Node3D = $PivotCamera
 @onready var _bras_camera: SpringArm3D = $PivotCamera/BrasCamera
 @onready var _camera: Camera3D = $PivotCamera/BrasCamera/Camera
-# Les modèles des armes. Chacun porte le nom de son arme (« Katana »...).
+# Les modèles des armes. Chacun porte le nom de son arme (« Epee »...).
 @onready var _modeles_armes: Array[Node3D] = [
 	$Modele/Visuel/Armes/MainGauche/Poings,
 	$Modele/Visuel/Armes/MainDroite/Poings,
-	$Modele/Visuel/Armes/MainDroite/Katana,
+	$Modele/Visuel/Armes/MainDroite/Epee,
 ]
 
 

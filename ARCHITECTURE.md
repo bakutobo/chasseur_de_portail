@@ -226,7 +226,7 @@ Le mannequin affiche sous ses PV le dernier coup, le total de la série et les d
 
 ### Les animations du héros
 
-Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs d'animations faites par un animateur (Quaternius, licence CC0), rangés dans `assets/animations/quaternius/` (voir son `LISEZMOI.md`). Le héros est pour l'instant le mannequin orange de ces packs : c'est un personnage d'essai.
+Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs d'animations faites par un animateur (Quaternius, licence CC0), rangés dans `assets/animations/quaternius/` (voir son `LISEZMOI.md`). Le héros est un chevalier en armure (`assets/modeles/chevalier/`), fabriqué par le script Blender `assets/modeles/scripts_blender/chevalier.py`. Il garde le squelette des packs : c'est pour ça que tous les gestes marchent sur lui. Pour changer son armure, on modifie le script et on le relance (la commande est en haut du fichier).
 
 | Morceau | Rôle |
 | --- | --- |
