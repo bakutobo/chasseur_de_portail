@@ -35,7 +35,6 @@ signal attaque_commencee(direction: Vector3)
 ## L'arme en main vient de changer.
 signal arme_changee(arme: Arme)
 
-const SCENE_TRACE: PackedScene = preload("res://scenes/effets/trace_coup/trace_coup.tscn")
 const SCENE_IMPACT: PackedScene = preload("res://scenes/effets/impact/impact.tscn")
 const SCENE_ONDE_LAME: PackedScene = preload("res://scenes/effets/onde_lame/onde_lame.tscn")
 
@@ -77,8 +76,6 @@ const ETOURDISSEMENT_CONTRE: float = 1.5
 const RALENTI_CONTRE: float = 0.4
 const SECOUSSE_CONTRE: float = 0.8
 const ZOOM_CONTRE: float = 0.7
-const COULEUR_CONTRE: Color = Color("66ffff")
-const RAYON_ANNEAU_CONTRE: float = 4.0
 
 ## Poings, final : l'onde de choc autour du héros.
 const RAYON_ONDE_DE_CHOC: float = 3.2
@@ -103,12 +100,14 @@ const SECOUSSE_MORT_EN_PLUS: float = 0.15
 const SECOUSSE_FINAL: float = 0.45
 const ZOOM_CRITIQUE: float = 0.3
 const ZOOM_FINAL: float = 0.5
-const ETINCELLES_COUP: int = 9
-const ETINCELLES_CRITIQUE: int = 16
-const ETINCELLES_CONTRE: int = 18
-const COULEUR_CRITIQUE: Color = Color("ffdd33")
+## Rendu réaliste (demande après essai en jeu) : les coups du héros n'ont plus
+## de traînée colorée, d'anneau ni d'étoile. Il reste quelques petites
+## étincelles claires, comme du métal qui cogne.
+const ETINCELLES_COUP: int = 4
+const ETINCELLES_CRITIQUE: int = 8
+const ETINCELLES_CONTRE: int = 8
+const COULEUR_ETINCELLES: Color = Color("fff1cc")
 const HAUTEUR_IMPACT: float = 1.2
-const DEBUT_ANNEAU: float = 0.8
 
 ## La statistique Force du héros : elle s'ajoute aux dégâts de chaque coup.
 @export var force: int = 1
@@ -240,8 +239,7 @@ func reussir_contre(coup_recu: Coup) -> void:
 	Rythme.ralentir(RALENTI_CONTRE)
 	Rythme.secouer(SECOUSSE_CONTRE)
 	Rythme.zoomer(ZOOM_CONTRE)
-	_creer_impact(global_position, COULEUR_CONTRE, ETINCELLES_CONTRE)
-	_creer_trace().montrer_cone(RAYON_ANNEAU_CONTRE, -1.0, COULEUR_CONTRE, DEBUT_ANNEAU)
+	_creer_impact(global_position, ETINCELLES_CONTRE)
 	Evenements.contre_reussi.emit(coup_recu.attaquant)
 
 
@@ -338,13 +336,11 @@ func _porter_coup() -> void:
 	if _coup.forme == CoupArme.Forme.CONE:
 		touches = ZonesTouche.cone(get_world_3d(), global_position, avant, portee,
 				_coup.ouverture, ZonesTouche.MASQUE_ENNEMIS)
-		_creer_trace().montrer_cone(portee, _coup.ouverture, arme.couleur)
 	else:
 		if _coup.special == CoupArme.Special.PAS_DE_L_OMBRE:
 			portee = DISTANCE_PAS_DE_L_OMBRE + MARGE_PAS_DE_L_OMBRE
 		touches = ZonesTouche.ligne(get_world_3d(), global_position, avant, portee,
 				_coup.demi_largeur, ZonesTouche.MASQUE_ENNEMIS)
-		_creer_trace().montrer_ligne(portee, _coup.demi_largeur, arme.couleur)
 
 	var droite: Vector3 = avant.cross(Vector3.UP)
 	for cible: Node3D in touches:
@@ -406,9 +402,8 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 	var est_achevee: bool = ennemi.recevoir_coup(fiche)
 
 	# 4. Les effets : étincelles, tremblement, arrêt sur image.
-	var couleur: Color = COULEUR_CRITIQUE if est_critique else arme.couleur
 	var etincelles: int = ETINCELLES_CRITIQUE if est_critique else ETINCELLES_COUP
-	_creer_impact(ennemi.global_position, couleur, etincelles)
+	_creer_impact(ennemi.global_position, etincelles)
 
 	var secousse: float = SECOUSSE_CRITIQUE if est_critique else SECOUSSE_COUP
 	if est_achevee:
@@ -434,7 +429,6 @@ func _est_dans_le_dos(ennemi: Ennemi) -> bool:
 # Poings, final : tout ce qui est autour du héros (et pas déjà touché par
 # l'uppercut) est repoussé et étourdi.
 func _lancer_onde_de_choc(deja_touches: Array[Node3D]) -> void:
-	_creer_trace().montrer_cone(RAYON_ONDE_DE_CHOC, -1.0, arme.couleur, DEBUT_ANNEAU)
 	for cible: Node3D in ZonesTouche.cercle(
 			get_world_3d(), global_position, RAYON_ONDE_DE_CHOC, ZonesTouche.MASQUE_ENNEMIS):
 		if deja_touches.has(cible):
@@ -493,15 +487,8 @@ func _a_plat(fleche: Vector3, secours: Vector3) -> Vector3:
 	return fleche.normalized()
 
 
-func _creer_trace() -> TraceCoup:
-	var trace: TraceCoup = SCENE_TRACE.instantiate()
-	add_child(trace)
-	trace.global_transform = Transform3D(Basis.looking_at(_avant(), Vector3.UP), global_position)
-	return trace
-
-
-func _creer_impact(position_cible: Vector3, couleur: Color, nombre: int) -> void:
+func _creer_impact(position_cible: Vector3, nombre: int) -> void:
 	var impact: Impact = SCENE_IMPACT.instantiate()
 	add_child(impact)
 	impact.global_position = position_cible + Vector3.UP * HAUTEUR_IMPACT
-	impact.lancer(couleur, nombre)
+	impact.lancer(COULEUR_ETINCELLES, nombre, false)

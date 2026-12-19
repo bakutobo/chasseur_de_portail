@@ -24,10 +24,15 @@ const TAILLE_ECLAT_PAR_ETINCELLE: float = 0.07
 
 
 ## Lance l'effet. À appeler une fois l'effet posé au bon endroit.
-func lancer(couleur: Color, nombre: int) -> void:
+## Avec `avec_eclat` à `false`, on ne voit que les étincelles (pas d'étoile).
+func lancer(couleur: Color, nombre: int, avec_eclat: bool = true) -> void:
 	color = couleur
 	amount = nombre
 	emitting = true
+	get_tree().create_timer(DUREE_AVANT_SUPPRESSION).timeout.connect(queue_free)
+	_eclat.visible = avec_eclat
+	if not avec_eclat:
+		return
 	var matiere: ShaderMaterial = _eclat.get_surface_override_material(0)
 	matiere.set_shader_parameter(&"couleur", couleur)
 	matiere.set_shader_parameter(&"taille", TAILLE_ECLAT_BASE + TAILLE_ECLAT_PAR_ETINCELLE * nombre)
@@ -35,4 +40,3 @@ func lancer(couleur: Color, nombre: int) -> void:
 	# Le « film » de l'éclat : `avance` va de 0 à 1.
 	matiere.set_shader_parameter(&"avance", 0.0)
 	create_tween().tween_property(matiere, "shader_parameter/avance", 1.0, DUREE_ECLAT)
-	get_tree().create_timer(DUREE_AVANT_SUPPRESSION).timeout.connect(queue_free)
