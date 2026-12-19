@@ -95,8 +95,6 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 	# 2. On fabrique la nouvelle zone et on l'accroche.
 	zone_actuelle = scene.instantiate()
 	_conteneur_zone.add_child(zone_actuelle)
-	# Tout le décor de la zone passe en style dessin animé.
-	StyleToon.appliquer(zone_actuelle)
 
 	# 3. On prévient tout le monde.
 	Evenements.zone_changee.emit(zone_actuelle)

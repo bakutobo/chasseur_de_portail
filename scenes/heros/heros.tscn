@@ -10,7 +10,6 @@
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/dague.glb" id="5_dague"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/katana.glb" id="6_katana"]
 [ext_resource type="PackedScene" path="res://assets/modeles/armes/lance.glb" id="7_lance"]
-[ext_resource type="PackedScene" path="res://scenes/effets/contours/contours.tscn" id="10_contours"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_corps"]
 radius = 0.4
@@ -105,5 +104,3 @@ margin = 0.1
 [node name="Camera" type="Camera3D" parent="PivotCamera/BrasCamera"]
 current = true
 fov = 70.0
-
-[node name="Contours" parent="PivotCamera/BrasCamera/Camera" instance=ExtResource("10_contours")]
