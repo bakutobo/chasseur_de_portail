@@ -10,7 +10,7 @@ et a apercu_animations.py (qui prend des photos des poses).
 """
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 import animations
 import heros
@@ -45,20 +45,16 @@ def enregistrer_les_animations(anime, filtre=None) -> list:
     return noms
 
 
-def repere_arme_en_main(pieces: list) -> Matrix:
+def repere_arme_en_main(pieces: list = None) -> Matrix:
     """Ou l'arme se tient, dans le repere du squelette, quand le heros est au repos.
 
-    L'origine est au creux du poing droit. La pointe de l'arme (son axe +Z)
+    L'origine est au creux du poing droit (voir `heros._main`). La pointe de l'arme (son axe +Z)
     regarde vers l'avant du heros (-Y), le tranchant vers le bas : c'est le sens
     dans lequel les armes ont ete modelisees (voir armes.py).
     """
-    points = []
-    for piece in pieces:
-        if piece.name.split(".")[0] == "Doigt":
-            centre = sum((piece.matrix_world @ v.co for v in piece.data.vertices), Vector()) / len(piece.data.vertices)
-            if centre.x < 0:   # les doigts de la main droite
-                points.append(centre)
-    prise = sum(points, Vector()) / len(points)
+    # Le creux du poing droit : le centre de l'arc que dessinent les doigts.
+    P, _d, _paume = heros.repere_bras(-1)
+    prise = P(heros.LONGUEUR_BRAS + heros.DEBUT_DOIGTS, 0.0, heros.RAYON_POING)
     return Matrix.Translation(prise) @ Matrix.Rotation(1.5707963, 4, "X")
 
 

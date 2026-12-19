@@ -65,15 +65,15 @@ external_skeleton = NodePath("../../HerosGlb/Squelette/Skeleton3D")
 transform = Transform3D(0.41317597, -0.49240395, -0.76604426, -0.7660444, -0.6427876, 7.45058e-08, -0.49240386, 0.586824, -0.64278764, 0.893121, 0.24216974, -1.0643798)
 
 [node name="Dague" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("5_dague")]
-transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.019283593, 0.09799975, -0.022981286)
 visible = false
 
 [node name="Katana" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("6_katana")]
-transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.019283593, 0.09799975, -0.022981286)
 visible = false
 
 [node name="Lance" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("7_lance")]
-transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.002559781, 0.13194811, -0.003633976)
+transform = Transform3D(0.41317597, -0.76604426, 0.49240398, -0.7660444, 1.0260294e-07, 0.6427876, -0.49240386, -0.64278764, -0.586824, 0.019283593, 0.09799975, -0.022981286)
 visible = false
 
 [node name="Combat" type="Node3D" parent="Modele"]

@@ -24,6 +24,11 @@ V = Vector
 # un squelette ensuite.
 ANGLE_BRAS: float = 40.0
 
+# Le poing : ou commencent les doigts (apres le poignet) et le rayon du creux ou
+# se loge un manche d'arme. Le centre du creux est `P(LONGUEUR_BRAS + DEBUT_DOIGTS, 0, RAYON_POING)`.
+DEBUT_DOIGTS: float = 0.098
+RAYON_POING: float = 0.030
+
 EPAULE_X: float = 0.225
 EPAULE_Z: float = 1.625
 LONGUEUR_BRAS: float = 0.63      # de l'epaule au poignet
@@ -376,12 +381,15 @@ def _main(A, M, P, d, paume) -> None:
         S(P(poignet + 0.090), 0.017, 0.045, n=2.8),
         S(P(poignet + 0.108), 0.012, 0.042, n=2.6),
     ], M["bottes"], seg=12, subdiv=1))
-    doigts = ((0.031, 0.064), (0.0105, 0.072), (-0.010, 0.066), (-0.030, 0.052))
+    # Les doigts s'enroulent autour d'un manche : chacun suit un arc de cercle
+    # (rayon RAYON_POING) dont le centre est le creux du poing, la ou l'arme se tient.
+    doigts = ((0.031, 0.062), (0.0105, 0.070), (-0.010, 0.064), (-0.030, 0.052))
     for avant, longueur in doigts:
         sections = []
         for q, r in ((0.0, 0.0118), (0.40, 0.0114), (0.75, 0.0104), (1.0, 0.0070)):
-            sections.append(S(P(poignet + 0.098 + longueur * q, avant,
-                                0.16 * longueur * q * q), r))
+            angle = q * longueur / RAYON_POING
+            sections.append(S(P(poignet + DEBUT_DOIGTS + RAYON_POING * math.sin(angle), avant,
+                                RAYON_POING * (1.0 - math.cos(angle))), r))
         A(loft("Doigt", sections, M["bottes"], seg=6, subdiv=1))
     base = P(poignet + 0.028, 0.038)
     sens = (d * 0.60 + DEVANT * 0.72 + paume * 0.25).normalized()
