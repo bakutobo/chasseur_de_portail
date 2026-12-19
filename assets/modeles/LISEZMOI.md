@@ -180,3 +180,18 @@ Comme pour le héros, ces créatures sont un premier jet : les formes sont simpl
 - La main (`heros.py`, `_main`) a quatre doigts enroulés autour du manche, un pouce par-dessus et une manchette en cuir au poignet : elle est fermée dans toutes les animations.
 - Les coups de poing (`animations.py`, `_attaques_poings`) forment un vrai enchaînement de boxe : garde de boxeur, direct du droit, crochet du gauche, uppercut du droit. Hanches et épaules tournent avec le coup (`lacet`) et le pied arrière pivote (`pivot`).
 - Dans Godot, les coups d'un même combo se fondent l'un dans l'autre (voir `fabriquer_arbre_animation.gd`).
+
+## Le décor : le kit de la Ville en ruine
+
+`decor/ville/` contient 11 pièces de décor (dalle, mur, mur à fenêtre, pilier, pilier cassé, gravats, caisse, barrière de chantier, lampadaire, épave de voiture), **une pièce = un fichier .glb**. Elles sont fabriquées comme le reste, par script :
+
+```
+"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" -b --python assets/modeles/scripts_blender/generer_decor.py
+```
+
+- `decor.py` décrit chaque pièce (des boîtes et des cylindres) et leurs tailles de collision.
+- `generer_decor.py` les range en ligne dans `sources_blender/decor_ville.blend` (collection `Pieces`), puis lance l'export.
+- `exporter_lot.py` est l'**export en lot** : il lit tous les `sources_blender/decor_*.blend` et écrit un .glb par objet de la collection `Pieces`. On peut le relancer seul après avoir retouché un .blend à la main : `blender -b --python assets/modeles/scripts_blender/exporter_lot.py`. Il ne touche jamais au héros, aux armes ni aux monstres.
+- La photo du kit est dans `apercus/decor_ville.png`.
+
+Règles du kit : grille de 4 m, origine au sol au milieu de la pièce, murs le long de X avec la face « belle » vers +Z dans Godot. Les tailles de collision sont recopiées dans `scenes/zones/donjon_ville/kit_decor.gd`.

@@ -13,12 +13,53 @@ extends Node
 ## La première zone chargée quand on lance le jeu.
 const ZONE_DE_DEPART: String = "res://scenes/zones/salle_test/salle_test.tscn"
 
+## Cahier des charges : passer du niveau N au suivant demande 9 × N^1,45 XP.
+const XP_BASE: float = 9.0
+const XP_PUISSANCE: float = 1.45
+## À chaque niveau : PV max, Force, et un point de compétence en plus (2 tous les 5 niveaux).
+const PV_MAX_PAR_NIVEAU: int = 20
+const FORCE_PAR_NIVEAU: int = 1
+const NIVEAUX_PAR_RANG: int = 4
+const RANGS: Array[String] = ["E", "D", "C", "B", "A", "S"]
+
+## Le niveau du héros et l'XP gagnée depuis le début de ce niveau.
+var niveau: int = 1
+var experience: int = 0
+var points_de_competence: int = 0
+
 ## La zone dans laquelle on joue en ce moment (null avant le premier chargement).
 var zone_actuelle: Node3D = null
 
 # Le nœud de la scène principale dans lequel on accroche la zone.
 # Le « _ » au début du nom veut dire : privé, les autres scripts n'y touchent pas.
 var _conteneur_zone: Node3D = null
+
+
+func _ready() -> void:
+	Evenements.ennemi_tue.connect(_on_ennemi_tue)
+	# Un instant plus tard, pour que la barre d'XP soit déjà là pour écouter.
+	_annoncer_xp.call_deferred()
+
+
+## L'XP qu'il faut pour passer du niveau N au suivant.
+func xp_pour_niveau_suivant(pour_niveau: int = -1) -> int:
+	if pour_niveau < 0:
+		pour_niveau = niveau
+	return roundi(XP_BASE * pow(pour_niveau, XP_PUISSANCE))
+
+
+## La lettre du rang de chasseur (E pour les niveaux 1 à 4, D pour 5 à 8...).
+func rang_du_chasseur() -> String:
+	return RANGS[mini((niveau - 1) / NIVEAUX_PAR_RANG, RANGS.size() - 1)]
+
+
+## Donne de l'XP au héros. Un gros gain peut faire monter de plusieurs niveaux.
+func gagner_experience(quantite: int) -> void:
+	experience += quantite
+	while experience >= xp_pour_niveau_suivant():
+		experience -= xp_pour_niveau_suivant()
+		_monter_de_niveau()
+	_annoncer_xp()
 
 
 ## Appelée une seule fois par la scène principale, au lancement du jeu.
@@ -57,3 +98,26 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 
 	# 3. On prévient tout le monde.
 	Evenements.zone_changee.emit(zone_actuelle)
+
+
+func _monter_de_niveau() -> void:
+	niveau += 1
+	points_de_competence += 2 if niveau % 5 == 0 else 1
+	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
+	if heros != null:
+		heros.points_de_vie_max += PV_MAX_PAR_NIVEAU
+		heros.soigner(heros.points_de_vie_max)   # tous les PV sont rendus
+		var combat: CombatHeros = heros.get_node_or_null("Modele/Combat") as CombatHeros
+		if combat != null:
+			combat.force += FORCE_PAR_NIVEAU
+	Evenements.niveau_gagne.emit(niveau)
+
+
+func _annoncer_xp() -> void:
+	Evenements.xp_changee.emit(niveau, experience, xp_pour_niveau_suivant())
+
+
+func _on_ennemi_tue(ennemi: Ennemi) -> void:
+	var gain: Variant = ennemi.get("experience")
+	if gain != null:
+		gagner_experience(int(gain))

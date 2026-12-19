@@ -65,3 +65,8 @@ frappe = true
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0, -1)
 zone = "res://scenes/zones/arene_test/arene_test.tscn"
 titre = "Arène des créatures"
+
+[node name="PortailDonjon" parent="." instance=ExtResource("2_portail")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0, -1)
+zone = "res://scenes/zones/donjon_ville/donjon_ville.tscn"
+titre = "Donjon 1 : Ville en ruine"

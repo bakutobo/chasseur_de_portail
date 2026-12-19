@@ -69,3 +69,29 @@ signal heros_mort
 ## Le héros est revenu à la vie (provisoire : l'écran de défaite viendra plus tard).
 @warning_ignore("unused_signal")
 signal heros_renait
+
+## L'expérience ou le niveau du héros a changé.
+## `xp` : l'XP gagnée depuis le début du niveau, `xp_pour_niveau_suivant` : ce qu'il faut pour monter.
+@warning_ignore("unused_signal")
+signal xp_changee(niveau: int, xp: int, xp_pour_niveau_suivant: int)
+
+## Le héros vient de monter d'un niveau (plusieurs annonces d'affilée si gros gain d'XP).
+@warning_ignore("unused_signal")
+signal niveau_gagne(niveau: int)
+
+## Un emplacement de la barre de compétences est utilisé : il se recharge `recharge` secondes.
+## `emplacement` va de 0 à 5 (3 compétences d'arme, puis 3 de Monarque).
+@warning_ignore("unused_signal")
+signal competence_utilisee(emplacement: int, recharge: float)
+
+## Un boss entre en scène : la barre du boss s'affiche.
+@warning_ignore("unused_signal")
+signal boss_apparu(nom: String, titre: String, points_max: int)
+
+## Les PV du boss ont changé. `phase` va de 1 à 3.
+@warning_ignore("unused_signal")
+signal boss_vie_changee(points: int, maximum: int, phase: int)
+
+## Le boss est vaincu : la barre du boss disparaît.
+@warning_ignore("unused_signal")
+signal boss_vaincu

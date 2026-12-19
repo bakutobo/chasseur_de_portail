@@ -275,3 +275,31 @@ Quand une créature meurt, elle annonce `Evenements.ennemi_tue`. Personne n'éco
 ## 11. Plus tard : les données à part du code
 
 À l'étape 7, les chiffres du jeu (armes, créatures, donjons) iront dans des fichiers de données `.tres`, dans un dossier `donnees/`. Régler la difficulté voudra dire changer un chiffre dans l'éditeur, sans ouvrir un script. C'est l'idée du tableau d'équilibrage de la V33, en plus propre. Les fiches `Arme` et `CoupArme` sont déjà prêtes pour ça : aujourd'hui `armes.gd` les remplit, demain ce seront des fichiers.
+
+## 12. Le premier donjon et l'interface de jeu
+
+### La zone `donjon_ville` (Ville en ruine, rang E)
+
+`scenes/zones/donjon_ville/` : un couloir de 22 de large, qu'on parcourt vers −Z. L'entrée, trois salles de combat (5, 7 puis 9 créatures), la salle du boss.
+
+| Fichier | Rôle |
+| --- | --- |
+| `donjon_ville.gd` / `.tscn` | Fabrique le décor au lancement (sol, murs, obstacles, lampadaires), crée les salles, calcule les chemins. |
+| `kit_decor.gd` | Charge les pièces `assets/modeles/decor/ville/*.glb`, avec ou sans collision. |
+| `salle_donjon.gd` | Une salle : seuil, deux barrières, deux portails, vague de créatures, soin de 15 % à la fin. |
+
+Pour régler une salle : le tableau `SALLES` en haut de `donjon_ville.gd`. Pour poser un obstacle : une ligne dans `_poser_obstacles`. On y entre par le portail « Donjon 1 » de `salle_test`.
+
+**Le boss n'existe pas encore.** `EmplacementBoss` (un `Marker3D`) marque où il apparaîtra. En attendant, un portail de sortie s'ouvre 5 secondes après l'entrée dans la salle du boss. Le boss annoncera `Evenements.boss_apparu`, `boss_vie_changee` et `boss_vaincu` : la barre du boss est déjà branchée dessus.
+
+### L'expérience et les niveaux
+
+Dans l'autoload `Partie` : `niveau`, `experience`, `gagner_experience()`. Il écoute `ennemi_tue` et donne l'`experience` de la créature. À chaque niveau : PV max +20 (tous rendus), Force +1, points de compétence. Il annonce `xp_changee` et `niveau_gagne`.
+
+### L'interface
+
+| Dossier | Rôle |
+| --- | --- |
+| `ui/barre_xp/` | Niveau, rang et XP, en bas. Écoute `xp_changee`. |
+| `ui/barre_competences/` | 6 cases (A R T, Y U H), grisées tant que verrouillées. Se vide pendant la recharge quand le jeu annonce `competence_utilisee(case, recharge)`. |
+| `ui/barre_boss/` | Nom, PV et phase du boss, en haut. Cachée sans boss. |
