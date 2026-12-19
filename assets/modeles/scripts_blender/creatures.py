@@ -76,9 +76,11 @@ def rodeur_tete():
         boite(tete, (c * 0.046, -0.098, 1.722), (0.046, 0.030, 0.036), "Noir", biseau=0.008,
               tourne=(0, c * 12, 0))
         boite(tete, (c * 0.046, -0.112, 1.720), (0.014, 0.008, 0.014), "Braise", biseau=0.003)
-        corne(tete, [(c * 0.075, 0.010, 1.790), (c * 0.140, 0.060, 1.860),
-                     (c * 0.170, 0.150, 1.930), (c * 0.160, 0.250, 1.975),
-                     (c * 0.135, 0.330, 1.985)], 0.034, "OsSombre")
+        # Des cornes de taureau, qui partent sur les côtés et reviennent devant.
+        # (Droites vers le haut, elles lui faisaient des oreilles de lièvre.)
+        corne(tete, [(c * 0.080, 0.020, 1.780), (c * 0.170, 0.030, 1.815),
+                     (c * 0.255, 0.010, 1.825), (c * 0.315, -0.050, 1.850),
+                     (c * 0.335, -0.130, 1.900)], 0.040, "OsSombre")
     gauche_et_droite(cote)
 
 

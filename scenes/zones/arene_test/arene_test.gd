@@ -21,9 +21,10 @@ const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn"
 const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_neant.tscn")
 
 ## Une ligne par vague : quelle créature, et combien. Les Mages arrivent à la
-## vague 2 et le Colosse à la vague 3, comme dans un donjon.
+## vague 2. (Un Colosse vient dès la vague 1 pour l'instant, le temps de
+## travailler l'aspect des créatures : normalement il n'arrive qu'à la vague 3.)
 const VAGUES: Array[Dictionary] = [
-	{RODEUR: 3, OMBRE_RAPIDE: 2},
+	{RODEUR: 2, OMBRE_RAPIDE: 2, COLOSSE: 1},
 	{RODEUR: 3, OMBRE_RAPIDE: 2, MAGE_NEANT: 2},
 	{RODEUR: 3, OMBRE_RAPIDE: 3, MAGE_NEANT: 2, COLOSSE: 1},
 ]
