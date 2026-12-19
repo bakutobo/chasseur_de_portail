@@ -71,6 +71,9 @@ const SEUIL_DOS: float = -0.15
 ## 30 %, pour que le héros soit bien campé quand il frappe.)
 const VITESSE_EN_ATTAQUE: float = 0.0
 const VITESSE_EN_GARDE: float = 0.3
+## Le héros s'arrête de marcher vers une créature à cette distance d'elle :
+## c'est la bonne distance pour un coup de poing.
+const DISTANCE_DE_FRAPPE: float = 1.3
 ## Bouclier levé, le héros avance à 45 % de sa vitesse.
 const VITESSE_BOUCLIER_LEVE: float = 0.45
 
@@ -160,6 +163,7 @@ var _temps_garde: float = 0.0
 var _recharge_garde: float = 0.0
 var _deplacement_demande: Vector3 = Vector3.ZERO
 var _pas_demande: Vector3 = Vector3.ZERO
+var _longueur_du_pas: float = 0.0
 var _lames: Array[Lame] = []                # Les lames de l'arme en main.
 var _deja_touches: Array[Node3D] = []       # Ceux que ce geste a déjà touchés.
 
@@ -253,8 +257,26 @@ func prendre_deplacement() -> Vector3:
 	return deplacement
 
 
+## La longueur du pas que fait le coup en cours, en mètres (0 = pas de pas).
+func longueur_du_pas() -> float:
+	return _longueur_du_pas
+
+
+# Le pas est décidé au début du coup : la longueur prévue dans la fiche du
+# coup, ou moins si une créature est déjà proche (on ne lui marche pas dessus).
+func _choisir_la_longueur_du_pas() -> float:
+	if _coup.pas <= 0.0:
+		return 0.0
+	var cible: Node3D = ZonesTouche.plus_proche(get_world_3d(), global_position,
+			_coup.pas + DISTANCE_DE_FRAPPE, ZonesTouche.MASQUE_ENNEMIS)
+	if cible == null:
+		return _coup.pas
+	var distance: float = (cible.global_position - global_position).length()
+	return clampf(distance - DISTANCE_DE_FRAPPE, 0.0, _coup.pas)
+
+
 ## Le pas en avant du coup en cours (voir `pas` dans `coup_arme.gd`).
-## Le héros le fait lui-même, s'il n'y a pas de créature juste devant.
+## Le héros l'applique lui-même.
 func prendre_pas() -> Vector3:
 	var deplacement: Vector3 = _pas_demande
 	_pas_demande = Vector3.ZERO
@@ -264,10 +286,10 @@ func prendre_pas() -> Vector3:
 # Le pas se fait petit à petit, entre le début du geste et le moment où le
 # coup touche : `_pas_fait` va de 0 (rien de fait) à 1 (pas terminé).
 func _faire_le_pas() -> void:
-	if _coup == null or _coup.pas <= 0.0:
+	if _coup == null or _longueur_du_pas <= 0.0:
 		return
 	var part_voulue: float = clampf(_temps_coup / _coup.moment_touche, 0.0, 1.0)
-	_pas_demande += _avant() * _coup.pas * (part_voulue - _pas_fait)
+	_pas_demande += _avant() * _longueur_du_pas * (part_voulue - _pas_fait)
 	_pas_fait = part_voulue
 
 
@@ -325,6 +347,7 @@ func _essayer_attaquer() -> void:
 	_temps_depuis_appui = 999.0
 	_temps_coup = 0.0
 	_pas_fait = 0.0
+	_longueur_du_pas = _choisir_la_longueur_du_pas()
 	_est_touche_faite = false
 	_deja_touches.clear()
 	est_en_attaque = true

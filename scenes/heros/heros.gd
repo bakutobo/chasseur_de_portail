@@ -225,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	# demande, le héros l'exécute. Les murs l'arrêtent, pas les créatures.
 	var deplacement_combat: Vector3 = _combat.prendre_deplacement()
 	# L'avancée du geste en cours (un coup d'épée fait un pas en avant).
-	deplacement_combat += _avancee_du_geste()
+	deplacement_combat += _avancee_du_geste() + _combat.prendre_pas()
 	if not deplacement_combat.is_zero_approx():
 		move_and_collide(deplacement_combat)
 	_mettre_a_jour_modele(direction, delta)
@@ -416,11 +416,10 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 			est_intouchable = false
 
 
-# Le pas que le coup en cours fait faire au héros : celui du geste de
-# l'animateur (épée), plus celui réglé dans la fiche du coup (poings). On ne marche pas dans une
+# Le pas que le geste en cours fait faire au héros. On ne marche pas dans une
 # créature : si elle est juste devant, le héros reste sur place.
 func _avancee_du_geste() -> Vector3:
-	var avancee: Vector3 = _animation.prendre_deplacement() + _combat.prendre_pas()
+	var avancee: Vector3 = _animation.prendre_deplacement()
 	if avancee.is_zero_approx():
 		return Vector3.ZERO
 	var genants: Array[Node3D] = ZonesTouche.cercle(get_world_3d(),
@@ -466,7 +465,7 @@ func _mettre_a_jour_camera() -> void:
 func _on_combat_attaque_commencee(direction: Vector3) -> void:
 	_angle_modele = atan2(-direction.x, -direction.z)
 	_modele.rotation.y = _angle_modele
-	_animation.jouer_attaque(_combat.coup_en_cours())
+	_animation.jouer_attaque(_combat.coup_en_cours(), _combat.longueur_du_pas())
 
 
 # On montre seulement le modèle de l'arme en main.

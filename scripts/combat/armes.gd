@@ -30,7 +30,8 @@ static func creer_toutes() -> Array[Arme]:
 
 # Les poings : direct du gauche, direct du droit, puis un coup de marteau, le
 # poing levé qui retombe de haut en bas. À chaque coup, le héros fait un pas
-# en avant (`pas`) : sans ça, il fallait être collé à l'ennemi pour le toucher.
+# en avant (`pas`), avec ses jambes : sans ça, il fallait être collé à
+# l'ennemi pour le toucher.
 static func _creer_poings() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Poings", "couleur": Color("ffffff"),
