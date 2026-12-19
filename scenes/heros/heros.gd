@@ -142,6 +142,8 @@ var _recul: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_bras_camera.spring_length = distance_camera
+	# Le héros et ses armes passent en style dessin animé (aplats de couleur).
+	StyleToon.appliquer(_modele)
 	# La caméra ne doit pas rester coincée dans le corps du héros.
 	_bras_camera.add_excluded_object(get_rid())
 	Evenements.zone_changee.connect(_on_zone_changee)

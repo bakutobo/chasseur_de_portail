@@ -1,6 +1,12 @@
 extends Node3D
 class_name Portail
-## Portail : l'image d'un portail (un anneau et un tourbillon). Il ne fait rien d'autre.
+## Portail : l'image d'un portail. Il ne fait rien d'autre.
+##
+## Quatre morceaux, tous rangés sous le nœud `Forme` :
+##   - `Anneau` : le cadre du portail ;
+##   - `Tourbillon` : la spirale, dessinée par `portail.gdshader` ;
+##   - `Poussieres` : des grains de lumière aspirés vers le centre ;
+##   - `Lumiere` : la lueur que le portail jette sur le décor.
 ##
 ## Deux scènes s'en servent et lui ajoutent un rôle :
 ##   - `scenes/ennemis/portail_creatures/` : des créatures en sortent ;
@@ -31,6 +37,7 @@ var _animation: Tween = null
 @onready var _forme: Node3D = $Forme
 @onready var _anneau: MeshInstance3D = $Forme/Anneau
 @onready var _tourbillon: MeshInstance3D = $Forme/Tourbillon
+@onready var _poussieres: CPUParticles3D = $Forme/Poussieres
 @onready var _lumiere: OmniLight3D = $Forme/Lumiere
 
 
@@ -69,7 +76,7 @@ func _changer_taille(taille: float, courbe: Tween.TransitionType,
 	return _animation
 
 
-# Applique le rayon et la couleur aux trois morceaux du portail.
+# Applique le rayon et la couleur aux morceaux du portail.
 func _appliquer() -> void:
 	if not is_node_ready():
 		return
@@ -80,5 +87,7 @@ func _appliquer() -> void:
 	matiere_anneau.emission = couleur
 	var matiere_tourbillon: ShaderMaterial = _tourbillon.get_surface_override_material(0)
 	matiere_tourbillon.set_shader_parameter(&"couleur", couleur)
+	_poussieres.scale = Vector3.ONE * rayon
+	_poussieres.color = couleur.lightened(0.35)
 	_lumiere.light_color = couleur
 	_lumiere.omni_range = rayon * 5.0

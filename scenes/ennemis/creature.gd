@@ -151,6 +151,7 @@ var _voile: StandardMaterial3D = null
 
 func _ready() -> void:
 	super()  # Fait d'abord le `_ready` d'Ennemi (remplit les points de vie).
+	StyleToon.appliquer(_modele)  # Le style dessin animé (aplats de couleur).
 	_voile = StandardMaterial3D.new()
 	_voile.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_voile.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

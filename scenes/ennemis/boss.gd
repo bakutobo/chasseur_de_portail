@@ -81,12 +81,18 @@ const ETINCELLES_MORT: int = 30
 const DUREE_SORTIE_PORTAIL: float = 1.2
 const VITESSE_SORTIE_PORTAIL: float = 2.6
 const DUREE_PHRASE: float = 1.6
-const HAUTEUR_PHRASE: float = 4.0
+const HAUTEUR_PHRASE: float = 4.9
 
 const COULEUR_RAGE: Color = Color("ff2a55")
 const OPACITE_RAGE: float = 0.16
 const SECOUSSE_COUP: float = 0.3
 const ANNEAU_DEBUT: float = 0.0
+# Un boss est grand : quand la caméra se retrouve collée à lui (il vient de se
+# téléporter dans le dos du héros), il devient presque transparent pour qu'on
+# continue à voir le combat.
+const MARGE_CAMERA: float = 1.6
+const TRANSPARENCE_PRES_CAMERA: float = 0.8
+const VITESSE_TRANSPARENCE: float = 6.0
 
 @export_group("Boss")
 ## Le nom et le titre affichés sur la barre du haut.
@@ -112,6 +118,7 @@ var _elan: Vector3 = Vector3.ZERO
 var _est_en_annonce: bool = false
 var _zones: Array[ZoneDanger] = []
 var _fondu_modele: Tween = null
+var _transparence: float = 0.0
 
 # Le chrono de `_attendre`, et le numéro de l'action en cours. Quand une action
 # est coupée, le numéro change : c'est comme ça qu'une recette en pause sait
@@ -491,3 +498,18 @@ func _couleur_du_voile() -> Color:
 	if phase >= 2 and moment != Moment.MORT:
 		return Color(COULEUR_RAGE, OPACITE_RAGE)  # En rage, il reste teinté de rouge.
 	return Color(1.0, 1.0, 1.0, 0.0)
+
+
+# À chaque image : le boss s'efface s'il cache la vue de la caméra.
+func _process(delta: float) -> void:
+	super(delta)  # Fait d'abord le `_process` de Creature (le voile de couleur).
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var ecart: float = _a_plat(camera.global_position - global_position).length()
+	var cible: float = TRANSPARENCE_PRES_CAMERA if ecart < rayon + MARGE_CAMERA else 0.0
+	if is_equal_approx(cible, _transparence):
+		return
+	_transparence = move_toward(_transparence, cible, VITESSE_TRANSPARENCE * delta)
+	for maillage: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
+		maillage.transparency = _transparence

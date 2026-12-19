@@ -41,7 +41,7 @@ const BALAYAGE_DISTANCE_MAX: float = 6.0
 const BALAYAGE_RETOUR: float = 0.55
 
 ## Combo : 3 coups en avançant, ×1, ×1 puis ×1,5.
-const COMBO_PORTEE: float = 4.6
+const COMBO_PORTEE: float = 5.2
 const COMBO_OUVERTURE: float = 0.3
 const COMBO_ANNONCE: float = 0.6
 const COMBO_AVANCE: float = 5.0
@@ -53,7 +53,7 @@ const COMBO_PART_DE_VISEE: float = 0.7
 
 ## Charge : 11 unités en ligne droite, prévient 0,75 s, dégâts ×1,4.
 const CHARGE_LONGUEUR: float = 11.0
-const CHARGE_DEMI_LARGEUR: float = 1.6
+const CHARGE_DEMI_LARGEUR: float = 1.9
 const CHARGE_ANNONCE: float = 0.75
 const CHARGE_VITESSE: float = 24.0
 const CHARGE_DEGATS: float = 1.4
@@ -62,11 +62,11 @@ const CHARGE_DISTANCE_MAX: float = 13.0
 const CHARGE_RETOUR: float = 0.5
 
 ## Téléportation : réapparaît dans le dos du héros, rayon 3,8, dégâts ×1,3.
-const TELEPORTATION_RAYON: float = 3.8
+const TELEPORTATION_RAYON: float = 4.3
 const TELEPORTATION_DEGATS: float = 1.3
 const TELEPORTATION_ANNONCE: float = 0.6
 const TELEPORTATION_DISPARITION: float = 0.35
-const TELEPORTATION_DISTANCE_DOS: float = 2.6
+const TELEPORTATION_DISTANCE_DOS: float = 3.1
 const TELEPORTATION_TAILLE: float = 0.05
 const COULEUR_NEANT: Color = Color("a970ff")
 const ETINCELLES_NEANT: int = 22
@@ -80,11 +80,11 @@ const ONDES_PORTEE_ANNONCE: float = 12.0
 const ONDES_OUVERTURE_ANNONCE: float = 0.93
 const ONDES_ENTRE_SALVES: float = 0.4
 const ONDES_DISTANCE_MIN: float = 5.0
-const ONDES_HAUTEUR: float = 1.2
+const ONDES_HAUTEUR: float = 1.4
 const ONDES_AVANCE: float = 1.4
 
 ## Saut écrasant : rayon 5, dégâts ×1,2, vulnérable 0,8 s après. Imparable.
-const SAUT_RAYON: float = 5.0
+const SAUT_RAYON: float = 5.6
 const SAUT_DEGATS: float = 1.2
 const SAUT_ELAN: float = 0.5
 const SAUT_HAUTEUR: float = 4.5

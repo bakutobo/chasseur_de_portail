@@ -357,3 +357,25 @@ Dans l'autoload `Partie` : `niveau`, `experience`, `gagner_experience()`. Il éc
 | `ui/barre_xp/` | Niveau, rang et XP, en bas. Écoute `xp_changee`. |
 | `ui/barre_competences/` | 6 cases (A R T, Y U H), grisées tant que verrouillées. Se vide pendant la recharge quand le jeu annonce `competence_utilisee(case, recharge)`. |
 | `ui/barre_boss/` | Nom, PV et phase du boss, en haut. Cachée sans boss. |
+
+
+## 13. Le style visuel (dessin animé)
+
+Le jeu a un style « anime » : des aplats de couleur et des contours noirs. Trois morceaux le font, tous dans `scenes/effets/`.
+
+| Où | Ce que ça fait |
+|---|---|
+| `style_toon/toon.gdshader` | Le shader des aplats : la lumière est coupée en deux (côté éclairé, côté ombre) au lieu d'un dégradé. Ses réglages (`seuil_ombre`, `douceur`, `force_lisere`) sont en haut du fichier. |
+| `style_toon/style_toon.gd` | `StyleToon.appliquer(noeud)` remplace les matières des modèles `.glb` par le shader toon, en gardant leurs couleurs. `Partie` l'appelle pour chaque zone, le héros et les créatures l'appellent dans leur `_ready`. |
+| `contours/` | Les traits noirs. C'est un carré collé devant la caméra du héros (nœud `Contours`) qui trace un trait là où la profondeur ou la direction de la surface change d'un coup. Épaisseur et couleur : en haut de `contours.gdshader`. |
+
+À savoir :
+
+- `StyleToon` ne touche pas aux matières transparentes ou sans ombre (traînées, barrières, zones de danger), ni à celles qu'une scène a posées elle-même sur un maillage.
+- Un nouveau modèle posé dans une zone ou sous le `Modele` d'une créature passe en toon tout seul. Un objet créé **en cours de jeu** par un script doit appeler `StyleToon.appliquer(objet)` lui-même.
+- Pour voir le jeu sans contours : cacher le nœud `Contours` dans `heros.tscn`.
+
+Les effets suivent le même style :
+
+- **Le portail** (`portail/`) : une spirale en bandes nettes aspirée vers un trou noir (`portail.gdshader`), plus des grains de lumière (`Poussieres`).
+- **L'impact** (`impact/`) : des étincelles en traits, plus un éclat en étoile avec un anneau (`eclat.gdshader`). Plus le coup envoie d'étincelles, plus l'éclat est gros.
