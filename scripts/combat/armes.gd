@@ -54,10 +54,13 @@ static func _creer_poings() -> Arme:
 
 
 # Assassin : critiques et coups dans le dos.
+# Réglage après essai en jeu : la V33 donnait une attente de 0,13 s, soit
+# 7 coups par seconde. C'était trop fort. Avec 0,26 s, chaque piqué a le
+# temps de se finir avant le suivant (le geste dure justement 0,26 s).
 static func _creer_dague() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Dague", "couleur": Color("ff66cc"),
-		"degats": 1, "portee": 2.6, "attente": 0.13,
+		"degats": 1, "portee": 2.6, "attente": 0.26,
 		"bonus_critique": 0.2, "bonus_critique_final": 0.3,
 		"multiplicateur_dos": 2.0,
 	})
@@ -82,7 +85,10 @@ static func _creer_dague() -> Arme:
 	return arme
 
 
-# Duelliste : coups larges et onde de lame.
+# Duelliste : coups larges.
+# Réglage après essai en jeu : dans la V33, le coup final lançait en plus une
+# onde de lame. Elle a été retirée. Pour la remettre, ajouter cette ligne au
+# « Coup final » :  "special": CoupArme.Special.ONDE_DE_LAME,
 static func _creer_katana() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Katana", "couleur": Color("66ffff"),
@@ -104,7 +110,6 @@ static func _creer_katana() -> Arme:
 			"nom": "Coup final", "forme": CONE, "ouverture": -0.1,
 			"multiplicateur_portee": 1.25, "multiplicateur_degats": 1.8,
 			"force_recul": 22.0,
-			"special": CoupArme.Special.ONDE_DE_LAME,
 			"duree": 0.7, "moment_touche": 0.36, "pas": 1.3,
 		}),
 	]
