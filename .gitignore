@@ -1,0 +1,15 @@
+# Cache de Godot : il se recrée tout seul à l'ouverture du projet,
+# inutile (et lourd) de l'envoyer sur GitHub.
+.godot/
+
+# Jeux exportés (le .exe qu'on fait tester aux copains)
+export/
+*.exe
+*.pck
+
+# Sauvegardes automatiques de Blender (.blend1, .blend2...)
+*.blend[0-9]*
+
+# Fichiers de Windows
+Thumbs.db
+desktop.ini

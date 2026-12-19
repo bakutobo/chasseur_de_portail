@@ -1,0 +1,15 @@
+; Fichier de configuration du projet Godot.
+; On ne le modifie pas à la main : Godot le met à jour tout seul
+; quand on change les réglages dans Projet > Paramètres du projet.
+
+config_version=5
+
+[application]
+
+config/name="Chasseur de Portails"
+config/description="Jeu d'action 3D : chasser les créatures derrière les portails et nettoyer les donjons."
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
