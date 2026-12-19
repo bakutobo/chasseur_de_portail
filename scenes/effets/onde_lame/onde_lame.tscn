@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/effets/onde_lame/onde_lame.gd" id="1_script"]
+
+[sub_resource type="SphereShape3D" id="Sphere_onde"]
+radius = 1.7
+
+[node name="OndeLame" type="Area3D"]
+top_level = true
+collision_layer = 16
+collision_mask = 4
+monitorable = false
+script = ExtResource("1_script")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("Sphere_onde")
+
+[node name="Croissant" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+cast_shadow = 0
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

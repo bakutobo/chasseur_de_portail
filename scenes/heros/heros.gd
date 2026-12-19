@@ -1,10 +1,11 @@
-class_name Heros
 extends CharacterBody3D
+class_name Heros
 ## Heros : le chasseur que le joueur dirige.
 ##
-## Cette étape donne seulement le déplacement : marcher, sprinter, sauter,
-## esquiver et tourner la caméra (souris ou manette). Les coups, la vie et
-## les armes arriveront dans les étapes suivantes.
+## Ce script s'occupe du corps : marcher, sprinter, sauter, esquiver, tourner
+## la caméra (souris ou manette) et encaisser un coup. Les coups que le héros
+## DONNE (combos, contre, armes) sont dans le nœud enfant `Modele/Combat`
+## (`combat_heros.gd`). La vie arrivera dans une étape suivante.
 ##
 ## Les chiffres viennent du cahier des charges de la V33 : marche 7, sprint 12,
 ## esquive de 0,28 s avec 0,33 s d'intouchable et 0,75 s de recharge.
@@ -54,6 +55,23 @@ const PENCHE_SPRINT: float = deg_to_rad(8.0)
 const PENCHE_ESQUIVE: float = deg_to_rad(28.0)
 const VITESSE_PENCHE: float = 12.0
 
+## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
+const DUREE_INTOUCHABLE_BLESSE: float = 0.8
+const SECOUSSE_BLESSE: float = 0.6
+## Le recul d'un coup reçu s'éteint à cette vitesse.
+const FREINAGE_RECUL: float = 30.0
+const VITESSE_CLIGNOTEMENT: float = 12.0
+## Esquive parfaite : ralenti, et une seule fois par seconde.
+const RALENTI_ESQUIVE_PARFAITE: float = 0.5
+const RECHARGE_ESQUIVE_PARFAITE: float = 1.0
+const ZOOM_ESQUIVE_PARFAITE: float = 0.4
+
+## Effets de caméra : le zoom resserre le champ de vision de tant de degrés.
+const CHAMP_DE_VISION: float = 70.0
+const ZOOM_MAX_DEGRES: float = 7.0
+## L'anneau de garde grossit un peu au début de la garde.
+const GROSSISSEMENT_BOUCLIER: float = 0.8
+
 ## Multiplie la marche et le sprint (statistique Vitesse, monture : plus tard).
 @export var multiplicateur_vitesse: float = 1.0
 ## Distance entre la caméra et le héros.
@@ -82,11 +100,25 @@ var _esquive_demandee: bool = false
 var _est_appui_clavier_court: bool = false
 var _duree_appui_clavier: float = 0.0
 var _angle_modele: float = 0.0
+var _temps_blesse: float = 0.0
+var _temps_esquive_parfaite_possible: float = 0.0
+var _recharge_esquive_parfaite: float = 0.0
+var _recul: Vector3 = Vector3.ZERO
 
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
+@onready var _combat: CombatHeros = $Modele/Combat
+@onready var _bouclier: MeshInstance3D = $Bouclier
 @onready var _pivot_camera: Node3D = $PivotCamera
 @onready var _bras_camera: SpringArm3D = $PivotCamera/BrasCamera
+@onready var _camera: Camera3D = $PivotCamera/BrasCamera/Camera
+# Les modèles des armes. Chacun porte le nom de son arme (« Katana »...).
+@onready var _modeles_armes: Array[Node3D] = [
+	$Modele/Visuel/Armes/Poings,
+	$Modele/Visuel/Armes/MainDroite/Dague,
+	$Modele/Visuel/Armes/MainDroite/Katana,
+	$Modele/Visuel/Armes/MainDroite/Lance,
+]
 
 
 func _ready() -> void:
@@ -94,6 +126,9 @@ func _ready() -> void:
 	# La caméra ne doit pas rester coincée dans le corps du héros.
 	_bras_camera.add_excluded_object(get_rid())
 	Evenements.zone_changee.connect(_on_zone_changee)
+	_combat.attaque_commencee.connect(_on_combat_attaque_commencee)
+	_combat.arme_changee.connect(_on_combat_arme_changee)
+	_on_combat_arme_changee(_combat.arme)
 	_reprendre_orientation()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -124,9 +159,25 @@ func _input(evenement: InputEvent) -> void:
 		_temps_depuis_demande_saut = 0.0
 
 
+func _process(_delta: float) -> void:
+	# Les effets de rythme (voir l'autoload Rythme) : tremblement et zoom.
+	_camera.h_offset = Rythme.decalage_camera.x
+	_camera.v_offset = Rythme.decalage_camera.y
+	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES
+
+	# L'anneau de garde n'est visible que pendant la garde.
+	_bouclier.visible = _combat.est_en_garde
+	_bouclier.scale = Vector3.ONE * (1.0 + _combat.temps_de_garde_restant() * GROSSISSEMENT_BOUCLIER)
+
+	# Blessé : le héros clignote tant qu'il est intouchable.
+	var temps: float = Time.get_ticks_msec() / 1000.0
+	_visuel.visible = _temps_blesse <= 0.0 or sin(temps * TAU * VITESSE_CLIGNOTEMENT) > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
+	_combat.peut_attaquer = not est_en_esquive
 
 	var direction: Vector3 = _lire_direction()
 
@@ -142,6 +193,11 @@ func _physics_process(delta: float) -> void:
 
 	_appliquer_gravite_et_saut(delta)
 	move_and_slide()
+	# Le pas en avant d'un coup (ou la traversée de la dague) : le combat le
+	# demande, le héros l'exécute. Les murs l'arrêtent, pas les créatures.
+	var deplacement_combat: Vector3 = _combat.prendre_deplacement()
+	if not deplacement_combat.is_zero_approx():
+		move_and_collide(deplacement_combat)
 	_mettre_a_jour_modele(direction, delta)
 	_mettre_a_jour_camera()
 
@@ -151,9 +207,36 @@ func direction_regard() -> Vector3:
 	return -_modele.global_basis.z
 
 
+## Un coup arrive sur le héros. Trois cas, dans cet ordre :
+##   1. il est en garde : c'est un contre, l'attaquant le paie ;
+##   2. il est intouchable (esquive, ou déjà blessé il y a un instant) : rien ;
+##   3. sinon, il est blessé.
+## Répond toujours faux (« ce coup ne m'a pas achevé ») : la vie du héros
+## arrivera dans une étape suivante.
+func recevoir_coup(coup: Coup) -> bool:
+	if _combat.est_en_garde:
+		_combat.reussir_contre(coup)
+		return false
+	if est_intouchable:
+		if _temps_esquive_parfaite_possible > 0.0 and _recharge_esquive_parfaite <= 0.0:
+			_reussir_esquive_parfaite()
+		return false
+
+	est_intouchable = true
+	_temps_intouchable = DUREE_INTOUCHABLE_BLESSE
+	_temps_blesse = DUREE_INTOUCHABLE_BLESSE
+	_recul = coup.direction * coup.force_recul
+	_combat.annuler_attaque()
+	Rythme.secouer(SECOUSSE_BLESSE)
+	Evenements.heros_blesse.emit(coup)
+	return false
+
+
 ## Arrête tout mouvement (changement de zone, cinématique...).
 func immobiliser() -> void:
 	velocity = Vector3.ZERO
+	_recul = Vector3.ZERO
+	_combat.annuler_attaque()
 	est_en_esquive = false
 	est_intouchable = false
 	_temps_esquive = 0.0
@@ -173,10 +256,13 @@ func _lire_direction() -> Vector3:
 func _deplacer_au_sol(direction: Vector3, delta: float) -> void:
 	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx()
 	var vitesse: float = VITESSE_SPRINT if est_en_sprint else VITESSE_MARCHE
-	vitesse *= multiplicateur_vitesse
+	# Le héros ralentit pendant un coup (45 %) et pendant la garde (30 %).
+	vitesse *= multiplicateur_vitesse * _combat.facteur_vitesse()
 
 	var acceleration: float = ACCELERATION_SOL if is_on_floor() else ACCELERATION_AIR
-	var cible: Vector3 = direction * vitesse
+	# Le recul d'un coup reçu s'ajoute, puis s'éteint peu à peu.
+	var cible: Vector3 = direction * vitesse + _recul
+	_recul = _recul.move_toward(Vector3.ZERO, FREINAGE_RECUL * delta)
 	velocity.x = move_toward(velocity.x, cible.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, cible.z, acceleration * delta)
 
@@ -220,8 +306,10 @@ func _essayer_esquiver(direction: Vector3) -> void:
 	_direction_esquive = _direction_esquive.normalized()
 	est_en_esquive = true
 	est_intouchable = true
+	_combat.annuler_attaque()  # L'esquive annule le coup en cours.
 	_temps_esquive = DUREE_ESQUIVE
-	_temps_intouchable = DUREE_INTOUCHABLE
+	_temps_intouchable = maxf(_temps_intouchable, DUREE_INTOUCHABLE)
+	_temps_esquive_parfaite_possible = DUREE_INTOUCHABLE
 	_temps_recharge = RECHARGE_ESQUIVE
 	esquive_commencee.emit()
 
@@ -229,6 +317,9 @@ func _essayer_esquiver(direction: Vector3) -> void:
 func _mettre_a_jour_chronos(delta: float) -> void:
 	_temps_depuis_demande_saut += delta
 	_temps_recharge = maxf(0.0, _temps_recharge - delta)
+	_temps_blesse = maxf(0.0, _temps_blesse - delta)
+	_temps_esquive_parfaite_possible = maxf(0.0, _temps_esquive_parfaite_possible - delta)
+	_recharge_esquive_parfaite = maxf(0.0, _recharge_esquive_parfaite - delta)
 
 	if _est_appui_clavier_court:
 		_duree_appui_clavier += delta
@@ -249,7 +340,8 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 
 func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	var regard: Vector3 = _direction_esquive if est_en_esquive else direction
-	if not regard.is_zero_approx():
+	# Pendant un coup, le héros garde la direction de sa frappe.
+	if not regard.is_zero_approx() and not _combat.est_en_attaque:
 		var angle_voulu: float = atan2(-regard.x, -regard.z)
 		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, VITESSE_ROTATION_MODELE * delta))
 		_modele.rotation.y = _angle_modele
@@ -261,6 +353,10 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	elif est_en_sprint:
 		penche = PENCHE_SPRINT
 	_visuel.rotation.x = lerpf(_visuel.rotation.x, -penche, minf(1.0, VITESSE_PENCHE * delta))
+
+	# Le geste du coup : le combat calcule la pose, le héros la prend.
+	_visuel.rotation.y = _combat.torsion
+	_visuel.position = Vector3(0.0, _combat.elevation, -_combat.avancee)
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
@@ -278,6 +374,28 @@ func _tourner_camera_manette(delta: float) -> void:
 
 func _mettre_a_jour_camera() -> void:
 	_pivot_camera.global_rotation = Vector3(_angle_vertical, _angle_horizontal, 0.0)
+
+
+# --- Combat ----------------------------------------------------------------
+
+# Un coup part : le héros se tourne d'un seul coup vers sa cible.
+func _on_combat_attaque_commencee(direction: Vector3) -> void:
+	_angle_modele = atan2(-direction.x, -direction.z)
+	_modele.rotation.y = _angle_modele
+
+
+# On montre seulement le modèle de l'arme en main.
+func _on_combat_arme_changee(arme: Arme) -> void:
+	for modele_arme: Node3D in _modeles_armes:
+		modele_arme.visible = modele_arme.name == arme.nom
+
+
+# Esquiver pile au moment où un coup arrive : le temps ralentit.
+func _reussir_esquive_parfaite() -> void:
+	_recharge_esquive_parfaite = RECHARGE_ESQUIVE_PARFAITE
+	Rythme.ralentir(RALENTI_ESQUIVE_PARFAITE)
+	Rythme.zoomer(ZOOM_ESQUIVE_PARFAITE)
+	Evenements.esquive_parfaite.emit()
 
 
 # --- Changement de zone ----------------------------------------------------

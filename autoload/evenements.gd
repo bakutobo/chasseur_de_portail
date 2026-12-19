@@ -29,3 +29,25 @@ extends Node
 ## Une nouvelle zone (salle, QG, donjon) vient d'être chargée.
 @warning_ignore("unused_signal")
 signal zone_changee(zone: Node3D)
+
+## Un coup du héros vient de toucher `cible`. La fiche `coup` dit combien de
+## dégâts, si c'est un critique... (plus tard : chiffres de dégâts, compteur
+## de coups, sons).
+@warning_ignore("unused_signal")
+signal coup_porte(coup: Coup, cible: Node3D)
+
+## Le héros vient de réussir un contre sur `attaquant`.
+@warning_ignore("unused_signal")
+signal contre_reussi(attaquant: Node3D)
+
+## Le héros vient d'esquiver un coup au tout dernier moment.
+@warning_ignore("unused_signal")
+signal esquive_parfaite
+
+## Le héros vient de prendre un coup.
+@warning_ignore("unused_signal")
+signal heros_blesse(coup: Coup)
+
+## Le héros vient de changer d'arme.
+@warning_ignore("unused_signal")
+signal arme_changee(arme: Arme)

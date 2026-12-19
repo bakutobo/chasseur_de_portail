@@ -2,6 +2,11 @@
 
 [ext_resource type="Script" path="res://scenes/heros/heros.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/modeles/heros/heros.glb" id="2_modele"]
+[ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/gantelets.glb" id="4_gantelets"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/dague.glb" id="5_dague"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/katana.glb" id="6_katana"]
+[ext_resource type="PackedScene" path="res://assets/modeles/armes/lance.glb" id="7_lance"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_corps"]
 radius = 0.4
@@ -9,6 +14,18 @@ height = 2.0
 
 [sub_resource type="SphereShape3D" id="Sphere_camera"]
 radius = 0.3
+
+[sub_resource type="TorusMesh" id="Mesh_bouclier"]
+inner_radius = 1.13
+outer_radius = 1.27
+rings = 48
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="Material_bouclier"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.4, 1, 1, 0.9)
 
 [node name="Heros" type="CharacterBody3D" groups=["heros"]]
 collision_layer = 2
@@ -25,6 +42,36 @@ shape = SubResource("Capsule_corps")
 
 [node name="HerosGlb" parent="Modele/Visuel" instance=ExtResource("2_modele")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Armes" type="Node3D" parent="Modele/Visuel"]
+
+[node name="Poings" parent="Modele/Visuel/Armes" instance=ExtResource("4_gantelets")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="MainDroite" type="Node3D" parent="Modele/Visuel/Armes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.67, 1.1, 0)
+
+[node name="Dague" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("5_dague")]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+visible = false
+
+[node name="Katana" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("6_katana")]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+visible = false
+
+[node name="Lance" parent="Modele/Visuel/Armes/MainDroite" instance=ExtResource("7_lance")]
+transform = Transform3D(-1, 0, 0, 0, 0, -1, 0, -1, 0, 0, 0, 0)
+visible = false
+
+[node name="Combat" type="Node3D" parent="Modele"]
+script = ExtResource("3_combat")
+
+[node name="Bouclier" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("Mesh_bouclier")
+surface_material_override/0 = SubResource("Material_bouclier")
 
 [node name="PivotCamera" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)

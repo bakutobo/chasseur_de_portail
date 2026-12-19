@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/ennemis/mannequin/mannequin.tscn" id="1_mannequin"]
+
 [sub_resource type="BoxMesh" id="BoxMesh_sol"]
 size = Vector3(40, 1, 40)
 
@@ -38,3 +40,22 @@ shadow_enabled = true
 environment = SubResource("Environment_salle")
 
 [node name="DepartHeros" type="Marker3D" parent="."]
+
+[node name="Mannequins" type="Node3D" parent="."]
+
+[node name="MannequinGauche" parent="Mannequins" instance=ExtResource("1_mannequin")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.2, 0, -6)
+
+[node name="MannequinMilieu" parent="Mannequins" instance=ExtResource("1_mannequin")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -6)
+
+[node name="MannequinDroite" parent="Mannequins" instance=ExtResource("1_mannequin")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.2, 0, -6)
+
+[node name="MannequinDerriere" parent="Mannequins" instance=ExtResource("1_mannequin")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -9)
+
+[node name="MannequinQuiFrappe" parent="Mannequins" instance=ExtResource("1_mannequin")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 0, -2)
+points_de_vie_max = 40
+frappe = true

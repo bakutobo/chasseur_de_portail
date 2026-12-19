@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/mannequin/mannequin.gd" id="1_script"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 0.45
+height = 2.0
+
+[sub_resource type="StandardMaterial3D" id="Material_bois"]
+albedo_color = Color(0.36, 0.25, 0.16, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_paille"]
+resource_local_to_scene = true
+albedo_color = Color(0.86, 0.72, 0.42, 1)
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_nez"]
+albedo_color = Color(0.85, 0.15, 0.12, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_socle"]
+top_radius = 0.38
+bottom_radius = 0.42
+height = 0.1
+
+[sub_resource type="CylinderMesh" id="Mesh_poteau"]
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.9
+
+[sub_resource type="CapsuleMesh" id="Mesh_corps"]
+radius = 0.32
+height = 1.0
+
+[sub_resource type="SphereMesh" id="Mesh_tete"]
+radius = 0.24
+height = 0.48
+
+[sub_resource type="BoxMesh" id="Mesh_nez"]
+size = Vector3(0.1, 0.1, 0.22)
+
+[sub_resource type="BoxMesh" id="Mesh_bras"]
+size = Vector3(1.3, 0.12, 0.12)
+
+[node name="Mannequin" type="CharacterBody3D" groups=["ennemis"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+facteur_recul = 0.4
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Visuel" type="Node3D" parent="."]
+
+[node name="Socle" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("Mesh_socle")
+surface_material_override/0 = SubResource("Material_bois")
+
+[node name="Poteau" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("Mesh_poteau")
+surface_material_override/0 = SubResource("Material_bois")
+
+[node name="Corps" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+mesh = SubResource("Mesh_corps")
+surface_material_override/0 = SubResource("Material_paille")
+
+[node name="Tete" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.98, 0)
+mesh = SubResource("Mesh_tete")
+surface_material_override/0 = SubResource("Material_paille")
+
+[node name="Nez" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.98, -0.27)
+mesh = SubResource("Mesh_nez")
+surface_material_override/0 = SubResource("Material_nez")
+
+[node name="Bras" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("Mesh_bras")
+surface_material_override/0 = SubResource("Material_paille")
+
+[node name="Etiquette" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+pixel_size = 0.006
+billboard = 1
+no_depth_test = true
+text = "20 / 20"
+font_size = 56
+outline_size = 14
