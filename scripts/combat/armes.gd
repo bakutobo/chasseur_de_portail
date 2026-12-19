@@ -54,13 +54,18 @@ static func _creer_poings() -> Arme:
 
 
 # Assassin : critiques et coups dans le dos.
-# Réglage après essai en jeu : la V33 donnait une attente de 0,13 s, soit
-# 7 coups par seconde. C'était trop fort. Avec 0,26 s, chaque piqué a le
-# temps de se finir avant le suivant (le geste dure justement 0,26 s).
+# Réglages après essais en jeu :
+#   - la V33 donnait une attente de 0,13 s (7 coups par seconde) : trop fort.
+#     0,26 s était trop lent. On garde 0,19 s, entre les deux.
+#   - dans la V33, le coup final était le « Pas de l'ombre » : le héros
+#     traversait la ligne d'un bond. Il a été retiré. Le final est maintenant
+#     un piqué plus fort, sans déplacement. Pour remettre le bond, ajouter au
+#     final :  "special": CoupArme.Special.PAS_DE_L_OMBRE,
+#     et remplacer sa forme par :  "forme": LIGNE, "demi_largeur": 1.3,
 static func _creer_dague() -> Arme:
 	var arme: Arme = _creer_arme({
 		"nom": "Dague", "couleur": Color("ff66cc"),
-		"degats": 1, "portee": 2.6, "attente": 0.26,
+		"degats": 1, "portee": 2.6, "attente": 0.19,
 		"bonus_critique": 0.2, "bonus_critique_final": 0.3,
 		"multiplicateur_dos": 2.0,
 	})
@@ -76,9 +81,9 @@ static func _creer_dague() -> Arme:
 			"duree": 0.26, "moment_touche": 0.095, "pas": 0.4,
 		}),
 		_creer_coup({
-			"nom": "Pas de l'ombre", "forme": LIGNE, "demi_largeur": 1.3,
+			"nom": "Pique final", "forme": CONE, "ouverture": 0.3,
+			"multiplicateur_portee": 1.25,
 			"multiplicateur_degats": 1.8, "force_recul": 14.0, "arret_image": 0.05,
-			"special": CoupArme.Special.PAS_DE_L_OMBRE,
 			"duree": 0.46, "moment_touche": 0.22, "pas": 1.1,
 		}),
 	]
