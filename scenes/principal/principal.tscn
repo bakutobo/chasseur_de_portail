@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/principal/principal.gd" id="1_script"]
+
+[node name="Principal" type="Node"]
+script = ExtResource("1_script")
+
+[node name="ZoneActuelle" type="Node3D" parent="."]
+
+[node name="Interface" type="CanvasLayer" parent="."]

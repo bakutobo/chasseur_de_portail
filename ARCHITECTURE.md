@@ -1,0 +1,183 @@
+# Architecture du projet
+
+Ce document explique comment le jeu est rangé et pourquoi. À relire avant d'ajouter un fichier : si tout le monde range pareil, on retrouve tout sans chercher.
+
+La V33 tenait dans un seul fichier de 9 345 lignes. Ici, c'est l'inverse : **beaucoup de petits fichiers, chacun avec un seul rôle**.
+
+## 1. La carte des dossiers
+
+```
+chasseur_de_portail/
+├── autoload/            Scripts toujours chargés, appelables de partout
+│   ├── evenements.gd      Les annonces du jeu (signaux)
+│   └── partie.gd          La mémoire de la partie, le changement de zone
+├── scenes/              Tout ce qui existe dans le monde du jeu
+│   ├── principal/         La scène lancée au démarrage
+│   ├── zones/             Un sous-dossier par zone (salle_test, qg, donjons)
+│   ├── heros/             (à créer à l'étape 2) Le héros
+│   ├── ennemis/           (à créer à l'étape 5) Un sous-dossier par créature
+│   └── effets/            (à créer à l'étape 3) Impacts, portails, traînées
+├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barres, menus)
+├── scripts/             Les scripts qui n'appartiennent à aucune scène
+├── assets/              Modèles 3D, textures, sons, musiques
+└── ancienne-version/    La V33, pour vérifier une règle (Godot l'ignore)
+```
+
+**Règle n° 1 : un script se range à côté de sa scène.** Le héros, c'est `scenes/heros/heros.tscn` et `scenes/heros/heros.gd`, dans le même dossier.
+
+Pourquoi : quand on travaille sur le héros, tout ce qui le concerne est au même endroit. Et si on supprime une créature, on supprime un dossier, sans rien oublier ailleurs.
+
+Le dossier `scripts/` sert seulement aux scripts sans scène, par exemple un calcul utilisé par plusieurs personnages.
+
+**Règle n° 2 : on crée un dossier le jour où on a un fichier à mettre dedans.** Pas de dossiers vides « au cas où ».
+
+## 2. La scène principale et les zones
+
+Quand on lance le jeu, Godot ouvre `scenes/principal/principal.tscn`. Elle reste ouverte pendant toute la partie :
+
+```
+Principal
+├── ZoneActuelle     Vide au départ. On y accroche la zone où l'on joue.
+├── Heros            (étape 2) Le héros, toujours présent.
+└── Interface        Les barres et les menus, toujours présents.
+```
+
+Changer de zone, c'est vider `ZoneActuelle` et y accrocher une autre scène. Le héros et l'interface ne sont pas touchés.
+
+Pourquoi : le héros garde sa vie, son arme et son niveau en passant du QG à un donjon, sans rien avoir à recopier.
+
+**Ce que chaque zone doit contenir :**
+
+- Sa racine est un `Node3D`.
+- Un `Marker3D` nommé `DepartHeros` : l'endroit où le héros apparaît, tourné dans le bon sens.
+
+Pour changer de zone depuis n'importe quel script :
+
+```gdscript
+Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
+```
+
+`salle_test` est la salle grise pour essayer le héros. Sa caméra s'appelle `CameraProvisoire` : on la supprime quand le héros a la sienne.
+
+## 3. Les autoloads
+
+Un autoload est un script que Godot charge tout seul au lancement et qui reste là toute la partie. On l'appelle par son nom depuis n'importe où. On les règle dans Projet > Paramètres du projet > Globaux.
+
+| Nom | Rôle |
+| --- | --- |
+| `Evenements` | Les annonces du jeu. Il ne contient que des signaux. |
+| `Partie` | Sait dans quelle zone on est et sait en changer. |
+
+**On en garde le moins possible.** Un autoload est pratique parce que tout le monde peut y toucher, et c'est aussi son danger : si une valeur est fausse, n'importe quel script peut être le coupable. Avant d'en créer un, on se demande : est-ce que ça doit vraiment exister pendant toute la partie et être connu de tout le jeu ?
+
+Ceux qu'on ajoutera le moment venu : `Sauvegarde` (étape 7) et `Audio` (étape 8).
+
+## 4. Comment les morceaux se parlent
+
+Trois façons, de la plus proche à la plus lointaine :
+
+1. **Un parent parle à son enfant : il appelle une fonction.** Le héros dit à son arme `arme.frapper()`.
+2. **Un enfant parle à son parent : il émet un signal.** L'arme annonce `cible_touchee`, le héros écoute. L'enfant ne sait pas qui l'écoute, donc on peut le réutiliser ailleurs.
+3. **Deux morceaux éloignés : ils passent par `Evenements`.** Un ennemi meurt, il annonce `Evenements.ennemi_tue`. L'or, l'XP et les quêtes écoutent, chacun de son côté.
+
+À retenir : **on appelle vers le bas, on signale vers le haut**.
+
+Pourquoi : si un script va chercher un autre nœud avec un long chemin (`get_node("../../Interface/BarreVie")`), il casse dès qu'on déplace quelque chose. Avec un signal, on peut tout réorganiser sans rien casser.
+
+## 5. Règles de nommage
+
+Les noms qu'on invente sont **en français, sans accents**. Les mots de Godot restent en anglais (`func`, `_ready`, `Node3D`).
+
+| Quoi | Comment | Exemple |
+| --- | --- | --- |
+| Fichiers et dossiers | minuscules avec `_` | `boss_golem.tscn`, `salle_test/` |
+| Nœuds dans une scène | Majuscule à chaque mot | `Heros`, `ZoneActuelle`, `BarreVie` |
+| Classes (`class_name`) | Majuscule à chaque mot | `class_name Ennemi` |
+| Variables et fonctions | minuscules avec `_` | `points_de_vie`, `prendre_degats()` |
+| Fonctions : un verbe | à l'infinitif | `sauter()`, `changer_zone()` |
+| Variable vrai ou faux | commence par `est_` ou `peut_` | `est_mort`, `peut_attaquer` |
+| Constantes | MAJUSCULES avec `_` | `VITESSE_MARCHE` |
+| Privé (réservé au script) | commence par `_` | `_temps_restant`, `_calculer()` |
+| Signaux | ce qui vient de se passer | `zone_changee`, `ennemi_tue` |
+| Réponse à un signal | `_on_` + nœud + signal | `_on_zone_changee()` |
+| Actions de commande | verbe à l'infinitif | `attaquer`, `esquiver` |
+
+Une scène et son script portent le même nom : `heros.tscn` et `heros.gd`, racine nommée `Heros`.
+
+On garde `_on_` en anglais parce que Godot écrit ce nom tout seul quand on connecte un signal dans l'éditeur.
+
+**On écrit toujours le type** des variables et des fonctions :
+
+```gdscript
+var points_de_vie: int = 100
+
+func prendre_degats(quantite: int) -> void:
+	points_de_vie -= quantite
+```
+
+Pourquoi : Godot signale l'erreur avant même de lancer le jeu si on met un texte à la place d'un nombre, et il propose les bons noms quand on tape.
+
+**L'ordre dans un script**, toujours le même :
+
+1. `extends`, puis `class_name` s'il y en a un
+2. le commentaire `##` qui dit à quoi sert le script
+3. les signaux
+4. les constantes
+5. les variables `@export` (réglables dans l'éditeur)
+6. les autres variables
+7. les variables `@onready` (les nœuds enfants)
+8. `_ready()`, `_process()`, `_physics_process()`
+9. les fonctions publiques
+10. les fonctions privées (`_...`)
+
+**Pas de chiffre perdu dans le code.** On écrit `const VITESSE_MARCHE: float = 7.0` en haut du script, pas `7.0` au milieu d'un calcul. Les valeurs viennent du cahier des charges.
+
+## 6. Les noms des commandes
+
+On ne teste jamais une touche directement dans le code. On teste une **action**, et l'action est reliée aux touches et à la manette dans Projet > Paramètres du projet > Contrôles.
+
+Pourquoi : le même code marche au clavier et à la manette, et on peut changer une touche sans toucher au code.
+
+Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`.
+
+Pour ZQSD, on choisit des touches « physiques » : c'est la position de la touche qui compte, donc ça marche aussi sur un clavier QWERTY.
+
+## 7. Les couches de collision
+
+Une couche dit « qui je suis », un masque dit « qui je peux toucher ». Les couches ont un nom dans Projet > Paramètres du projet > Noms des couches > Physique 3D.
+
+| N° | Nom | Qui est dessus |
+| --- | --- | --- |
+| 1 | `monde` | Sols, murs, obstacles |
+| 2 | `heros` | Le corps du héros |
+| 3 | `ennemis` | Le corps des créatures et des boss |
+| 4 | `ombres` | Le corps des ombres alliées |
+| 5 | `coups_heros` | Les zones de frappe du héros et des ombres |
+| 6 | `coups_ennemis` | Les zones de frappe des ennemis |
+| 7 | `interactions` | Marchands, portails, objets à ramasser |
+
+Pourquoi : un coup du héros regarde seulement la couche `ennemis`. Il ne peut pas toucher le héros lui-même ni un mur, sans une seule ligne de code.
+
+## 8. Les groupes
+
+Un groupe est une étiquette collée sur un nœud (onglet Nœud > Groupes).
+
+| Groupe | Qui |
+| --- | --- |
+| `heros` | Le héros (un seul) |
+| `ennemis` | Toutes les créatures et les boss |
+| `ombres` | Toutes les ombres alliées |
+
+Exemple : `get_tree().get_first_node_in_group("heros")` trouve le héros où qu'il soit.
+
+## 9. Mesures et directions
+
+- **1 unité = 1 mètre.** Le héros mesure environ 2 unités, comme dans la V33. Dans Blender aussi, on modélise en mètres.
+- **L'origine d'un personnage est à ses pieds**, au niveau du sol. Comme ça, le poser à la hauteur 0 le pose sur le sol.
+- **Un personnage regarde vers −Z**, c'est le sens « devant » de Godot.
+- Le moteur physique est Jolt Physics, celui que Godot conseille pour la 3D.
+- L'interface est dessinée pour un écran de 1920 × 1080 et s'adapte toute seule aux autres tailles.
+
+## 10. Plus tard : les données à part du code
+
+À l'étape 7, les chiffres du jeu (armes, créatures, donjons) iront dans des fichiers de données `.tres`, dans un dossier `donnees/`. Régler la difficulté voudra dire changer un chiffre dans l'éditeur, sans ouvrir un script. C'est l'idée du tableau d'équilibrage de la V33, en plus propre.

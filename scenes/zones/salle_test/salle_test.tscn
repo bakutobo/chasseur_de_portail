@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_sol"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="StandardMaterial3D" id="Material_sol"]
+albedo_color = Color(0.45, 0.45, 0.48, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape_sol"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="ProceduralSkyMaterial" id="Material_ciel"]
+
+[sub_resource type="Sky" id="Sky_ciel"]
+sky_material = SubResource("Material_ciel")
+
+[sub_resource type="Environment" id="Environment_salle"]
+background_mode = 2
+sky = SubResource("Sky_ciel")
+
+[node name="SalleTest" type="Node3D"]
+
+[node name="Sol" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Maillage" type="MeshInstance3D" parent="Sol"]
+mesh = SubResource("BoxMesh_sol")
+surface_material_override/0 = SubResource("Material_sol")
+
+[node name="Collision" type="CollisionShape3D" parent="Sol"]
+shape = SubResource("BoxShape_sol")
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Environnement" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_salle")
+
+[node name="DepartHeros" type="Marker3D" parent="."]
+
+[node name="CameraProvisoire" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 8, 14)
+current = true
