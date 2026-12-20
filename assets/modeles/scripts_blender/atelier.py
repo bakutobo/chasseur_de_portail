@@ -57,11 +57,20 @@ COULEURS = {
     "Bois":       ((0.070, 0.045, 0.030), 0.85, 0.0),
     "AcierNeant": ((0.030, 0.028, 0.045), 0.38, 1.0),
     "OrTerni":    ((0.300, 0.210, 0.080), 0.45, 1.0),
+    # Le décor : la cour en ruine.
+    "Pierre":     ((0.150, 0.146, 0.142), 0.93, 0.0),
+    "PierreClaire": ((0.205, 0.196, 0.185), 0.93, 0.0),
+    "PierreSombre": ((0.095, 0.093, 0.100), 0.95, 0.0),
+    "Terre":      ((0.060, 0.046, 0.032), 1.00, 0.0),
+    "Mousse":     ((0.085, 0.140, 0.060), 1.00, 0.0),
+    "Paille":     ((0.520, 0.400, 0.180), 0.95, 0.0),
+    "Toile":      ((0.300, 0.250, 0.170), 0.98, 0.0),
 }
 # Les couleurs qui brillent toutes seules : (rouge, vert, bleu), force.
 LUEURS = {
     "Braise":     ((0.75, 0.25, 1.00), 6.0),
     "CristalVif": ((0.38, 0.08, 0.95), 1.5),
+    "Feu":        ((1.00, 0.42, 0.08), 5.0),
 }
 MATERIAUX = {}
 PIECES = []        # Les pièces d'équipement, avant de les réunir.

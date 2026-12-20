@@ -20,7 +20,8 @@ class_name Mannequin
 
 ## Réactions quand il est touché.
 const DUREE_FLASH: float = 0.12
-const ENERGIE_LUMIERE: float = 2.0
+## À quel point le voile blanc (touché) ou rouge (il va frapper) cache le mannequin.
+const FORCE_DU_VOILE: float = 0.7
 const ANGLE_PENCHE: float = 0.45
 const DUREE_PENCHE: float = 0.35
 const ECRASEMENT: Vector3 = Vector3(1.18, 0.85, 1.18)
@@ -77,13 +78,15 @@ var _debut_serie_ms: int = 0
 var _dernier_coup_ms: int = 0
 
 @onready var _visuel: Node3D = $Visuel
-@onready var _corps: MeshInstance3D = $Visuel/Corps
-@onready var _bras: MeshInstance3D = $Visuel/Bras
+@onready var _corps: Node3D = $Visuel/Corps
+@onready var _bras: Node3D = $Visuel/Bras
 @onready var _etiquette: Label3D = $Etiquette
 @onready var _statistiques: Label3D = $Statistiques
 # La matière est « locale à la scène » : chaque mannequin a la sienne,
 # donc un seul clignote à la fois.
-@onready var _matiere: StandardMaterial3D = _corps.get_surface_override_material(0)
+# Un voile de couleur posé par-dessus le mannequin : blanc quand il est
+# touché, rouge quand il prépare un coup, invisible le reste du temps.
+@onready var _voile: StandardMaterial3D = _creer_le_voile()
 
 
 func _ready() -> void:
@@ -102,11 +105,9 @@ func _process(delta: float) -> void:
 		alerte = 1.0 - _temps_preparation / DUREE_PREPARATION
 	_bras.position.y = HAUTEUR_BRAS + LEVEE_BRAS * alerte
 	if _temps_flash > 0.0:
-		_matiere.emission = Color.WHITE
-		_matiere.emission_energy_multiplier = ENERGIE_LUMIERE
+		_voile.albedo_color = Color(1.0, 1.0, 1.0, FORCE_DU_VOILE)
 	else:
-		_matiere.emission = COULEUR_ALERTE
-		_matiere.emission_energy_multiplier = alerte * ENERGIE_LUMIERE
+		_voile.albedo_color = Color(COULEUR_ALERTE, alerte * FORCE_DU_VOILE)
 
 	# Sonné : il tangue de gauche à droite.
 	if est_etourdi and not est_mort:
@@ -114,6 +115,17 @@ func _process(delta: float) -> void:
 	else:
 		_corps.rotation.z = 0.0
 	_mettre_a_jour_etiquette()
+
+
+# Fabrique le voile et le pose sur toutes les pièces du mannequin.
+func _creer_le_voile() -> StandardMaterial3D:
+	var voile := StandardMaterial3D.new()
+	voile.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	voile.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	voile.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+	for piece: Node in $Visuel.find_children("*", "MeshInstance3D", true, false):
+		(piece as MeshInstance3D).material_overlay = voile
+	return voile
 
 
 # --- Ce que le mannequin fait à chaque image (appelé par Ennemi) -----------
