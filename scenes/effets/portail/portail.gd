@@ -8,6 +8,7 @@ class_name Portail
 ##   - `Poussieres` : des grains de lumière aspirés vers le centre ;
 ##   - `Etincelles` : des étincelles qui s'échappent du bord et montent ;
 ##   - `Lumiere` : la lueur que le portail jette sur le décor (elle tremble).
+## Un portail ouvert bourdonne (`Bourdon`) : on l'entend en s'approchant.
 ##
 ## Deux scènes s'en servent et lui ajoutent un rôle :
 ##   - `scenes/ennemis/portail_creatures/` : des créatures en sortent ;
@@ -44,13 +45,17 @@ var _animation: Tween = null
 @onready var _poussieres: CPUParticles3D = $Forme/Poussieres
 @onready var _etincelles: CPUParticles3D = $Forme/Etincelles
 @onready var _lumiere: OmniLight3D = $Forme/Lumiere
+@onready var _bourdon: AudioStreamPlayer3D = $Bourdon
 
 
 func _ready() -> void:
 	_appliquer()
+	(_bourdon.stream as AudioStreamOggVorbis).loop = true
 	if not est_ouvert:
 		_forme.scale = Vector3.ONE * TAILLE_FERME
 		_forme.visible = false
+	elif Sons.est_actif:
+		_bourdon.play()
 
 
 # La lueur tremble un peu, comme celle d'un feu.
@@ -63,11 +68,14 @@ func _process(_delta: float) -> void:
 func ouvrir() -> void:
 	est_ouvert = true
 	_forme.visible = true
+	if Sons.est_actif:
+		_bourdon.play()
 	_changer_taille(1.0, Tween.TRANS_BACK)
 
 
 func fermer() -> void:
 	est_ouvert = false
+	_bourdon.stop()
 	_changer_taille(TAILLE_FERME, Tween.TRANS_QUAD).tween_callback(_forme.hide)
 
 

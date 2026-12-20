@@ -128,6 +128,10 @@ func _ennemis_vivants(distance_max: float) -> Array[Ennemi]:
 
 
 func _changer_de_cible(nouvelle: Ennemi) -> void:
+	if nouvelle != null:
+		Sons.jouer("cibler")
+	elif cible != null:
+		Sons.jouer("lacher_cible")
 	cible = nouvelle
 	_marque.visible = cible != null
 	if cible != null:

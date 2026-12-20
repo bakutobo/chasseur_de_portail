@@ -60,6 +60,7 @@ func lancer_vague(scenes: Array[PackedScene], facteur_vie: float = 1.0,
 	_est_en_vague = true
 	_temps_avant_sortie = Portail.DUREE_OUVERTURE
 	_visuel.ouvrir()
+	Sons.jouer("portail_ouverture", global_position)
 
 
 ## Combien de créatures de la vague restent à battre (sorties ou pas encore).

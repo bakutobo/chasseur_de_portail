@@ -116,6 +116,7 @@ var _bras_vers_le_fourreau: TwoBoneIK3D = null
 var _main_sur_le_fourreau: TenueDeLame = null
 var _cible_de_la_main: Marker3D = null
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
+var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
 var _epee_en_main: bool = false
 var _modele: Node3D = null
 var _temps_bloque: float = 0.0       # Temps avant la fin de la partie qu'on ne coupe pas.
@@ -338,6 +339,10 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 # Fait avancer le geste du fourreau : vers 1 si le héros veut son épée, vers 0 sinon.
 func _avancer_le_fourreau(delta: float) -> void:
 	var voulu: float = 1.0 if _est_arme else 0.0
+	# Le bruit de la lame, au moment où le geste commence.
+	if voulu != _fourreau_voulu:
+		_fourreau_voulu = voulu
+		Sons.jouer("degainer" if _est_arme else "rengainer")
 	if _fourreau != voulu:
 		_fourreau = move_toward(_fourreau, voulu, delta / DUREE_FOURREAU)
 	_montrer_la_bonne_epee()
@@ -378,6 +383,7 @@ func _avancer_le_fourreau(delta: float) -> void:
 # Termine le geste du fourreau d'un coup.
 func _finir_le_fourreau() -> void:
 	_fourreau = 1.0 if _est_arme else 0.0
+	_fourreau_voulu = _fourreau
 	_montrer_la_bonne_epee()
 	_bras_vers_le_fourreau.influence = 0.0
 	_main_sur_le_fourreau.influence = 0.0

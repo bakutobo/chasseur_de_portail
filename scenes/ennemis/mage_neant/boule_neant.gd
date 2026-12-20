@@ -84,6 +84,7 @@ func viser_la_hauteur(hauteur: float) -> void:
 # Elle disparaît dans une gerbe d'étincelles. Les étincelles sont posées dans
 # la zone, pas dans la boule : elles lui survivent un instant.
 func _eclater() -> void:
+	Sons.jouer("magie_impact", global_position)
 	var gerbe := CPUParticles3D.new()
 	gerbe.one_shot = true
 	gerbe.explosiveness = 1.0

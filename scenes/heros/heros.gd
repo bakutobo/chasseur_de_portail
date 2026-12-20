@@ -102,6 +102,10 @@ const DISTANCE_SANS_AVANCER: float = 0.9
 ## Le recul d'un coup reçu s'éteint à cette vitesse.
 const FREINAGE_RECUL: float = 30.0
 const VITESSE_CLIGNOTEMENT: float = 12.0
+## Le bruit des pas : un pas tous les tant de mètres (en marche, en sprint).
+const LONGUEUR_D_UN_PAS: float = 1.3
+const LONGUEUR_D_UN_PAS_EN_SPRINT: float = 1.9
+const VOLUME_DES_PAS: float = -8.0
 ## Esquive parfaite : ralenti, et une seule fois par seconde.
 const RALENTI_ESQUIVE_PARFAITE: float = 0.5
 const RECHARGE_ESQUIVE_PARFAITE: float = 1.0
@@ -154,6 +158,7 @@ var _recharge_esquive_parfaite: float = 0.0
 var _recul: Vector3 = Vector3.ZERO
 var _decalage_ciblage: float = 0.0
 var _temps_sonne: float = 0.0
+var _distance_depuis_le_pas: float = 0.0
 
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
@@ -254,6 +259,7 @@ func _physics_process(delta: float) -> void:
 
 	_appliquer_gravite_et_saut(delta)
 	move_and_slide()
+	_faire_le_bruit_des_pas(delta)
 	# Le pas en avant d'un coup (ou la traversée de la dague) : le combat le
 	# demande, le héros l'exécute. Les murs l'arrêtent, pas les créatures.
 	var deplacement_combat: Vector3 = _combat.prendre_deplacement()
@@ -263,6 +269,17 @@ func _physics_process(delta: float) -> void:
 		move_and_collide(deplacement_combat)
 	_mettre_a_jour_modele(direction, delta)
 	_mettre_a_jour_camera()
+
+
+# Un bruit de pas chaque fois que le héros a parcouru la longueur d'un pas.
+func _faire_le_bruit_des_pas(delta: float) -> void:
+	if not is_on_floor() or est_en_esquive or _temps_sonne > 0.0:
+		return
+	_distance_depuis_le_pas += Vector2(velocity.x, velocity.z).length() * delta
+	var longueur: float = LONGUEUR_D_UN_PAS_EN_SPRINT if est_en_sprint else LONGUEUR_D_UN_PAS
+	if _distance_depuis_le_pas >= longueur:
+		_distance_depuis_le_pas = 0.0
+		Sons.jouer("pas", null, VOLUME_DES_PAS)
 
 
 ## La direction dans laquelle le héros regarde (vers l'avant du modèle).
@@ -291,6 +308,7 @@ func recevoir_coup(coup: Coup) -> bool:
 		# Le bouclier encaisse : pas de blessure, mais le choc fait reculer.
 		_recul = coup.direction * coup.force_recul * RECUL_SUR_LE_BOUCLIER
 		Rythme.secouer(SECOUSSE_BLESSE * 0.5)
+		Sons.jouer("bouclier")
 		_animation.jouer_choc_sur_le_bouclier()
 		return false
 
@@ -438,6 +456,7 @@ func _essayer_esquiver(direction: Vector3) -> void:
 	_temps_esquive_parfaite_possible = DUREE_INTOUCHABLE
 	_temps_recharge = RECHARGE_ESQUIVE
 	_animation.jouer_esquive(DUREE_ESQUIVE)
+	Sons.jouer("esquive")
 	esquive_commencee.emit()
 
 
@@ -542,6 +561,7 @@ func _on_combat_attaque_commencee(direction: Vector3) -> void:
 	_angle_modele = atan2(-direction.x, -direction.z)
 	_modele.rotation.y = _angle_modele
 	_animation.jouer_attaque(_combat.coup_en_cours(), _combat.longueur_du_pas())
+	Sons.jouer("poing" if _combat.arme.nom == "Poings" else "epee")
 
 
 # On montre seulement le modèle de l'arme en main.

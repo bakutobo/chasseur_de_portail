@@ -11,7 +11,8 @@ chasseur_de_portail/
 ├── autoload/            Scripts toujours chargés, appelables de partout
 │   ├── evenements.gd      Les annonces du jeu (signaux)
 │   ├── partie.gd          La mémoire de la partie, le changement de zone
-│   └── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
+│   ├── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
+│   └── sons.gd            Bruitages et musique
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
 │   ├── zones/             Un sous-dossier par zone (salle_test, arene_test, qg, donjons) et portail_zone
@@ -74,6 +75,7 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 | `Evenements` | Les annonces du jeu. Il ne contient que des signaux. |
 | `Partie` | Sait dans quelle zone on est et sait en changer. |
 | `Rythme` | Règle la vitesse du temps (arrêt sur image, ralenti) et fait trembler la caméra. |
+| `Sons` | Joue les bruitages (`Sons.jouer("epee")`) et la musique de la zone. |
 
 **Attention :** Godot lit la liste des autoloads à l'ouverture du projet. Si un autoload est ajouté pendant que Godot est ouvert (par un `git pull`, par exemple), il affiche « Identifier not declared ». Il suffit de recharger : Projet > Recharger le projet actuel.
 
@@ -204,6 +206,8 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
+| `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
+| `assets/sons/fabrication/fabriquer_sons.py` | Fabrique tous les sons et les musiques par le calcul (voir le LISEZMOI à côté) |
 | `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 

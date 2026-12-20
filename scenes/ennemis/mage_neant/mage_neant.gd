@@ -114,6 +114,7 @@ func _vitesse_de_poursuite(vers_cible: Vector3, distance: float) -> Vector3:
 
 
 func _frapper() -> void:
+	Sons.jouer("magie_tir", global_position)
 	var boule: BouleNeant = SCENE_BOULE.instantiate()
 	# La boule est accrochée à la zone, pas au mage : si le mage meurt, elle continue.
 	get_parent().add_child(boule, true)

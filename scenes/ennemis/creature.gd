@@ -261,6 +261,7 @@ func _changer_etat(nouvel_etat: Etat) -> void:
 		Etat.ATTAQUE:
 			_a_frappe = false
 			_jouer(&"attaque")
+			Sons.jouer("creature_attaque", global_position)
 		Etat.ETOURDIE:
 			_jouer(&"etourdi")
 		Etat.MORTE:
