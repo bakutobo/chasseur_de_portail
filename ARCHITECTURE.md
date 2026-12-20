@@ -436,4 +436,4 @@ Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/s
 
 **Les sons** de la séquence (`vent`, `grondement`, `fissure`, `aspiration`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_de_la_ville`).
 
-**La ville est la zone de départ** (`Partie.ZONE_DE_DEPART`). Attention : la séquence ne se souvient pas qu'elle a déjà eu lieu. Quand on revient du donjon, le héros réapparaît sur `DepartHeros`, loin de la place, donc rien ne part tout de suite ; mais si l'on marche sur la place, ou au bout de `DELAI_DECLENCHEMENT_AUTO` secondes, le portail surgit de nouveau et renvoie au donjon.
+**La ville est la zone de départ** (`Partie.ZONE_DE_DEPART`). La séquence ne se joue qu'une fois par partie : elle met `Partie.portail_de_la_ville_a_surgi` à vrai. Quand on revient du donjon, pas de tempête : `_laisser_un_portail_calme()` pose dans l'arche un `PortailZone` bleu (« Château en ruine ») vers `donjon_ville`, pour repartir quand on veut.

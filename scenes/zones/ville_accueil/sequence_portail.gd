@@ -16,6 +16,10 @@ class_name SequencePortail
 ##   4. éclair blanc-bleu, et l'on arrive dans `ZONE_D_ARRIVEE` en tombant d'un
 ##      portail qui se referme (voir `voile_portail.gd`).
 ##
+## Elle ne se joue qu'une fois par partie (`Partie.portail_de_la_ville_a_surgi`).
+## Quand on revient en ville, un portail bleu calme reste ouvert dans l'arche
+## (un `PortailZone` vers `ZONE_D_ARRIVEE`) pour repartir quand on veut.
+##
 ## Le déroulé est écrit comme une recette, dans `declencher()` : on peut
 ## changer l'ordre ou les durées sans toucher au reste.
 ##
@@ -29,6 +33,11 @@ const ZONE_D_ARRIVEE: String = "res://scenes/zones/donjon_ville/donjon_ville.tsc
 ## Au bout de tant de secondes en ville, le portail surgit même si le héros
 ## n'est pas allé sur la place. 0 = jamais.
 const DELAI_DECLENCHEMENT_AUTO: float = 60.0
+## Le portail calme qui reste dans l'arche quand on revient en ville.
+const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
+const TITRE_DU_PORTAIL_CALME: String = "Château en ruine"
+## Le titre flotte à tant de mètres au-dessus du haut de la fente.
+const ECART_DU_TITRE: float = 0.8
 
 ## Les étapes, en secondes.
 const DUREE_DU_VENT: float = 1.8                 # Avant que l'air se fissure.
@@ -73,7 +82,7 @@ const COULEURS_DES_OBJETS: Array[Color] = [
 	Color("8a3a2a"), Color("6a7a3a"), Color("c9a24e"),
 ]
 
-enum Etape { ATTENTE, TEMPETE, GLISSADE, ENVOL, PASSAGE }
+enum Etape { ATTENTE, TEMPETE, GLISSADE, ENVOL, PASSAGE, DEJA_PASSEE }
 
 var _etape: Etape = Etape.ATTENTE
 var _temps_en_ville: float = 0.0
@@ -95,10 +104,15 @@ var _objets_legers: Array[Node3D] = []
 func _ready() -> void:
 	_declencheur.body_entered.connect(_on_declencheur_body_entered)
 	_aimant.strength = 0.0
+	if Partie.portail_de_la_ville_a_surgi:
+		_laisser_un_portail_calme()
+		return
 	_poser_les_objets_legers()
 
 
 func _physics_process(delta: float) -> void:
+	if _etape == Etape.DEJA_PASSEE:
+		return
 	if _etape == Etape.ATTENTE:
 		if DELAI_DECLENCHEMENT_AUTO > 0.0:
 			_temps_en_ville += delta
@@ -122,6 +136,7 @@ func declencher() -> void:
 	if _heros == null:
 		return
 	_distance_camera_normale = _heros.distance_camera
+	Partie.portail_de_la_ville_a_surgi = true
 	_changer_d_etape(Etape.TEMPETE)
 	_tremblement = TREMBLEMENT_DU_VENT
 	tempete_levee.emit(DUREE_DE_L_ORAGE)
@@ -181,6 +196,26 @@ func _passer_le_portail() -> void:
 	var voile: VoilePortail = VoilePortail.new()
 	get_tree().root.add_child(voile)
 	voile.traverser(ZONE_D_ARRIVEE, _portail.couleur, DUREE_DE_L_ECLAIR, _distance_camera_normale)
+
+
+# On revient en ville : pas de tempête. Un portail bleu calme reste ouvert
+# dans l'arche ; le héros y entre quand il veut repartir.
+func _laisser_un_portail_calme() -> void:
+	_changer_d_etape(Etape.DEJA_PASSEE)
+	_declencheur.set_deferred(&"monitoring", false)
+	var sortie: PortailZone = PORTAIL_ZONE.instantiate() as PortailZone
+	sortie.zone = ZONE_D_ARRIVEE
+	sortie.titre = TITRE_DU_PORTAIL_CALME
+	add_child(sortie)
+	sortie.position = _portail.position
+	var visuel: Portail = sortie.get_node("Visuel") as Portail
+	visuel.rayon = _portail.rayon
+	visuel.force_lumiere = _portail.force_lumiere
+	visuel.portee_lumiere = _portail.portee_lumiere
+	var etiquette: Label3D = sortie.get_node("Etiquette") as Label3D
+	etiquette.position.y = _portail.rayon * Portail.HAUTEUR_PAR_RAYON * 2.0 + ECART_DU_TITRE
+	var detection: CollisionShape3D = sortie.get_node("Detection/Collision") as CollisionShape3D
+	detection.position.y = _portail.rayon * Portail.HAUTEUR_PAR_RAYON
 
 
 # --- Le héros emporté -------------------------------------------------------
