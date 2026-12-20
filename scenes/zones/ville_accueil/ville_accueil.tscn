@@ -1,0 +1,220 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/ville_accueil.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/decor/ville_accueil/ville_accueil.glb" id="2_decor"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/sequence_portail.gd" id="3_sequence"]
+[ext_resource type="PackedScene" path="res://scenes/effets/portail/portail.tscn" id="4_portail"]
+
+[sub_resource type="BoxShape3D" id="Forme_sol"]
+size = Vector3(140, 1, 140)
+
+[sub_resource type="ProceduralSkyMaterial" id="Material_ciel"]
+resource_local_to_scene = true
+sky_top_color = Color(0.3, 0.48, 0.76, 1)
+sky_horizon_color = Color(0.7, 0.76, 0.84, 1)
+ground_bottom_color = Color(0.28, 0.25, 0.2, 1)
+ground_horizon_color = Color(0.66, 0.68, 0.66, 1)
+sun_angle_max = 25.0
+sun_curve = 0.1
+
+[sub_resource type="Sky" id="Sky_ciel"]
+resource_local_to_scene = true
+sky_material = SubResource("Material_ciel")
+
+[sub_resource type="Environment" id="Environment_ville"]
+resource_local_to_scene = true
+background_mode = 2
+sky = SubResource("Sky_ciel")
+ambient_light_source = 3
+ambient_light_color = Color(0.9, 0.85, 0.78, 1)
+ambient_light_sky_contribution = 0.35
+ambient_light_energy = 0.55
+tonemap_mode = 2
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.6
+glow_enabled = true
+glow_intensity = 0.35
+glow_bloom = 0.03
+fog_enabled = true
+fog_light_color = Color(0.72, 0.77, 0.84, 1)
+fog_density = 0.0025
+fog_aerial_perspective = 0.4
+fog_sky_affect = 0.15
+adjustment_enabled = true
+
+[sub_resource type="CylinderShape3D" id="Forme_declencheur"]
+height = 4.0
+radius = 6.8
+
+[sub_resource type="Gradient" id="Gradient_feuilles"]
+offsets = PackedFloat32Array(0, 0.33, 0.66, 1)
+colors = PackedColorArray(0.32, 0.42, 0.18, 1, 0.52, 0.42, 0.2, 1, 0.42, 0.28, 0.14, 1, 0.7, 0.62, 0.45, 1)
+
+[sub_resource type="GradientTexture1D" id="Texture_feuilles"]
+gradient = SubResource("Gradient_feuilles")
+
+[sub_resource type="Gradient" id="Gradient_apparition"]
+offsets = PackedFloat32Array(0, 0.12, 0.85, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="Texture_apparition"]
+gradient = SubResource("Gradient_apparition")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_vent"]
+emission_shape = 3
+emission_box_extents = Vector3(18, 1.5, 18)
+direction = Vector3(1, 0.15, -0.3)
+spread = 25.0
+initial_velocity_min = 3.0
+initial_velocity_max = 6.5
+angular_velocity_min = -360.0
+angular_velocity_max = 360.0
+gravity = Vector3(0, -0.4, 0)
+angle_min = -180.0
+angle_max = 180.0
+scale_min = 0.6
+scale_max = 1.4
+color_ramp = SubResource("Texture_apparition")
+color_initial_ramp = SubResource("Texture_feuilles")
+turbulence_enabled = true
+turbulence_noise_strength = 1.6
+turbulence_noise_scale = 4.0
+
+[sub_resource type="StandardMaterial3D" id="Material_feuille"]
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+roughness = 0.9
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="Mesh_feuille"]
+material = SubResource("Material_feuille")
+size = Vector2(0.12, 0.08)
+
+[sub_resource type="Gradient" id="Gradient_poussiere"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(0.62, 0.56, 0.46, 0, 0.62, 0.56, 0.46, 0.09, 0.62, 0.56, 0.46, 0.07, 0.62, 0.56, 0.46, 0)
+
+[sub_resource type="GradientTexture1D" id="Texture_poussiere"]
+gradient = SubResource("Gradient_poussiere")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_poussiere"]
+emission_shape = 3
+emission_box_extents = Vector3(16, 0.3, 16)
+direction = Vector3(1, 0.2, -0.2)
+spread = 40.0
+initial_velocity_min = 1.0
+initial_velocity_max = 2.5
+gravity = Vector3(0, 0.05, 0)
+scale_min = 0.7
+scale_max = 1.6
+color_ramp = SubResource("Texture_poussiere")
+turbulence_enabled = true
+turbulence_noise_strength = 0.8
+
+[sub_resource type="Gradient" id="Gradient_tache"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_tache"]
+gradient = SubResource("Gradient_tache")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Material_poussiere"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("Texture_tache")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="Mesh_poussiere"]
+material = SubResource("Material_poussiere")
+size = Vector2(0.9, 0.9)
+
+[node name="VilleAccueil" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Decor" parent="." instance=ExtResource("2_decor")]
+
+[node name="Sol" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="Sol"]
+shape = SubResource("Forme_sol")
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.72, -0.8, 0)
+light_color = Color(1, 0.92, 0.78, 1)
+light_energy = 2.1
+light_angular_distance = 0.8
+shadow_enabled = true
+shadow_blur = 1.2
+directional_shadow_max_distance = 90.0
+
+[node name="Environnement" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_ville")
+
+[node name="DepartHeros" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 25)
+
+[node name="Armurier" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.5, 0, 1)
+
+[node name="Ecurie" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 0, -4)
+
+[node name="SequencePortail" type="Node3D" parent="."]
+script = ExtResource("3_sequence")
+
+[node name="Declencheur" type="Area3D" parent="SequencePortail"]
+collision_layer = 64
+collision_mask = 2
+monitorable = false
+
+[node name="Collision" type="CollisionShape3D" parent="SequencePortail/Declencheur"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+shape = SubResource("Forme_declencheur")
+
+[node name="Portail" parent="SequencePortail" instance=ExtResource("4_portail")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+rayon = 2.0
+couleur = Color(0.372549, 0.784314, 1, 1)
+est_ouvert = false
+force_lumiere = 6.0
+portee_lumiere = 6.0
+
+[node name="Aimant" type="GPUParticlesAttractorSphere3D" parent="SequencePortail/Portail"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
+strength = 0.0
+attenuation = 0.7
+radius = 18.0
+
+[node name="Vent" type="GPUParticles3D" parent="SequencePortail"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 4)
+cast_shadow = 0
+emitting = false
+amount = 260
+lifetime = 4.0
+visibility_aabb = AABB(-30, -5, -30, 60, 15, 60)
+process_material = SubResource("Process_vent")
+draw_pass_1 = SubResource("Mesh_feuille")
+
+[node name="Poussiere" type="GPUParticles3D" parent="SequencePortail"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 3)
+cast_shadow = 0
+emitting = false
+amount = 110
+lifetime = 3.0
+visibility_aabb = AABB(-30, -5, -30, 60, 15, 60)
+process_material = SubResource("Process_poussiere")
+draw_pass_1 = SubResource("Mesh_poussiere")

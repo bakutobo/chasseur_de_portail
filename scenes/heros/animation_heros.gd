@@ -295,6 +295,32 @@ func jouer_releve() -> void:
 	_lancer_geste(&"ual2/LayToIdle", 1.0, 1.2)
 
 
+## Une force l'emporte (le portail l'aspire) : il n'a plus pied, bras et
+## jambes ballants. Il reste ainsi jusqu'à `reprendre()`.
+func jouer_emporte() -> void:
+	etat = Etat.KO
+	_finir_le_fourreau()
+	_joueur.play(&"Jump", 0.25)
+	_joueur.speed_scale = 0.5
+
+
+## Une force le tire en arrière : penché en avant, il pousse contre elle.
+## Il reste ainsi jusqu'à `reprendre()` ou `jouer_emporte()`.
+func jouer_resiste() -> void:
+	etat = Etat.KO
+	_finir_le_fourreau()
+	_joueur.get_animation(&"Push").loop_mode = Animation.LOOP_LINEAR
+	_joueur.play(&"Push", 0.2)
+	_joueur.speed_scale = 1.5
+
+
+## Après une cinématique : il reprend ses gestes normaux.
+func reprendre() -> void:
+	etat = Etat.DEPLACEMENT
+	_joueur.speed_scale = 1.0
+	_deplacement_local = Vector3.ZERO
+
+
 func jouer_repos() -> void:
 	if _joueur == null or etat == Etat.KO:
 		return

@@ -29,6 +29,7 @@ const VOLUME_DES_BRUITAGES: float = -6.0
 const DUREE_DU_FONDU: float = 1.5
 ## Quelle musique pour quelle zone (le nom du premier nœud de la zone).
 const MUSIQUES: Dictionary = {
+	"VilleAccueil": "cour",
 	"SalleTest": "cour",
 	"AreneTest": "combat",
 	"DonjonVille": "donjon",

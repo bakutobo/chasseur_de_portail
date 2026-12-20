@@ -142,6 +142,10 @@ var est_intouchable: bool = false
 var est_en_esquive: bool = false
 ## Vrai quand le héros court.
 var est_en_sprint: bool = false
+## Vrai pendant une cinématique (le portail de la ville l'aspire...) : le héros
+## ne lit plus les commandes, ne tombe plus, et c'est la cinématique qui le
+## déplace en changeant sa position. Voir `commencer_cinematique()`.
+var est_en_cinematique: bool = false
 
 var _angle_horizontal: float = 0.0
 var _angle_vertical: float = ANGLE_CAMERA_DEPART
@@ -243,6 +247,9 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if est_en_cinematique:
+		_mettre_a_jour_camera()
+		return
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
 	_suivre_la_cible(delta)
@@ -360,6 +367,53 @@ func etre_tire_vers(point: Vector3, duree: float) -> void:
 	if not trajet.is_zero_approx():
 		_angle_modele = atan2(-trajet.x, -trajet.z)
 		_modele.rotation.y = _angle_modele
+
+
+## Une cinématique prend la main : le héros s'arrête, rien ne le touche, il
+## ne lit plus les commandes. La cinématique le déplace elle-même
+## (`global_position`), tourne son corps (`tourner_le_corps`) et la caméra
+## (`regarder_vers`). `emporte` : il n'a plus pied, bras et jambes ballants.
+func commencer_cinematique(emporte: bool = false) -> void:
+	immobiliser()
+	est_en_cinematique = true
+	est_intouchable = true
+	if emporte:
+		_animation.jouer_emporte()
+
+
+## Pendant la cinématique : il résiste, penché en avant, à ce qui le tire.
+func resister() -> void:
+	_animation.jouer_resiste()
+
+
+## Le héros perd pied pendant la cinématique (le portail le soulève).
+func etre_emporte() -> void:
+	_animation.jouer_emporte()
+
+
+## Le héros reprend la main. Il retombe normalement s'il est en l'air.
+func finir_cinematique() -> void:
+	est_en_cinematique = false
+	est_intouchable = false
+	velocity = Vector3.ZERO
+	_modele.rotation = Vector3(0.0, _angle_modele, 0.0)
+	_animation.reprendre()
+
+
+## Pendant une cinématique : tourne le corps du héros (en radians, autour
+## des axes X, Y, Z), par exemple pour le faire tournoyer.
+func tourner_le_corps(rotation_du_corps: Vector3) -> void:
+	_modele.rotation = rotation_du_corps
+	_angle_modele = rotation_du_corps.y
+
+
+## Pendant une cinématique : la caméra se tourne vers `point`. `part` : de
+## combien elle s'en rapproche à cette image (1 = d'un coup).
+func regarder_vers(point: Vector3, part: float) -> void:
+	var vers_point: Vector3 = point - _pivot_camera.global_position
+	if Vector2(vers_point.x, vers_point.z).length() < 0.3:
+		return
+	_angle_horizontal = lerp_angle(_angle_horizontal, atan2(-vers_point.x, -vers_point.z), part)
 
 
 ## Un coup arrive sur le héros. Trois cas, dans cet ordre :
