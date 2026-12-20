@@ -18,6 +18,7 @@ chasseur_de_portail/
 │   ├── zones/             Un sous-dossier par zone (ville_accueil, chateau, salle_test, arene_test, donjon_ville) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
+│   ├── objets/            Les objets du monde : fruits de pouvoir, marchands (`marchand/`)
 │   └── effets/            Traînées de coup, étincelles, onde de lame, zone de danger, chiffres et mots volants, image du portail, flammes
 ├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus, bandes de cinéma)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
@@ -151,7 +152,7 @@ On ne teste jamais une touche directement dans le code. On teste une **action**,
 
 Pourquoi : le même code marche au clavier et à la manette, et on peut changer une touche sans toucher au code.
 
-Les premières actions : `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `regarder_gauche`, `regarder_droite`, `regarder_haut`, `regarder_bas` (caméra à la manette ; à la souris, la caméra suit le mouvement directement), `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`, `equiper_poings`, `equiper_dague`, `equiper_katana`, `equiper_lance`, `equiper_arme_precedente`, `equiper_arme_suivante`.
+Les premières actions : `interagir` (G, manette : haut de la croix ; parler à un marchand), `boire_potion` (C, manette : bas de la croix), `bouger_gauche`, `bouger_droite`, `bouger_avant`, `bouger_arriere`, `regarder_gauche`, `regarder_droite`, `regarder_haut`, `regarder_bas` (caméra à la manette ; à la souris, la caméra suit le mouvement directement), `sauter`, `esquiver`, `sprinter`, `attaquer`, `contrer`, `equiper_poings`, `equiper_dague`, `equiper_katana`, `equiper_lance`, `equiper_arme_precedente`, `equiper_arme_suivante`.
 
 Pour ZQSD, on choisit des touches « physiques » : c'est la position de la touche qui compte, donc ça marche aussi sur un clavier QWERTY.
 
@@ -528,4 +529,29 @@ Les plans de caméra sont dans `PLANS` : un départ, une arrivée, un regard (`n
 `boss.gd` a trois fonctions pour les cinématiques : `attendre_en_coulisse()` (intouchable, immobile), `jouer_un_geste(nom, duree)`, `commencer_le_combat()`.
 
 **La musique du boss :** `Sons.MUSIQUES_DE_BOSS` donne à chaque boss sa musique (`boss_chevalier`), jouée si le fichier `assets/musique/boss_chevalier.ogg` (ou `.mp3`) existe ; sinon, c'est la musique de combat. Les sons de la scène (`porte_claque`, `torche_eteinte`, `onde_neant`, `feu_violet`, `herse`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_du_chateau`).
+
+## 17. L'or, les potions et les marchands
+
+### L'or
+
+Chaque créature a un réglage `or_lache` dans sa scène (`creature.gd`), repris du cahier des charges V33 : Rôdeur et Ombre 3, Mage 5, Colosse 12, le Chevalier du Néant 150. Une élite en lâche trois fois plus. Quand une créature meurt, `Partie` (qui écoute déjà `ennemi_tue` pour l'XP) ajoute l'or et annonce :
+
+| Signal (`Evenements`) | Qui écoute |
+| --- | --- |
+| `or_change(total, gain)` | `ui/bourse/` : la bourse en haut à droite (pièce, total, gain qui s'efface) |
+| `or_lache(quantite, position)` | `RetoursCombat` : « +3 or » doré au-dessus de la créature |
+| `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 6 [C] ») |
+
+Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). **Il n'y a pas encore de sauvegarde** : l'or et les achats repartent de zéro au lancement du jeu.
+
+La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
+
+### Les marchands
+
+`scenes/objets/marchand/marchand.gd` (`Marchand`, un `Area3D`) se pose comme enfant d'un habitant de la ville. Quand le héros s'approche (4,2 m), « [G] Parler à l'armurier » apparaît au-dessus de lui ; la touche `interagir` ouvre :
+
+- pour l'**armurier** : la boutique, `ui/boutique/boutique.gd` (`Boutique`). Elle met le jeu en pause et se pilote à la souris, au clavier ou à la manette. Elle vend les paliers de l'épée et les potions ; les autres armes y sont grisées (« Bientôt ») en attendant leurs gestes ;
+- pour le **palefrenier** : une bulle avec sa `replique` (« Les chevaux ne sont pas encore prêts... ») ; la monture sera une étape à part.
+
+L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. Les petites images de l'interface (pièce, fiole, épée) sont dessinées par le calcul : `ui/bourse/icone.gd`. Les sons (`achat`, `forge_epee`, `refus`, `potion`, `bonjour_marchand`) viennent de `fabriquer_sons.py` (`fabriquer_les_sons_des_marchands`).
 
