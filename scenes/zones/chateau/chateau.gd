@@ -24,32 +24,79 @@ const RODEUR: PackedScene = preload("res://scenes/ennemis/rodeur/rodeur.tscn")
 const OMBRE_RAPIDE: PackedScene = preload("res://scenes/ennemis/ombre_rapide/ombre_rapide.tscn")
 const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn")
 const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_neant.tscn")
+const GARDE: PackedScene = preload("res://scenes/ennemis/garde_maudite/garde_maudite.tscn")
 const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
 const ZONE_DE_RETOUR: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"
 
 ## Les salles de combat. Pour chacune : son nom, le seuil (une bande
 ## invisible : quand le héros la franchit, la salle se ferme), les herses
-## [centre au sol, largeur, hauteur], les deux portails des créatures,
-## l'endroit de l'annonce, et les créatures (cahier des charges : de plus en
-## plus nombreuses, Mages dès la salle 2, Colosses dès la salle 3).
+## [centre au sol, largeur, hauteur], l'endroit de l'annonce, et les
+## APPARITIONS : comment les ennemis entrent en scène, sans portail (voir
+## `apparitions.gd`) :
+##   - STATUE   un garde maudit figé sur son socle s'éveille (`point` : le
+##              dessus du socle, `regard` : vers où il descend) ;
+##   - SAUT     des créatures sautent de `depart` (balcon, rempart) à `arrivee` ;
+##   - FISSURE  des créatures sortent d'une fissure de cristal (`point`, dans
+##              le mur) vers `sortie` ;
+##   - TOMBEAU  le couvercle d'un tombeau (`couvercle`, un objet du décor)
+##              tombe et une créature en sort vers `sortie`.
+## Cahier des charges : de plus en plus nombreuses, Mages dès la salle 2,
+## Colosses dès la salle 3.
 var SALLES: Array[Dictionary] = [
 	{"nom": "La cour", "seuil": Vector3(0, 2, -5), "taille_seuil": Vector3(30, 4, 1),
 		"herses": [[Vector3(0, 0, -0.3), 6.2, 7.5], [Vector3(0, 0, -29.9), 6.2, 7.5]],
-		"portails": [Vector3(-6, 0, -25), Vector3(6, 0, -25)], "annonce": Vector3(0, 7, -15),
-		"creatures": {RODEUR: 3, OMBRE_RAPIDE: 2}},
+		"annonce": Vector3(0, 7, -15),
+		"apparitions": [
+			_statue(Vector3(-14.6, 0.5, -7), Vector3.RIGHT), _statue(Vector3(-14.6, 0.5, -19), Vector3.RIGHT),
+			_statue(Vector3(14.6, 0.5, -11), Vector3.LEFT), _statue(Vector3(14.6, 0.5, -23), Vector3.LEFT),
+			{"sorte": Apparitions.Sorte.SAUT, "scenes": [RODEUR], "depart": Vector3(-15.2, 11.3, -14),
+				"arrivee": Vector3(-10.5, 0, -14)},
+			{"sorte": Apparitions.Sorte.SAUT, "scenes": [RODEUR], "depart": Vector3(15.2, 11.3, -26),
+				"arrivee": Vector3(10.5, 0, -26)},
+		]},
 	{"nom": "Le grand hall", "seuil": Vector3(0, 2, -36), "taille_seuil": Vector3(26, 4, 1),
 		"herses": [[Vector3(0, 0, -32.1), 6.2, 7.5], [Vector3(0, 6.4, -66.1), 6.2, 6.0]],
-		"portails": [Vector3(-5, 0, -46), Vector3(5, 0, -46)], "annonce": Vector3(0, 9, -42),
-		"creatures": {RODEUR: 3, OMBRE_RAPIDE: 2, MAGE_NEANT: 2}},
+		"annonce": Vector3(0, 9, -42),
+		"apparitions": [
+			_statue(Vector3(-11.8, 0.5, -39), Vector3.RIGHT), _statue(Vector3(11.8, 0.5, -39), Vector3.LEFT),
+			_statue(Vector3(-11.8, 0.5, -59), Vector3.RIGHT), _statue(Vector3(11.8, 0.5, -59), Vector3.LEFT),
+			{"sorte": Apparitions.Sorte.SAUT, "scenes": [OMBRE_RAPIDE, MAGE_NEANT],
+				"depart": Vector3(-9.6, 6.4, -45), "arrivee": Vector3(-5.5, 0, -45)},
+			{"sorte": Apparitions.Sorte.SAUT, "scenes": [OMBRE_RAPIDE, MAGE_NEANT],
+				"depart": Vector3(9.6, 6.4, -53), "arrivee": Vector3(5.5, 0, -53)},
+		]},
 	{"nom": "La galerie", "seuil": Vector3(0, 8.4, -72), "taille_seuil": Vector3(14, 4, 1),
 		"herses": [[Vector3(0, 6.4, -68.1), 6.2, 6.0], [Vector3(0, 6.4, -93.5), 3.8, 4.6]],
-		"portails": [Vector3(-3, 6.4, -89), Vector3(3, 6.4, -89)], "annonce": Vector3(0, 13, -80),
-		"creatures": {RODEUR: 3, OMBRE_RAPIDE: 2, MAGE_NEANT: 2, COLOSSE: 1}},
+		"annonce": Vector3(0, 13, -80),
+		"apparitions": [
+			{"sorte": Apparitions.Sorte.FISSURE, "scenes": [RODEUR, OMBRE_RAPIDE, MAGE_NEANT, RODEUR],
+				"point": Vector3(-7.7, 6.4, -81), "sortie": Vector3(-4.2, 6.4, -81)},
+			{"sorte": Apparitions.Sorte.FISSURE, "scenes": [COLOSSE, RODEUR, OMBRE_RAPIDE, MAGE_NEANT],
+				"point": Vector3(7.7, 6.4, -81), "sortie": Vector3(4.2, 6.4, -81)},
+		]},
 	{"nom": "La crypte", "seuil": Vector3(0, -1, -110), "taille_seuil": Vector3(18, 4, 1),
 		"herses": [[Vector3(0, -3, -106.1), 3.8, 4.0], [Vector3(0, -3, -127.9), 6.2, 5.0]],
-		"portails": [Vector3(-4, -3, -123), Vector3(4, -3, -123)], "annonce": Vector3(0, 1.8, -116),
-		"creatures": {RODEUR: 3, OMBRE_RAPIDE: 3, MAGE_NEANT: 2, COLOSSE: 1}},
+		"annonce": Vector3(0, 1.8, -116),
+		"apparitions": [
+			{"sorte": Apparitions.Sorte.TOMBEAU, "scenes": [GARDE], "couvercle": "Couvercle_G110",
+				"sortie": Vector3(-5.0, -3, -110)},
+			{"sorte": Apparitions.Sorte.TOMBEAU, "scenes": [RODEUR], "couvercle": "Couvercle_D110",
+				"sortie": Vector3(5.0, -3, -110)},
+			{"sorte": Apparitions.Sorte.TOMBEAU, "scenes": [RODEUR], "couvercle": "Couvercle_G124",
+				"sortie": Vector3(-5.0, -3, -124)},
+			{"sorte": Apparitions.Sorte.TOMBEAU, "scenes": [GARDE], "couvercle": "Couvercle_D124",
+				"sortie": Vector3(5.0, -3, -124)},
+			{"sorte": Apparitions.Sorte.FISSURE, "scenes": [OMBRE_RAPIDE, MAGE_NEANT],
+				"point": Vector3(-9.3, -3, -118), "sortie": Vector3(-6.2, -3, -118)},
+			{"sorte": Apparitions.Sorte.FISSURE, "scenes": [COLOSSE, OMBRE_RAPIDE],
+				"point": Vector3(8.9, -3, -125), "sortie": Vector3(5.8, -3, -125)},
+		]},
 ]
+
+
+# Une statue de garde maudit sur son socle.
+static func _statue(point: Vector3, regard: Vector3) -> Dictionary:
+	return {"sorte": Apparitions.Sorte.STATUE, "scene": GARDE, "point": point, "regard": regard}
 
 ## La salle du trône : la bande qui lance l'entrée du boss.
 const SEUIL_DU_TRONE: Vector3 = Vector3(0, 2, -147)
@@ -188,7 +235,7 @@ func _creer_les_salles() -> void:
 	for i: int in SALLES.size():
 		var fiche: Dictionary = SALLES[i]
 		var liste: Array[PackedScene] = []
-		var composition: Dictionary = fiche["creatures"]
+		var composition: Dictionary = fiche.get("creatures", {})
 		for scene: PackedScene in composition:
 			for n: int in composition[scene]:
 				liste.append(scene)

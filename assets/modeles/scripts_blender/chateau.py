@@ -602,11 +602,15 @@ def gravats(x, y, rayon=1.5, n=14, z=0.0):
                   rx=random.uniform(-25, 25), biseau=0.04)
 
 
-def armure(x, y, z, angle, sur_socle=True):
-    """Une armure vide sur son socle, une épée plantée devant elle."""
+def armure(x, y, z, angle, sur_socle=True, vide=False):
+    """Une armure vide sur son socle, une épée plantée devant elle.
+    `vide` : le socle seul. Un garde maudit l'attend dans le jeu (voir
+    apparitions.gd) : c'est lui qui se tient dessus."""
     if sur_socle:
         boite((x, y, z + 0.25), (0.9, 0.9, 0.5), "PierreSombre", biseau=0.05, solide=True)
         z += 0.5
+    if vide:
+        return
     rot = Matrix.Rotation(math.radians(angle), 4, 'Z')
 
     def p(dx, dy, dz):
@@ -652,18 +656,32 @@ def chaise(x, y, angle, renversee=False):
     boite((x, y, z + 0.8), (0.5, 0.06, 0.7), "Bois", rz=angle, rx=rx)
 
 
-def sarcophage(x, y, z, angle, ouvert=False):
+def sarcophage(x, y, z, angle, ouvert=False, nom=None):
+    """Un tombeau. `nom` : son couvercle est un objet à part, qu'une créature
+    pourra pousser dans le jeu (son origine est au milieu du couvercle)."""
+    global LIEU
     rot = Matrix.Rotation(math.radians(angle), 4, 'Z')
     boite((x, y, z + 0.45), (2.3, 1.0, 0.9), "PierreMur", rz=angle, biseau=0.06, solide=True)
     if ouvert:
         p = Vector((x, y, z)) + rot @ Vector((0.4, 0.7, 0.25))
         boite(p, (2.4, 1.1, 0.25), "PierreSombre", rz=angle + 12, rx=8, biseau=0.06)
-    else:
-        boite((x, y, z + 1.0), (2.4, 1.1, 0.22), "PierreSombre", rz=angle, biseau=0.06)
-        # Le gisant : un chevalier de pierre couché sur le couvercle.
-        p = Vector((x, y, z + 1.2))
-        caillou(p + rot @ Vector((-0.8, 0, 0.1)), (0.16, 0.15, 0.13), "PierreMur", bosses=0.0, finesse=2)
-        boite(p + rot @ Vector((0.1, 0, 0.08)), (1.4, 0.45, 0.16), "PierreMur", rz=angle, biseau=0.05)
+        return
+    garde = LIEU
+    if nom is not None:
+        PIECES["Couvercle"] = []
+        LIEU = "Couvercle"
+    boite((x, y, z + 1.0), (2.4, 1.1, 0.22), "PierreSombre", rz=angle, biseau=0.06)
+    # Le gisant : un chevalier de pierre couché sur le couvercle.
+    p = Vector((x, y, z + 1.2))
+    caillou(p + rot @ Vector((-0.8, 0, 0.1)), (0.16, 0.15, 0.13), "PierreMur", bosses=0.0, finesse=2)
+    boite(p + rot @ Vector((0.1, 0, 0.08)), (1.4, 0.45, 0.16), "PierreMur", rz=angle, biseau=0.05)
+    if nom is not None:
+        couvercle = reunir(PIECES.pop("Couvercle"), nom)
+        centre = Vector((x, y, z + 1.0))
+        couvercle.data.transform(Matrix.Translation(-centre))
+        couvercle.location = centre
+        REPERES.append(couvercle)
+        LIEU = garde
 
 
 def os_et_cranes(x, y, z, n=6):
@@ -927,6 +945,9 @@ def la_cour():
         lierre(-15.9, y, 0, 4.0, 8.0, (1, 0))
         lierre(15.9, y + 4, 0, 3.0, 6.0, (-1, 0))
     gravats(13.0, 26.0, 2.0, 18)
+    # Les socles des gardes, le long des remparts.
+    for x, y in ((-14.6, 7.0), (-14.6, 19.0), (14.6, 11.0), (14.6, 23.0)):
+        armure(x, y, 0.0, 90 if x < 0 else -90, vide=True)
     gravats(-10.0, 27.0, 1.5, 12)
     # Des feux de garde : deux braseros devant le donjon, des torches aux murs.
     brasero(-5.0, 27.5)
@@ -980,7 +1001,7 @@ def le_hall():
         sol(cote * 8.2 if cote > 0 else -14, 14 if cote > 0 else cote * 8.2, 34, 62, 6.4, "Dalles", 0.6)
         balustrade((cote * 8.3, 34), (cote * 8.3, 61.6), 6.4)
         for y in (37, 47, 57):
-            armure(cote * 11.8, y + 2.0, 0.0, 90 * cote)
+            armure(cote * 11.8, y + 2.0, 0.0, 90 * cote, vide=(y != 47))
             banniere(cote * 13.0, y, 13.0, 4.5, 1.6, (-cote, 0), "TissuRouge" if y != 47 else "TissuNoir")
         for y in (39, 51):
             torche_murale(cote * 13.0, y, 3.2, (-cote, 0))
@@ -1034,8 +1055,11 @@ def la_galerie():
             else:
                 fenetre_haute(7.0, y, 9.4, 2.0, 4.4, (-1, 0), rayon_de_lune=False)
         for y in (75, 81, 87):
-            armure(cote * 5.8, y, 6.4, 90 * cote)
+            if y != 81:
+                armure(cote * 5.8, y, 6.4, 90 * cote)
             banniere(cote * 6.85, y, 14.6, 3.6, 1.3, (-cote, 0), "TissuRouge" if (y + cote) % 2 else "TissuNoir")
+        # Une fissure de cristal dans le mur : les créatures en sortent.
+        cristaux(cote * 7.35, 81.0, 7.2, (-cote, 0, 0.15), 1.1)
         # Des tableaux aux toiles crevées.
         for y in (70.0, 93.0):
             boite((cote * 6.9, y, 10.5), (0.15, 2.2, 2.8), "Or", biseau=0.03)
@@ -1161,7 +1185,8 @@ def la_crypte():
             boite((cote * 9.15, y + 2, z + 1.6), (0.3, 1.6, 1.2), "Charbon", biseau=0.0)
             os_et_cranes(cote * 8.9, y + 2, z + 1.05, 4)
         for y in (110, 117, 124):
-            sarcophage(cote * 7.4, y, z, 90, ouvert=(y == 117))
+            sarcophage(cote * 7.4, y, z, 90, ouvert=(y == 117),
+                       nom=None if y == 117 else "Couvercle_%s%d" % ("G" if cote < 0 else "D", y))
             bougies(cote * 7.4 + cote * 0.2, y - 1.6, z, 5)
     mur((-10, 105), (10, 105), z, 2.6, 1.6, [(10, 3.6, 4.0, True)])
     # Le fond : le couloir qui remonte vers la salle du trône.

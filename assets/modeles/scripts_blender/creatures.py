@@ -700,6 +700,68 @@ def faire_le_boss(corps, squelette):
     boss_cape(squelette)
 
 
+# --- La garde maudite ------------------------------------------------------
+# Les gardes du château, morts en armure. Le Néant les a réveillés : il n'y a
+# plus personne dans le fer rouillé, seulement une lueur violette dans la
+# fente du heaume. Ils sont faits avec les pièces du boss, en plus modeste :
+# pas de couronne ni de cape, du fer rouillé, une épée à une main.
+
+def garde_tete():
+    tete = "DEF-head"
+    profil(tete, [((0, 0.012, 1.580), 0.108, 0.124), ((0, 0.012, 1.700), 0.116, 0.130),
+                  ((0, 0.012, 1.790), 0.100, 0.114), ((0, 0.012, 1.840), 0.050, 0.060)],
+           "Rouille", cotes=16)
+    # La fente du heaume : la seule chose vivante.
+    boite(tete, (0, -0.120, 1.715), (0.120, 0.012, 0.016), "Braise", biseau=0.003)
+    boite(tete, (0, -0.122, 1.650), (0.012, 0.012, 0.100), "Braise", biseau=0.003)
+    boite(tete, (0, -0.116, 1.685), (0.056, 0.020, 0.200), "AcierSombre", biseau=0.008)
+    # Une crête de fer cabossée sur le dessus.
+    boite(tete, (0, 0.012, 1.840), (0.020, 0.200, 0.050), "AcierSombre", biseau=0.006)
+
+
+def garde_epee():
+    main = "DEF-hand.R"
+    x, z = POING_X, POING_Z
+    tube(main, (x, 0.140, z), (x, -0.090, z), 0.020, 0.020, "CuirSombre", cotes=10, lisse=True)
+    coque(main, (x, 0.160, z), (0.036, 0.040, 0.036), "Rouille")
+    boite(main, (x, -0.105, z), (0.032, 0.036, 0.260), "Rouille", biseau=0.010)
+    boite(main, (x, -0.500, z), (0.016, 0.760, 0.062), "AcierSombre", biseau=0.005)
+    boite(main, (x, -0.500, z), (0.020, 0.700, 0.014), "Rouille", biseau=0.004)
+
+
+def faire_la_garde(corps, squelette):
+    colorier_le_corps(corps, ["Maille", "Noir"],
+                      lambda nom_de_l_os, est_une_articulation:
+                      "Noir" if est_une_articulation else "Maille")
+    debut = len(PIECES)
+    garde_tete()
+    boss_torse()
+    boss_bras()
+    boss_jambes()
+    garde_epee()
+    # Le même fer que le boss, mais rouillé et terni.
+    from atelier import MATERIAUX
+    remplace = {"AcierNeant": "Rouille", "OrTerni": "AcierSombre", "CristalVif": "Braise",
+                "TissuSombre": "Haillons"}
+    for piece in PIECES[debut:]:
+        for i, materiau in enumerate(piece.data.materials):
+            if materiau is not None and materiau.name in remplace:
+                piece.data.materials[i] = MATERIAUX[remplace[materiau.name]]
+
+
+GESTES_GARDE = [
+    ("repos-loop", 1, "Sword_Idle", 0, 40),
+    ("marche-loop", 2, "Zombie_Walk_Fwd_Loop", 0, 17),
+    ("preparation", 1, "Sword_Attack", 0, 9),
+    ("attaque", 1, "Sword_Attack", 9, 37),
+    ("touche", 1, "Hit_Chest", 0, 8),
+    ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
+    ("mort", 1, "Death01", 0, 57),
+    # Il se réveille : il se redresse d'un coup, comme on sort d'un long sommeil.
+    ("apparition", 2, "Idle_Rail_Call", 0, 30),
+]
+
+
 # Le boss a plus de gestes que les autres : un par attaque (voir
 # `scenes/ennemis/chevalier_neant/chevalier_neant.gd`).
 GESTES_BOSS = [
@@ -751,6 +813,7 @@ CREATURES = {
     "colosse": (faire_le_colosse, GESTES_COLOSSE, vues(8, 3)),
     "mage_neant": (faire_le_mage, GESTES_MAGE, vues(8, 4)),
     "chevalier_neant": (faire_le_boss, GESTES_BOSS, vues(6, 3)),
+    "garde_maudite": (faire_la_garde, GESTES_GARDE, vues(6, 3)),
 }
 
 

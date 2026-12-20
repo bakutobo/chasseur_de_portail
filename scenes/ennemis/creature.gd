@@ -202,6 +202,27 @@ func apparaitre(direction: Vector3) -> void:
 	grandir.tween_property(_modele, "scale", Vector3.ONE * _taille, DUREE_APPARITION * 0.8)
 
 
+## Comme `apparaitre`, mais sans sortir d'un portail : elle est déjà là
+## (une statue qui s'éveille, un saut depuis un balcon...). Elle joue son
+## geste d'apparition à sa vraie taille, puis se bat.
+func reveiller(direction: Vector3) -> void:
+	_direction_sortie = _a_plat(direction)
+	if not _direction_sortie.is_zero_approx():
+		_direction_sortie = _direction_sortie.normalized()
+		rotation.y = atan2(-_direction_sortie.x, -_direction_sortie.z)
+	_changer_etat(Etat.APPARITION)
+
+
+## Joue un geste du modèle tout de suite (pour une mise en scène).
+func jouer_un_geste_de_mise_en_scene(nom: StringName, vitesse_de_lecture: float = 1.0) -> void:
+	_jouer(nom, vitesse_de_lecture)
+
+
+## Fige la créature dans son geste (une statue) ou la remet en mouvement.
+func figer(est_figee: bool) -> void:
+	_animation.speed_scale = 0.0 if est_figee else 1.0
+
+
 ## Rend la créature plus solide et plus forte (salles suivantes d'un donjon, difficulté).
 ## À appeler après l'avoir ajoutée à la scène.
 func renforcer(facteur_vie: float, facteur_degats: float) -> void:

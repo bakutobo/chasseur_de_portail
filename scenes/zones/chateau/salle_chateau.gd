@@ -6,7 +6,10 @@ class_name SalleChateau
 ## fer qui tombent dans les portes, et la salle peut être n'importe où (au
 ## sol, à l'étage, dans la crypte) :
 ##   1. le héros franchit le seuil : les herses tombent derrière et devant lui ;
-##   2. deux portails font sortir les créatures ;
+##   2. les créatures entrent en scène : sans portail (statues qui
+##      s'éveillent, sauts depuis un balcon, fissures, tombeaux : voir
+##      `Apparitions`), ou, si la salle n'a pas d'« apparitions », par deux
+##      portails ;
 ##   3. quand toutes sont mortes, les herses remontent et le héros récupère
 ##      15 % de ses PV.
 ##
@@ -20,6 +23,12 @@ const PORTAIL: PackedScene = preload("res://scenes/ennemis/portail_creatures/por
 ## Le seuil : une bande en travers de la salle, haute de 4 m.
 const HAUTEUR_SEUIL: float = 4.0
 const DELAI_AVANT_VAGUE: float = 2.0
+## Entre deux créatures qui sortent du même endroit (secondes).
+const ECART_ENTRE_APPARITIONS: float = 1.3
+## Entre deux statues qui s'éveillent.
+const ECART_ENTRE_STATUES: float = 0.45
+## Chance qu'une créature soit une élite (cahier des charges : 6 %).
+const CHANCE_ELITE: float = 0.06
 ## À chaque nouvelle salle, +20 % de vie et +7 % de dégâts.
 const VIE_EN_PLUS_PAR_SALLE: float = 0.2
 const DEGATS_EN_PLUS_PAR_SALLE: float = 0.07
@@ -37,6 +46,10 @@ var creatures: Array[PackedScene] = []
 var _seuil: Dictionary = {}
 var _herses_a_poser: Array[Dictionary] = []
 var _portails_a_poser: Array[Vector3] = []
+var _apparitions: Array = []
+var _statues: Array[Creature] = []
+var _en_vie: int = 0
+var _a_venir: int = 0
 var _est_lancee: bool = false
 var _portails: Array[PortailCreatures] = []
 var _portails_finis: int = 0
@@ -54,7 +67,8 @@ func configurer(numero_salle: int, fiche: Dictionary, liste: Array[PackedScene])
 	for herse: Array in fiche["herses"]:
 		_herses_a_poser.append({"centre": herse[0], "largeur": herse[1], "hauteur": herse[2],
 				"angle": herse[3] if herse.size() > 3 else 0.0})
-	_portails_a_poser.assign(fiche["portails"])
+	_portails_a_poser.assign(fiche.get("portails", []))
+	_apparitions = fiche.get("apparitions", [])
 	_position_annonce = fiche["annonce"]
 
 
@@ -63,8 +77,11 @@ func _ready() -> void:
 	_fabriquer_seuil()
 	for herse: Dictionary in _herses_a_poser:
 		_herses.append(_fabriquer_herse(herse))
-	for position_portail: Vector3 in _portails_a_poser:
-		_fabriquer_portail(position_portail)
+	if _apparitions.is_empty():
+		for position_portail: Vector3 in _portails_a_poser:
+			_fabriquer_portail(position_portail)
+	else:
+		_poser_les_statues.call_deferred()
 	_annonce = Label3D.new()
 	_annonce.pixel_size = 0.016
 	_annonce.font_size = 72
@@ -78,8 +95,12 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _est_lancee and _portails_finis < _portails.size():
+	if not _est_lancee:
+		return
+	if _apparitions.is_empty() and _portails_finis < _portails.size():
 		_annonce.text = "%s\n%d à battre" % [nom, _restantes()]
+	elif not _apparitions.is_empty() and _en_vie + _a_venir > 0:
+		_annonce.text = "%s\n%d à battre" % [nom, _en_vie + _a_venir]
 
 
 func _restantes() -> int:
@@ -199,6 +220,9 @@ func _on_seuil_franchi(_corps: Node3D) -> void:
 	_baisser_les_herses()
 	_annonce.text = nom
 	await get_tree().create_timer(DELAI_AVANT_VAGUE).timeout
+	if not _apparitions.is_empty():
+		_lancer_les_apparitions()
+		return
 	var rang: int = numero - 1
 	var moitie: int = ceili(creatures.size() / 2.0)
 	var lots: Array = [creatures.slice(0, moitie), creatures.slice(moitie)]
@@ -231,3 +255,81 @@ func _terminer() -> void:
 	effacement.tween_interval(4.0)
 	effacement.tween_property(_annonce, "modulate:a", 0.0, 1.0)
 	salle_terminee.emit(numero)
+
+
+# --- Les apparitions sans portail ------------------------------------------
+
+# Les gardes attendent sur leurs socles dès le chargement : figés, comme des
+# armures de décor.
+func _poser_les_statues() -> void:
+	var zone: Node3D = get_parent() as Node3D
+	for fiche: Dictionary in _apparitions:
+		if fiche["sorte"] != Apparitions.Sorte.STATUE:
+			continue
+		var statue: Creature = Apparitions.poser_statue(zone, fiche["scene"], fiche["point"], fiche["regard"])
+		_preparer(statue)
+		_statues.append(statue)
+
+
+func _lancer_les_apparitions() -> void:
+	var zone: Node3D = get_parent() as Node3D
+	_a_venir = _statues.size()
+	for fiche: Dictionary in _apparitions:
+		if fiche["sorte"] != Apparitions.Sorte.STATUE:
+			_a_venir += (fiche["scenes"] as Array).size()
+	var delai: float = 0.0
+	for statue: Creature in _statues:
+		_plus_tard(delai, func() -> void:
+			if is_instance_valid(statue):
+				Apparitions.reveiller_statue(statue, _on_creature_arrivee))
+		delai += ECART_ENTRE_STATUES
+	for fiche: Dictionary in _apparitions:
+		var scenes: Array = fiche.get("scenes", [])
+		for i: int in scenes.size():
+			var scene: PackedScene = scenes[i]
+			_plus_tard(0.3 + i * ECART_ENTRE_APPARITIONS, func() -> void:
+				var creature: Creature = null
+				match fiche["sorte"]:
+					Apparitions.Sorte.SAUT:
+						creature = Apparitions.sauter(zone, scene, fiche["depart"], fiche["arrivee"],
+								_on_creature_arrivee)
+					Apparitions.Sorte.FISSURE:
+						creature = Apparitions.sortir_d_une_fissure(zone, scene, fiche["point"], fiche["sortie"],
+								_on_creature_arrivee)
+					Apparitions.Sorte.TOMBEAU:
+						var couvercle: Node3D = zone.get_node_or_null("Navigation/Decor/" + String(fiche["couvercle"]))
+						if couvercle == null or i > 0:
+							creature = Apparitions.sauter(zone, scene, fiche["sortie"] + Vector3.UP * 0.6,
+									fiche["sortie"], _on_creature_arrivee)
+						else:
+							creature = Apparitions.sortir_d_un_tombeau(zone, scene, couvercle, fiche["sortie"],
+									_on_creature_arrivee)
+				if creature != null:
+					_preparer(creature))
+
+
+# Plus forte de salle en salle, parfois une élite ; on la compte.
+func _preparer(creature: Creature) -> void:
+	var rang: int = numero - 1
+	creature.renforcer(1.0 + VIE_EN_PLUS_PAR_SALLE * rang, 1.0 + DEGATS_EN_PLUS_PAR_SALLE * rang)
+	if randf() < CHANCE_ELITE:
+		creature.devenir_elite()
+	creature.mort.connect(_on_creature_morte)
+
+
+func _on_creature_arrivee(_creature: Creature) -> void:
+	_a_venir -= 1
+	_en_vie += 1
+
+
+func _on_creature_morte() -> void:
+	_en_vie -= 1
+	if _en_vie <= 0 and _a_venir <= 0:
+		_terminer()
+
+
+func _plus_tard(delai: float, action: Callable) -> void:
+	var attente: Tween = create_tween()
+	attente.tween_interval(maxf(0.001, delai))
+	attente.tween_callback(action)
+
