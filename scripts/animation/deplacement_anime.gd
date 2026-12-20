@@ -46,6 +46,8 @@ const GESTES_SOURCES: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint"]
 ## Le nom sous lequel les allures sont rangées dans l'AnimationPlayer de la
 ## créature (on écrit alors « deplacement/allure_3 »).
 const BIBLIOTHEQUE: StringName = &"deplacement"
+## Les bibliothèques d'allures déjà fabriquées, une par sorte de créature.
+const DOSSIER_DES_ALLURES: String = "res://scripts/animation/allures"
 ## Deux allures voisines ont au plus cet écart de vitesse (1.25 = 25 %).
 const ECART_ENTRE_ALLURES: float = 1.25
 const IMAGES_PAR_SECONDE: float = 30.0
@@ -105,25 +107,50 @@ var _animation: AnimationPlayer = null
 var _squelette: Skeleton3D = null
 var _noms: Array[StringName] = []
 var _allure: int = -1
+# La vitesse et la durée de chaque allure (rangées avec la bibliothèque).
+var _vitesses: Array[float] = []
+var _durees: Array[float] = []
 var _vitesse_actuelle: float = 0.0
 
 
 ## Prépare le déplacement d'une créature. `bras_armes` : les bras qui tiennent
 ## une arme, par exemple ["R"]. `geste_de_tenue` : le geste où ces bras ont
 ## la bonne pose (sa première image est prise).
-static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_tenue: StringName = &"repos") -> DeplacementAnime:
+static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_tenue: StringName = &"repos",
+		sauver: bool = false) -> DeplacementAnime:
 	var deplacement: DeplacementAnime = DeplacementAnime.new()
 	deplacement._animation = animation
 	deplacement._squelette = animation.get_node(animation.root_node).find_children("*", "Skeleton3D", true, false)[0]
-	var cle: String = "%d|%s|%s" % [animation.get_animation_library(&"").get_instance_id(),
-			",".join(bras_armes), geste_de_tenue]
-	if not _bibliotheques.has(cle):
-		_bibliotheques[cle] = _fabriquer_la_bibliotheque(animation, deplacement._squelette, bras_armes, geste_de_tenue)
+	var fichier: String = _fichier_de_la_bibliotheque(animation, bras_armes, geste_de_tenue)
+	if not _bibliotheques.has(fichier):
+		if not sauver and ResourceLoader.exists(fichier):
+			# Déjà fabriquée et rangée : on la charge (presque instantané).
+			_bibliotheques[fichier] = load(fichier)
+		else:
+			# Pas encore rangée : on la fabrique (un quart de seconde la
+			# première fois, assez pour que le jeu se fige : voir l'outil
+			# `scenes/outils/allures/`, qui les range toutes à l'avance).
+			var bibliotheque: AnimationLibrary = _fabriquer_la_bibliotheque(
+					animation, deplacement._squelette, bras_armes, geste_de_tenue)
+			bibliotheque.set_meta(&"vitesses", _allures.map(func(a: Dictionary) -> float: return a["vitesse"]))
+			bibliotheque.set_meta(&"durees", _allures.map(func(a: Dictionary) -> float: return a["duree"]))
+			_bibliotheques[fichier] = bibliotheque
+			if sauver:
+				ResourceSaver.save(bibliotheque, fichier)
+	var rangee: AnimationLibrary = _bibliotheques[fichier]
 	if not animation.has_animation_library(BIBLIOTHEQUE):
-		animation.add_animation_library(BIBLIOTHEQUE, _bibliotheques[cle])
-	for numero: int in _allures.size():
+		animation.add_animation_library(BIBLIOTHEQUE, rangee)
+	deplacement._vitesses.assign(rangee.get_meta(&"vitesses"))
+	deplacement._durees.assign(rangee.get_meta(&"durees"))
+	for numero: int in deplacement._vitesses.size():
 		deplacement._noms.append(StringName("%s/allure_%d" % [BIBLIOTHEQUE, numero]))
 	return deplacement
+
+
+## Où est rangée la bibliothèque d'allures d'une sorte de créature.
+static func _fichier_de_la_bibliotheque(animation: AnimationPlayer, bras_armes: Array, geste_de_tenue: StringName) -> String:
+	var modele: String = animation.get_parent().scene_file_path.get_file().get_basename()
+	return "%s/%s_%s_%s.res" % [DOSSIER_DES_ALLURES, modele, "".join(bras_armes), geste_de_tenue]
 
 
 ## Les noms des gestes d'allure (pour le contrôle des traversées).
@@ -152,7 +179,7 @@ func animer(vitesse_sol: float, geste_de_repos: StringName = &"repos") -> void:
 		return
 
 	var vient_de_partir: bool = not se_deplace()
-	var lecture: float = 0.0 if vient_de_partir else vitesse_du_modele / _allures[_allure]["vitesse"]
+	var lecture: float = 0.0 if vient_de_partir else vitesse_du_modele / _vitesses[_allure]
 	if vient_de_partir or lecture < LECTURE_MIN or lecture > LECTURE_MAX:
 		var ancienne_part: float = 0.0
 		if not vient_de_partir:
@@ -161,8 +188,8 @@ func animer(vitesse_sol: float, geste_de_repos: StringName = &"repos") -> void:
 		_animation.play(_noms[_allure], duree_du_fondu(_animation.current_animation, _noms[_allure]))
 		# Les allures commencent toutes pied gauche en avant : on garde le même
 		# moment du pas, pour que les jambes ne sautent pas.
-		_animation.seek(ancienne_part * _allures[_allure]["duree"])
-	_animation.speed_scale = sens * clampf(vitesse_du_modele / _allures[_allure]["vitesse"],
+		_animation.seek(ancienne_part * _durees[_allure])
+	_animation.speed_scale = sens * clampf(vitesse_du_modele / _vitesses[_allure],
 			LECTURE_LIMITE_MIN, LECTURE_LIMITE_MAX)
 
 
@@ -233,8 +260,8 @@ static func vitesse_pour_s_arreter_dans(distance: float) -> float:
 func _allure_la_plus_proche(vitesse_du_modele: float) -> int:
 	var meilleure: int = 0
 	var meilleur_ecart: float = INF
-	for numero: int in _allures.size():
-		var ecart: float = absf(log(vitesse_du_modele / _allures[numero]["vitesse"]))
+	for numero: int in _vitesses.size():
+		var ecart: float = absf(log(vitesse_du_modele / _vitesses[numero]))
 		if ecart < meilleur_ecart:
 			meilleur_ecart = ecart
 			meilleure = numero

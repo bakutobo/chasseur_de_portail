@@ -1,0 +1,52 @@
+extends RefCounted
+class_name Prechauffage
+## Prechauffage : montre une fois, au chargement d'une zone, les effets qui
+## apparaissent pendant les combats (étincelles, traces de coup, chiffres).
+##
+## Pourquoi : la première fois que la carte graphique dessine un effet,
+## Godot prépare son « shader » (le petit programme qui le dessine). Ça
+## prenait jusqu'à 75 ms : une image figée, en plein combat, à la première
+## créature qui disparaissait. En les montrant une fois au chargement (tout
+## petits, juste devant la caméra, pendant une image), on paie ce prix
+## pendant que l'écran charge, pas pendant le combat.
+
+const EFFETS: Array[PackedScene] = [
+	preload("res://scenes/effets/impact/impact.tscn"),
+	preload("res://scenes/effets/trace_coup/trace_coup.tscn"),
+	preload("res://scenes/effets/texte_volant/texte_volant.tscn"),
+]
+const IMAGES_A_MONTRER: int = 3
+
+static var _ecoute: bool = false
+
+
+## Préchauffe à chaque changement de zone (à appeler une fois).
+static func ecouter() -> void:
+	if _ecoute:
+		return
+	_ecoute = true
+	Evenements.zone_changee.connect(prechauffer)
+
+
+static func prechauffer(zone: Node) -> void:
+	await zone.get_tree().process_frame
+	var camera: Camera3D = zone.get_viewport().get_camera_3d()
+	if camera == null or not is_instance_valid(zone):
+		return
+	var devant: Vector3 = camera.global_position - camera.global_basis.z * 3.0
+	var essais: Array[Node3D] = []
+	for scene: PackedScene in EFFETS:
+		var effet: Node3D = scene.instantiate()
+		zone.add_child(effet)
+		effet.global_position = devant
+		effet.scale = Vector3.ONE * 0.01
+		if effet is Impact:
+			(effet as Impact).lancer(Color(1, 1, 1, 0.01), 4)
+		elif effet.has_method("lancer") and effet is TexteVolant:
+			(effet as TexteVolant).lancer("+0123456789 or", Color(1, 1, 1, 0.01), 64, 0.1)
+		essais.append(effet)
+	for _image: int in IMAGES_A_MONTRER:
+		await zone.get_tree().process_frame
+	for effet: Node3D in essais:
+		if is_instance_valid(effet):
+			effet.queue_free()

@@ -120,7 +120,10 @@ func _process_modification() -> void:
 						-ECART_MAX * _taille, ECART_MAX * _taille)
 				pente = touche["normal"]
 		_ecarts[c] = lerpf(_ecarts[c], ecart_voulu, suivi)
-		_pentes[c] = (_pentes[c] as Vector3).slerp(pente, suivi).normalized()
+		# (Un simple mélange : `slerp` entre deux directions presque pareilles
+		# fabrique un axe de rotation imprécis, et Godot écrit une erreur à
+		# chaque image, ce qui ralentit énormément le jeu.)
+		_pentes[c] = (_pentes[c] as Vector3).lerp(pente, suivi).normalized()
 		dernier_ecart[c] = ecart_voulu
 
 	# 3. Le bassin descend si un pied doit descendre.

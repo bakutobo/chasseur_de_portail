@@ -167,6 +167,8 @@ func _ready() -> void:
 	_preparer_le_fourreau()
 	# Les pieds se posent sur le vrai sol (marches, pentes : voir `pieds_au_sol.gd`).
 	SolDesPieds.ecouter()
+	# Les effets de combat sont dessinés une fois au chargement de chaque zone.
+	Prechauffage.ecouter()
 	PiedsAuSol.installer(_squelette, owner as Node3D)
 	# La garde de lame passe en dernier, après toutes les corrections du bras.
 	_garde_de_lame = GardeDeLame.installer_sur_le_heros(_squelette, _epee, PART_DU_MANCHE_EPEE)
