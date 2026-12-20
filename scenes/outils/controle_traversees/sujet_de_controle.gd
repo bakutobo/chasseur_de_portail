@@ -97,6 +97,10 @@ var _points_des_mains: Dictionary = {}
 static func depuis_une_creature(chemin: String, parent: Node) -> SujetDeControle:
 	var sujet: SujetDeControle = SujetDeControle.new()
 	sujet.nom = chemin.get_file().get_basename()
+	# Les bras qui tiennent une arme sont un réglage de la créature (voir
+	# `creature.gd`) : on le lit avant de retirer les scripts.
+	var bras_armes: Array = _lire_un_reglage(chemin, &"bras_armes", ["R"])
+	var geste_de_tenue: StringName = _lire_un_reglage(chemin, &"geste_de_tenue", &"repos")
 	sujet.racine = _instancier_sans_scripts(chemin)
 	if sujet.racine == null:
 		return null
@@ -113,6 +117,9 @@ static func depuis_une_creature(chemin: String, parent: Node) -> SujetDeControle
 	if sujet.lames.is_empty():
 		sujet.racine.queue_free()
 		return null
+	# Les allures de course, fabriquées comme dans le jeu (`deplacement_anime.gd`).
+	if sujet.joueur.has_animation(&"repos") and sujet.squelette.find_bone(&"DEF-hips") >= 0:
+		DeplacementAnime.installer(sujet.joueur, bras_armes, geste_de_tenue)
 	for geste: StringName in sujet.joueur.get_animation_list():
 		sujet.gestes.append(geste)
 	sujet._passer_en_mode_manuel()
@@ -200,7 +207,8 @@ func poser_un_fondu(depart: StringName, arrivee: StringName, temps: float) -> vo
 	for os: int in squelette.get_bone_count():
 		poses_de_depart.append(squelette.get_bone_pose(os))
 	poser(arrivee, temps)
-	var part: float = clampf(temps / Creature.FONDU_ANIMATION, 0.0, 1.0)
+	var duree: float = DeplacementAnime.duree_du_fondu(depart, arrivee)
+	var part: float = clampf(temps / duree, 0.0, 1.0) if duree > 0.0 else 1.0
 	for os: int in squelette.get_bone_count():
 		var a: Transform3D = poses_de_depart[os]
 		var b: Transform3D = squelette.get_bone_pose(os)
@@ -273,6 +281,14 @@ static func _instancier_sans_scripts(chemin: String) -> Node3D:
 	for noeud: Node in [racine] + racine.find_children("*", "", true, false):
 		noeud.set_script(null)
 	return racine
+
+
+# La valeur d'un réglage (une variable exportée) d'une scène, ou `defaut`.
+static func _lire_un_reglage(chemin: String, reglage: StringName, defaut: Variant) -> Variant:
+	var noeud: Node = (load(chemin) as PackedScene).instantiate()
+	var valeur: Variant = noeud.get(reglage)
+	noeud.free()
+	return defaut if valeur == null else valeur
 
 
 # Le contrôle avance les gestes lui-même, image par image.

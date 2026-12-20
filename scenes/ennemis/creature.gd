@@ -134,7 +134,14 @@ const ELITE_OPACITE: float = 0.22
 ## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
 @export var rayon: float = 0.5
 ## À cette vitesse de marche, l'animation de marche est jouée à sa vitesse normale.
+## (Ne sert plus qu'au geste « marche » d'une mise en scène : pour se déplacer,
+## elle prend les allures de `DeplacementAnime`.)
 @export var vitesse_de_l_animation: float = 3.0
+## Les bras qui tiennent une arme (« R » = droit, « L » = gauche). En courant,
+## ils gardent la pose de `geste_de_tenue`, pour que l'arme reste loin des jambes.
+@export var bras_armes: Array[String] = ["R"]
+## Le geste dont la première image donne la pose de ces bras.
+@export var geste_de_tenue: StringName = &"repos"
 
 ## L'état en cours de la machine à états.
 var etat: Etat = Etat.POURSUITE
@@ -157,6 +164,8 @@ var _taille: float = 1.0
 # Un voile de couleur posé par-dessus le modèle : blanc quand elle est touchée,
 # rouge quand elle va frapper.
 var _voile: StandardMaterial3D = null
+# Marcher, trotter, courir avec les bons gestes (voir `deplacement_anime.gd`).
+var _deplacement: DeplacementAnime = null
 
 @onready var _modele: Node3D = $Modele
 @onready var _animation: AnimationPlayer = $Modele/Glb/AnimationPlayer
@@ -174,6 +183,7 @@ func _ready() -> void:
 		maillage.material_overlay = _voile
 	_alerte.visible = false
 	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
+	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue)
 	_jouer(&"repos")
 
 
@@ -329,10 +339,10 @@ func _agir_en_poursuite(delta: float) -> void:
 			and vitesse_voulue.length() > VITESSE_MINIMALE
 	_tourner_vers(vitesse_voulue if regarde_son_chemin else vers_cible, VITESSE_ROTATION * delta)
 
-	if vitesse_voulue.length() > VITESSE_MINIMALE:
-		_jouer(&"marche", vitesse_voulue.length() / vitesse_de_l_animation)
-	else:
-		_jouer(&"repos")
+	# Repos, marche, trot ou course : le geste qui va avec sa vitesse. Si elle
+	# recule en regardant sa cible (le Mage), le geste est joué à l'envers.
+	var recule: bool = vitesse_voulue.dot(direction_regard()) < 0.0
+	_deplacement.animer(vitesse_voulue.length() * (-1.0 if recule else 1.0))
 
 
 func _agir_en_preparation(delta: float) -> void:
@@ -400,7 +410,7 @@ func _quand_blesse(coup: Coup) -> void:
 			and not coup.est_sans_reaction:
 		_temps_sursaut = DUREE_SURSAUT
 		_animation.speed_scale = 1.0
-		_animation.play(&"touche", FONDU_ANIMATION * 0.5)
+		_animation.play(&"touche", DeplacementAnime.duree_du_fondu(_animation.current_animation, &"touche") * 0.5)
 
 
 func _quand_mort(_coup: Coup) -> void:
@@ -465,7 +475,7 @@ func _tourner_vers(fleche: Vector3, part: float) -> void:
 func _jouer(nom: StringName, vitesse_de_lecture: float = 1.0) -> void:
 	_animation.speed_scale = vitesse_de_lecture
 	if _animation.current_animation != nom:
-		_animation.play(nom, FONDU_ANIMATION)
+		_animation.play(nom, DeplacementAnime.duree_du_fondu(_animation.current_animation, nom))
 
 
 ## Couche une flèche sur le sol (on oublie la hauteur).

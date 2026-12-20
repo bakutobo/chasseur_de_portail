@@ -22,6 +22,7 @@ duree_attaque = 0.55
 vise_pendant_preparation = true
 rayon = 0.6
 vitesse_de_l_animation = 1.7
+geste_de_tenue = &"marche"
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)

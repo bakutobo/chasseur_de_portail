@@ -25,6 +25,7 @@ duree_attaque = 0.9
 moment_de_la_touche = 0.1
 rayon = 1.1
 vitesse_de_l_animation = 2.2
+geste_de_tenue = &"marche"
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)

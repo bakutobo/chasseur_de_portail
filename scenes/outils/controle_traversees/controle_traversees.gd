@@ -157,7 +157,8 @@ func _controler(chemin: String) -> void:
 		for depart: StringName in sujet.gestes:
 			for arrivee: StringName in sujet.gestes:
 				if depart == arrivee or GESTES_DE_FIN.has(depart) \
-						or GESTES_SANS_FONDU.has(depart) or GESTES_SANS_FONDU.has(arrivee):
+						or GESTES_SANS_FONDU.has(depart) or GESTES_SANS_FONDU.has(arrivee) \
+						or DeplacementAnime.duree_du_fondu(depart, arrivee) <= 0.0:
 					continue
 				var bilan: Dictionary = await _controler_un_geste(sujet, arrivee, depart)
 				_fondus_controles += 1
@@ -175,7 +176,9 @@ func _controler(chemin: String) -> void:
 # du geste `depart` (pris à sa fin) vers le geste `geste`.
 func _controler_un_geste(sujet: SujetDeControle, geste: StringName, depart: StringName = &"") -> Dictionary:
 	var est_un_fondu: bool = depart != &""
-	var duree: float = Creature.FONDU_ANIMATION if est_un_fondu else sujet.joueur.get_animation(geste).length
+	# Un fondu dure ce que le jeu lui donne (0 = enchaîné sans fondu : rien à voir).
+	var duree: float = DeplacementAnime.duree_du_fondu(depart, geste) if est_un_fondu \
+			else sujet.joueur.get_animation(geste).length
 	var nombre_d_images: int = floori(duree * images_par_seconde) + 1
 	var nom: String = (String(depart) + " → " + String(geste)) if est_un_fondu else String(geste)
 	var bilan: Dictionary = {
@@ -244,8 +247,8 @@ func _ecrire_le_rapport() -> String:
 	lignes.append("")
 	lignes.append("**%d gestes contrôlés : %d propres, %d à corriger.**" % [_gestes.size(),
 			_gestes.size() - a_corriger.size(), a_corriger.size()])
-	lignes.append("**%d fondus d'un geste à l'autre contrôlés (créatures, %.2f s chacun) : %d à corriger.**" % [
-			_fondus_controles, Creature.FONDU_ANIMATION, _fondus.size()])
+	lignes.append("**%d fondus d'un geste à l'autre contrôlés (créatures, durées du jeu : `DeplacementAnime.duree_du_fondu`) : %d à corriger.**" % [
+			_fondus_controles, _fondus.size()])
 	lignes.append("")
 	lignes.append("## Les gestes à corriger, du plus grave au moins grave")
 	lignes.append("")

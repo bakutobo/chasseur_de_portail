@@ -94,6 +94,11 @@ const MARGE_CAMERA: float = 1.6
 const TRANSPARENCE_PRES_CAMERA: float = 0.8
 const VITESSE_TRANSPARENCE: float = 6.0
 
+## Sa course : loin du héros, il court (sa vitesse × ce facteur) ; plus près,
+## il trotte à sa vitesse normale. Il reste plus lent que le héros (7 m/s).
+const FACTEUR_DE_COURSE: float = 1.45
+const DISTANCE_DE_COURSE: float = 9.0
+
 @export_group("Boss")
 ## Le nom et le titre affichés sur la barre du haut.
 @export var nom_affiche: String = "Boss"
@@ -237,6 +242,7 @@ func _agir_en_marche(delta: float) -> void:
 		cible = get_tree().get_first_node_in_group(&"heros") as Node3D
 	if cible == null or cible.get("est_mort") == true:
 		_jouer(&"repos")  # Le héros est à terre : il attend.
+		_deplacement.arreter()
 		return
 
 	var vers_heros: Vector3 = _a_plat(cible.global_position - global_position)
@@ -249,13 +255,13 @@ func _agir_en_marche(delta: float) -> void:
 			_lancer_attaque(attaque)
 			return
 
-	_tourner_vers(vers_heros, VITESSE_ROTATION * delta)
-	if distance > distance_d_arret:
-		_temps_avant_chemin -= delta
-		vitesse_voulue += _direction_vers(cible.global_position) * vitesse
-		_jouer(&"marche", vitesse / vitesse_de_l_animation)
-	else:
-		_jouer(&"repos")
+	# Il avance comme un corps lourd : il prend de l'élan, tourne large en
+	# courant, et freine assez tôt pour s'arrêter devant le héros.
+	_temps_avant_chemin -= delta
+	var allure: float = vitesse * (FACTEUR_DE_COURSE if distance > DISTANCE_DE_COURSE else 1.0)
+	allure = minf(allure, DeplacementAnime.vitesse_pour_s_arreter_dans(distance - distance_d_arret))
+	var direction: Vector3 = _direction_vers(cible.global_position) if distance > distance_d_arret else vers_heros
+	vitesse_voulue += _deplacement.conduire(self, direction, allure, delta)
 
 
 # Tire une attaque au sort parmi celles qui sont possibles, sauf la dernière.
@@ -285,6 +291,7 @@ func _lancer_attaque(nom: StringName) -> void:
 
 func _reprendre_la_marche() -> void:
 	_changer_moment(Moment.MARCHE)
+	_deplacement.arreter()  # Il repart de l'arrêt, sans élan.
 	_pause = PAUSE_PHASE_1 if phase == 1 else PAUSE_PHASE_2
 
 
