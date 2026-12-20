@@ -107,6 +107,8 @@ var _porte_fermee: StaticBody3D = null
 var _regard: Variant = null
 var _peut_passer: bool = false
 var _interface: Node = null
+# Le boss suit le héros du regard pendant sa phrase (`Regard`).
+var _regard_du_boss: Regard = null
 
 
 func _ready() -> void:
@@ -309,13 +311,18 @@ func _arracher_l_epee() -> void:
 # Il descend de l'estrade, droit, d'un pas lent, jusqu'au pied des marches.
 func _descendre() -> void:
 	_boss.jouer_un_geste(GestesDeLaCinematique.MARCHE_LENTE)
+	# Il avance en ligne droite, mais sa hauteur suit le sol (les marches) :
+	# ses pieds se posent dessus (`PiedsAuSol`).
+	var depart: Vector3 = _boss.global_position
 	var descente: Tween = create_tween()
-	descente.tween_property(_boss, "global_position", BOSS_EN_BAS, DUREE_DESCENTE)
+	descente.tween_method(func(part: float) -> void:
+		_boss.global_position = _sur_le_sol(depart.lerp(BOSS_EN_BAS, part)), 0.0, 1.0, DUREE_DESCENTE)
 	descente.tween_callback(_boss.jouer_un_geste.bind(GestesDeLaCinematique.DEBOUT))
 
 
 func _dire_la_phrase() -> void:
 	_boss.jouer_un_geste(GestesDeLaCinematique.DEBOUT)
+	_regard_du_boss = Regard.installer(_boss, _boss.find_children("*", "Skeleton3D", true, false)[0], _heros, 60.0)
 	_cinematique.sous_titre("« %s »" % PHRASE, DUREE_PHRASE - 0.2)
 	var voix: AudioStream = _charger_la_voix()
 	if voix != null:
@@ -335,6 +342,8 @@ func _montrer_le_nom() -> void:
 
 func _finir() -> void:
 	est_en_cours = false
+	if _regard_du_boss != null:
+		_regard_du_boss.retirer()
 	Partie.cinematique_du_boss_vue = true
 	_cinematique.cacher_les_bandes()
 	_cacher_l_interface(false)
@@ -452,6 +461,14 @@ func _filmer(nom: String, duree: float) -> void:
 func _viser(point: Vector3) -> void:
 	if not _camera.global_position.is_equal_approx(point):
 		_camera.look_at(point, Vector3.UP)
+
+
+# Le même point, posé sur le sol (la rampe des marches comprise).
+func _sur_le_sol(point: Vector3) -> Vector3:
+	var question: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			point + Vector3.UP * 2.0, point + Vector3.DOWN * 3.0, 1, [_boss.get_rid()])
+	var touche: Dictionary = get_world_3d().direct_space_state.intersect_ray(question)
+	return Vector3(point.x, (touche["position"] as Vector3).y, point.z) if not touche.is_empty() else point
 
 
 func _plus_tard(delai: float, action: Callable) -> void:

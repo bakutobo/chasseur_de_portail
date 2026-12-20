@@ -1,0 +1,51 @@
+extends RefCounted
+class_name SolDesPieds
+## SolDesPieds : le « vrai » sol, celui qu'on voit, pour poser les pieds.
+##
+## Les zones ont des collisions simples : sous chaque escalier, une rampe
+## lisse et invisible (c'est elle que le héros monte, sans trébucher). Mais
+## les pieds doivent se poser sur les MARCHES qu'on voit. À chaque nouvelle
+## zone, on fabrique donc une copie solide du dessin du décor, sur une couche
+## à part (`COUCHE`) : seuls les rayons des pieds (`PiedsAuSol`) la voient.
+## Personne ne s'y cogne.
+##
+## Le décor d'une zone est le nœud `Decor` (la ville) ou `Navigation/Decor`
+## (le château). On ne prend pas le lointain (montagnes, forêt) ni l'eau.
+
+## La couche 11 : seulement pour les pieds.
+const COUCHE: int = 1 << 10
+const NOMS_IGNORES: Array[String] = ["Lointain", "Eau", "Tissu"]
+
+static var _ecoute: bool = false
+
+
+## Prépare le sol des pieds à chaque changement de zone (à appeler une fois).
+static func ecouter() -> void:
+	if _ecoute:
+		return
+	_ecoute = true
+	Evenements.zone_changee.connect(preparer)
+
+
+## Fabrique le sol des pieds d'une zone (si ce n'est pas déjà fait).
+static func preparer(zone: Node) -> void:
+	if zone == null or zone.get_node_or_null(^"SolDesPieds") != null:
+		return
+	var decor: Node = zone.get_node_or_null(^"Navigation/Decor")
+	if decor == null:
+		decor = zone.get_node_or_null(^"Decor")
+	if decor == null:
+		return
+	var sol: StaticBody3D = StaticBody3D.new()
+	sol.name = "SolDesPieds"
+	sol.collision_layer = COUCHE
+	sol.collision_mask = 0
+	for maillage: MeshInstance3D in decor.find_children("*", "MeshInstance3D", true, false):
+		if maillage.mesh == null or NOMS_IGNORES.any(func(nom: String) -> bool: return String(maillage.name).contains(nom)):
+			continue
+		var forme: CollisionShape3D = CollisionShape3D.new()
+		forme.shape = maillage.mesh.create_trimesh_shape()
+		sol.add_child(forme)
+		forme.transform = (zone as Node3D).global_transform.affine_inverse() * maillage.global_transform \
+				if zone is Node3D else maillage.global_transform
+	zone.add_child(sol)

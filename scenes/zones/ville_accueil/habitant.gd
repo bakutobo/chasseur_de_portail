@@ -96,6 +96,8 @@ func _ready() -> void:
 	add_child(corps)
 	_preparer_les_gestes(corps)
 	_marche = MarcheDHabitant.installer(self, facon_de_vivre == FaconDeVivre.PROMENADE and chemin != null)
+	# Il tourne vraiment la tête vers le héros quand il est proche (`regard.gd`).
+	Regard.installer(self, corps.find_children("*", "Skeleton3D", true, false)[0], null, DISTANCE_DE_CURIOSITE)
 	if facon_de_vivre == FaconDeVivre.PROMENADE and chemin != null:
 		_preparer_le_chemin()
 	elif facon_de_vivre == FaconDeVivre.FORGE:
