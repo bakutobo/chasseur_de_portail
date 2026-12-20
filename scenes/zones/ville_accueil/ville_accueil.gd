@@ -27,6 +27,15 @@ const LUMIERE_AMBIANTE_TEMPETE: float = 0.3
 const COULEUR_BRUME_TEMPETE: Color = Color(0.3, 0.36, 0.46)
 const DENSITE_BRUME_TEMPETE: float = 0.014
 const SATURATION_TEMPETE: float = 0.65
+## La brume légère du beau temps (brouillard volumétrique) devient épaisse et froide.
+const BRUME_VOLUMIQUE_TEMPETE: Color = Color(0.42, 0.47, 0.58)
+const DENSITE_BRUME_VOLUMIQUE_TEMPETE: float = 0.02
+## Les ombres du soleil, plus douces en ville (le bord des ombres n'a plus de
+## grain). Réglage de tout le moteur : on remet celui du projet en partant.
+const QUALITE_DES_OMBRES: RenderingServer.ShadowQuality = RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM
+## La finesse du brouillard volumétrique (cases en largeur, en profondeur) :
+## un brouillard léger n'a pas besoin de plus. Réglage de tout le moteur, lui aussi.
+const CASES_DU_BROUILLARD: int = 48
 ## Ce que les habitants regardent quand la tempête se lève : le haut de l'arche.
 const POINT_DE_LA_TEMPETE: Vector3 = Vector3(0.0, 4.0, 0.0)
 
@@ -34,6 +43,19 @@ const POINT_DE_LA_TEMPETE: Vector3 = Vector3(0.0, 4.0, 0.0)
 @onready var _environnement: Environment = ($Environnement as WorldEnvironment).environment
 @onready var _sequence: SequencePortail = $SequencePortail
 @onready var _vie: VieDeLaVille = $VieDeLaVille
+
+
+func _enter_tree() -> void:
+	RenderingServer.directional_soft_shadow_filter_set_quality(QUALITE_DES_OMBRES)
+	RenderingServer.environment_set_volumetric_fog_volume_size(CASES_DU_BROUILLARD, CASES_DU_BROUILLARD)
+
+
+func _exit_tree() -> void:
+	RenderingServer.directional_soft_shadow_filter_set_quality(ProjectSettings.get_setting(
+			"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2) as int)
+	RenderingServer.environment_set_volumetric_fog_volume_size(
+			ProjectSettings.get_setting("rendering/environment/volumetric_fog/volume_size", 64) as int,
+			ProjectSettings.get_setting("rendering/environment/volumetric_fog/volume_depth", 64) as int)
 
 
 func _ready() -> void:
@@ -54,3 +76,5 @@ func _on_sequence_portail_tempete_levee(duree: float) -> void:
 	orage.tween_property(_environnement, "fog_light_color", COULEUR_BRUME_TEMPETE, duree)
 	orage.tween_property(_environnement, "fog_density", DENSITE_BRUME_TEMPETE, duree)
 	orage.tween_property(_environnement, "adjustment_saturation", SATURATION_TEMPETE, duree)
+	orage.tween_property(_environnement, "volumetric_fog_albedo", BRUME_VOLUMIQUE_TEMPETE, duree)
+	orage.tween_property(_environnement, "volumetric_fog_density", DENSITE_BRUME_VOLUMIQUE_TEMPETE, duree)
