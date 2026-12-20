@@ -30,6 +30,9 @@ var points_de_competence: int = 0
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
 var portail_de_la_ville_a_surgi: bool = false
+## Vrai une fois qu'on a vu l'entrée du boss du château en entier : on peut
+## alors la passer (voir `entree_du_boss.gd`).
+var cinematique_du_boss_vue: bool = false
 
 ## La zone dans laquelle on joue en ce moment (null avant le premier chargement).
 var zone_actuelle: Node3D = null

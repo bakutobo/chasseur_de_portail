@@ -138,10 +138,7 @@ var _demande_a_genoux: float = 0.0
 ## Fait entrer le boss : il sort du portail vers `direction`, dit sa phrase,
 ## rugit, puis le combat commence. À appeler juste après l'avoir ajouté à la scène.
 func entrer_en_scene(direction: Vector3) -> void:
-	var facteur: float = clampf(1.0 + PV_PAR_NIVEAU * (Partie.niveau - niveau_conseille),
-			FACTEUR_NIVEAU_MIN, FACTEUR_NIVEAU_MAX)
-	points_de_vie_max = roundi(points_de_vie_max * facteur)
-	points_de_vie = points_de_vie_max
+	_adapter_au_heros()
 	Evenements.boss_apparu.emit(nom_affiche, titre, points_de_vie_max)
 
 	_changer_moment(Moment.ENTREE)
@@ -163,6 +160,40 @@ func entrer_en_scene(direction: Vector3) -> void:
 	if not await _attendre(DUREE_RUGISSEMENT):
 		return
 	_reprendre_la_marche()
+
+
+## Pour une cinématique : le boss attend, intouchable, sans bouger ni
+## attaquer, pendant que la cinématique le déplace et l'anime
+## (`jouer_un_geste`). Puis `commencer_le_combat()` le lâche sur le héros.
+func attendre_en_coulisse() -> void:
+	_changer_moment(Moment.ENTREE)
+	_elan = Vector3.ZERO
+	_jouer(&"repos")
+
+
+## Joue un de ses gestes depuis le début (pour une cinématique).
+## `duree` > 0 : le geste est accéléré ou ralenti pour durer pile ça.
+func jouer_un_geste(nom: StringName, duree: float = 0.0) -> void:
+	if duree > 0.0:
+		_jouer_pendant(nom, duree)
+	else:
+		_rejouer(nom)
+
+
+## Fin de la cinématique : la barre de vie apparaît, la musique du boss
+## démarre et il attaque.
+func commencer_le_combat() -> void:
+	_adapter_au_heros()
+	Evenements.boss_apparu.emit(nom_affiche, titre, points_de_vie_max)
+	_reprendre_la_marche()
+
+
+# Ses PV s'adaptent au niveau du héros.
+func _adapter_au_heros() -> void:
+	var facteur: float = clampf(1.0 + PV_PAR_NIVEAU * (Partie.niveau - niveau_conseille),
+			FACTEUR_NIVEAU_MIN, FACTEUR_NIVEAU_MAX)
+	points_de_vie_max = roundi(points_de_vie_max * facteur)
+	points_de_vie = points_de_vie_max
 
 
 ## Un coup arrive. Deux cas en plus d'une créature : il est intouchable

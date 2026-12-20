@@ -29,13 +29,13 @@ class_name SequencePortail
 ## Annoncé quand le vent se lève : le ciel doit tourner à l'orage en `duree` s.
 signal tempete_levee(duree: float)
 
-const ZONE_D_ARRIVEE: String = "res://scenes/zones/donjon_ville/donjon_ville.tscn"
+const ZONE_D_ARRIVEE: String = "res://scenes/zones/chateau/chateau.tscn"
 ## Au bout de tant de secondes en ville, le portail surgit même si le héros
 ## n'est pas allé sur la place. 0 = jamais.
 const DELAI_DECLENCHEMENT_AUTO: float = 60.0
 ## Le portail calme qui reste dans l'arche quand on revient en ville.
 const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
-const TITRE_DU_PORTAIL_CALME: String = "Château en ruine"
+const TITRE_DU_PORTAIL_CALME: String = "Château abandonné"
 ## Le titre flotte à tant de mètres au-dessus du haut de la fente.
 const ECART_DU_TITRE: float = 0.8
 

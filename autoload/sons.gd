@@ -33,8 +33,14 @@ const MUSIQUES: Dictionary = {
 	"SalleTest": "cour",
 	"AreneTest": "combat",
 	"DonjonVille": "donjon",
+	"Chateau": "donjon",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
+## La musique propre à un boss (son nom affiché), si son fichier existe dans
+## assets/musique/ (.ogg ou .mp3). Sinon, c'est MUSIQUE_DE_BOSS.
+const MUSIQUES_DE_BOSS: Dictionary = {
+	"Chevalier du Néant": "boss_chevalier",
+}
 ## La hauteur d'un bruitage varie de ± ça à chaque fois.
 const VARIATION_DE_HAUTEUR: float = 0.07
 ## Au-delà de cette distance, on n'entend plus un son du décor.
@@ -105,14 +111,37 @@ func jouer_musique(nom: String) -> void:
 		_lecteur_de_musique = null
 	if nom == "" or not est_actif:
 		return
-	var musique: AudioStreamOggVorbis = load(DOSSIER_MUSIQUE + nom + ".ogg")
-	musique.loop = true
+	var musique: AudioStream = _charger_musique(nom)
+	if musique == null:
+		return
 	_lecteur_de_musique = AudioStreamPlayer.new()
 	_lecteur_de_musique.stream = musique
 	_lecteur_de_musique.volume_db = VOLUME_SILENCE
 	add_child(_lecteur_de_musique)
 	_lecteur_de_musique.play()
 	create_tween().tween_property(_lecteur_de_musique, "volume_db", VOLUME_MUSIQUE, DUREE_DU_FONDU)
+
+
+## Vrai si la musique `nom` existe (en .ogg ou en .mp3).
+func musique_existe(nom: String) -> bool:
+	return ResourceLoader.exists(DOSSIER_MUSIQUE + nom + ".ogg") \
+			or ResourceLoader.exists(DOSSIER_MUSIQUE + nom + ".mp3")
+
+
+# Une musique en .ogg (fabriquée par le jeu) ou en .mp3 (posée à la main,
+# par exemple faite avec Suno), qui tourne en boucle.
+func _charger_musique(nom: String) -> AudioStream:
+	for extension: String in [".ogg", ".mp3"]:
+		var chemin: String = DOSSIER_MUSIQUE + nom + extension
+		if ResourceLoader.exists(chemin):
+			var musique: AudioStream = load(chemin)
+			if musique is AudioStreamOggVorbis:
+				(musique as AudioStreamOggVorbis).loop = true
+			elif musique is AudioStreamMP3:
+				(musique as AudioStreamMP3).loop = true
+			return musique
+	push_warning("Musique introuvable : " + nom)
+	return null
 
 
 # Range tous les fichiers .wav du dossier par nom, sans leur numéro.
@@ -161,8 +190,9 @@ func _on_zone_changee(zone: Node3D) -> void:
 	jouer_musique(_musique_de_la_zone)
 
 
-func _on_boss_apparu(_nom: String, _titre: String, _points_max: int) -> void:
-	jouer_musique(MUSIQUE_DE_BOSS)
+func _on_boss_apparu(nom: String, _titre: String, _points_max: int) -> void:
+	var la_sienne: String = MUSIQUES_DE_BOSS.get(nom, "")
+	jouer_musique(la_sienne if la_sienne != "" and musique_existe(la_sienne) else MUSIQUE_DE_BOSS)
 
 
 func _on_boss_vaincu() -> void:

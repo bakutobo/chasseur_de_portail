@@ -24,8 +24,8 @@ recul_du_coup = 12.0
 rayon = 1.35
 vitesse_de_l_animation = 5.5
 nom_affiche = "Chevalier du Néant"
-titre = "Gardien de la ville en ruine"
-phrase = "Nul ne quitte ma ville."
+titre = "Seigneur du château abandonné"
+phrase = "Chaque flamme ici m'appartient. Même la tienne."
 niveau_conseille = 3
 distance_d_arret = 3.7
 
