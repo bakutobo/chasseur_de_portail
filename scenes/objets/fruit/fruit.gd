@@ -1,24 +1,43 @@
 extends Node3D
 class_name Fruit
 ## Fruit : un fruit de pouvoir posé sur son autel. Le héros s'en approche, le
-## mange, et gagne son pouvoir (voir `scenes/heros/pouvoirs_heros.gd`).
+## mange, et gagne ses pouvoirs (voir `scenes/heros/pouvoirs_heros.gd`).
 ##
 ## On choisit le fruit dans l'inspecteur (`pouvoir` : "seuil", "echo" ou
 ## "ronce"). Le modèle, la couleur de la lueur et le texte suivent tout seuls.
 ## Si `repousse` est coché, un nouveau fruit pousse quelques secondes après.
+##
+## Le fruit flotte et tourne lentement. Chacun a en plus sa petite vie :
+##   - Seuil : ses deux failles bleues vacillent ;
+##   - Écho : des anneaux de lumière dorée partent du sommet et descendent ;
+##   - Ronce : ses veines cramoisies battent comme un cœur.
+## Les modèles sont fabriqués par `assets/modeles/scripts_blender/fruits.py`.
 
 const DOSSIER_DES_MODELES: String = "res://assets/modeles/objets/fruit_%s.glb"
 ## Le fruit flotte et tourne doucement.
 const HAUTEUR: float = 1.25
-const AMPLITUDE: float = 0.07
-const TOURS_PAR_SECONDE: float = 0.25
+const AMPLITUDE: float = 0.06
+const TOURS_PAR_SECONDE: float = 0.12
 const DELAI_DE_REPOUSSE: float = 4.0
 const DUREE_DE_POUSSE: float = 0.5
+## La lueur colorée, faible, autour du fruit.
+const FORCE_LUMIERE: float = 0.45
+const PORTEE_LUMIERE: float = 2.6
+## Le nom des matières qui brillent dans les modèles (voir fruits.py).
+const MATIERES_QUI_BRILLENT: Array[String] = ["FailleSeuil", "VeineRonce"]
+## Les anneaux de l'Écho.
+const RAYON_DU_FRUIT: float = 0.125
+const NOMBRE_D_ANNEAUX: int = 3
+const DUREE_D_UN_ANNEAU: float = 2.4
+const BATTEMENTS_PAR_SECONDE: float = 1.1
 
 @export_enum("seuil", "echo", "ronce") var pouvoir: String = "seuil"
 @export var repousse: bool = true
 
 var _est_mur: bool = true   # Faux entre le moment où il est mangé et celui où il a repoussé.
+var _lueurs: Array[StandardMaterial3D] = []    # Les matières qui brillent (copiées).
+var _forces_de_depart: Array[float] = []
+var _anneaux: Array[MeshInstance3D] = []
 
 @onready var _support: Node3D = $Support
 @onready var _lumiere: OmniLight3D = $Support/Lumiere
@@ -30,14 +49,32 @@ func _ready() -> void:
 	var modele: Node3D = (load(DOSSIER_DES_MODELES % pouvoir) as PackedScene).instantiate()
 	_support.add_child(modele)
 	_lumiere.light_color = fiche["couleur"]
-	_etiquette.text = "%s\n%s" % [fiche["nom"], fiche["pouvoir"]]
+	_lumiere.light_energy = FORCE_LUMIERE
+	_lumiere.omni_range = PORTEE_LUMIERE
+	_etiquette.text = "%s\n%s" % [fiche["nom"], fiche["passif"]]
 	_etiquette.modulate = (fiche["couleur"] as Color).lightened(0.5)
+	_trouver_les_lueurs(modele)
+	if pouvoir == "echo":
+		_fabriquer_les_anneaux(fiche["couleur"])
 
 
 func _process(_delta: float) -> void:
 	var temps: float = Time.get_ticks_msec() / 1000.0
 	_support.position.y = HAUTEUR + sin(temps * 2.0) * AMPLITUDE
 	_support.rotation.y = temps * TAU * TOURS_PAR_SECONDE
+	match pouvoir:
+		"seuil":
+			# Les failles vacillent, comme une lumière qui passe par une fente.
+			_regler_les_lueurs(0.75 + 0.25 * sin(temps * 9.0) * sin(temps * 3.7))
+		"ronce":
+			# Deux coups rapprochés, puis un repos : un cœur qui bat.
+			var phase: float = fmod(temps * BATTEMENTS_PAR_SECONDE, 1.0)
+			var battement: float = exp(-pow((phase - 0.1) * 14.0, 2.0)) \
+					+ 0.6 * exp(-pow((phase - 0.3) * 14.0, 2.0))
+			_regler_les_lueurs(0.35 + battement)
+			_lumiere.light_energy = FORCE_LUMIERE * (0.6 + 0.6 * battement)
+		"echo":
+			_faire_descendre_les_anneaux(temps)
 
 
 func _on_detection_body_entered(corps: Node3D) -> void:
@@ -61,3 +98,58 @@ func _repousser() -> void:
 	_support.scale = Vector3.ONE * 0.05
 	create_tween().tween_property(_support, "scale", Vector3.ONE, DUREE_DE_POUSSE) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# On cherche, dans le modèle, les matières qui brillent. On en fait une copie
+# à nous (sinon les trois autels battraient ensemble) pour pouvoir les animer.
+func _trouver_les_lueurs(modele: Node) -> void:
+	for noeud: Node in modele.find_children("*", "MeshInstance3D", true, false):
+		var maillage: MeshInstance3D = noeud as MeshInstance3D
+		for numero: int in maillage.mesh.get_surface_count():
+			var matiere: StandardMaterial3D = maillage.mesh.surface_get_material(numero) as StandardMaterial3D
+			if matiere == null or not MATIERES_QUI_BRILLENT.has(matiere.resource_name):
+				continue
+			var copie: StandardMaterial3D = matiere.duplicate()
+			maillage.set_surface_override_material(numero, copie)
+			_lueurs.append(copie)
+			_forces_de_depart.append(copie.emission_energy_multiplier)
+
+
+func _regler_les_lueurs(force: float) -> void:
+	for numero: int in _lueurs.size():
+		_lueurs[numero].emission_energy_multiplier = _forces_de_depart[numero] * force
+
+
+# Les anneaux de l'Écho : de fins cercles de lumière dorée.
+func _fabriquer_les_anneaux(couleur: Color) -> void:
+	var matiere := StandardMaterial3D.new()
+	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matiere.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matiere.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	matiere.albedo_color = couleur
+	for i: int in NOMBRE_D_ANNEAUX:
+		var forme := TorusMesh.new()
+		forme.inner_radius = 0.96
+		forme.outer_radius = 1.0
+		forme.rings = 40
+		forme.ring_segments = 6
+		var anneau := MeshInstance3D.new()
+		anneau.mesh = forme
+		anneau.material_override = matiere.duplicate()
+		anneau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_support.add_child(anneau)
+		_anneaux.append(anneau)
+
+
+# Chaque anneau part du sommet du fruit, descend en suivant sa peau (il
+# s'élargit puis se resserre), et s'éteint en bas.
+func _faire_descendre_les_anneaux(temps: float) -> void:
+	for i: int in _anneaux.size():
+		var part: float = fmod(temps / DUREE_D_UN_ANNEAU + float(i) / _anneaux.size(), 1.0)
+		var hauteur: float = lerpf(0.95, -0.95, part)          # de +1 (haut) à -1 (bas)
+		var largeur: float = sqrt(maxf(0.0, 1.0 - hauteur * hauteur))
+		var anneau: MeshInstance3D = _anneaux[i]
+		anneau.position.y = hauteur * RAYON_DU_FRUIT * 1.05
+		anneau.scale = Vector3(largeur, 1.0, largeur) * RAYON_DU_FRUIT * 1.06
+		var eclat: float = sin(part * PI)
+		(anneau.material_override as StandardMaterial3D).albedo_color.a = eclat
