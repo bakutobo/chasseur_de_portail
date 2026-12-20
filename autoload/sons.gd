@@ -135,6 +135,8 @@ func _charger_les_bruitages() -> void:
 # --- Ce que le jeu annonce --------------------------------------------------
 
 func _on_coup_porte(coup: Coup, cible: Node3D) -> void:
+	if coup.est_sans_reaction:
+		return   # Un saignement ne fait pas de bruit.
 	var est_gros: bool = coup.est_critique or coup.est_contre or coup.etourdissement > 0.0
 	jouer("impact_lourd" if est_gros else "impact", cible.global_position)
 	if coup.est_contre:

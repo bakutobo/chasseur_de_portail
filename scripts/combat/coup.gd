@@ -27,5 +27,8 @@ var etourdissement: float = 0.0
 ## Si la cible décolle : jusqu'à quelle hauteur, et pendant combien de temps.
 var hauteur_projection: float = 0.0
 var duree_projection: float = 0.0
+## Vrai pour une blessure qui fait perdre des PV sans faire broncher la cible
+## (le saignement du Fruit de Ronce) : ni recul, ni sursaut, ni déséquilibre.
+var est_sans_reaction: bool = false
 ## Celui qui a donné le coup (pour savoir à qui renvoyer un contre).
 var attaquant: Node3D = null

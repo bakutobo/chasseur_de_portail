@@ -372,7 +372,8 @@ func _quand_blesse(coup: Coup) -> void:
 				* lerpf(PART_PENCHE_SANS_RECUL, 1.0, clampf(facteur_recul, 0.0, 1.0))
 	# Elle ne sursaute que pendant la poursuite : un coup ne casse pas son
 	# attaque. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut).
-	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi:
+	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi \
+			and not coup.est_sans_reaction:
 		_temps_sursaut = DUREE_SURSAUT
 		_animation.speed_scale = 1.0
 		_animation.play(&"touche", FONDU_ANIMATION * 0.5)

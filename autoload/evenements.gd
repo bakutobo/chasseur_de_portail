@@ -80,13 +80,21 @@ signal xp_changee(niveau: int, xp: int, xp_pour_niveau_suivant: int)
 signal niveau_gagne(niveau: int)
 
 ## Un emplacement de la barre de compétences est utilisé : il se recharge `recharge` secondes.
-## `emplacement` va de 0 à 5 (3 compétences d'arme, puis 3 de Monarque).
+## Pour les pouvoirs du fruit : 0 = pouvoir (R), 1 = compétence (A), 2 = ultime (V).
 @warning_ignore("unused_signal")
 signal competence_utilisee(emplacement: int, recharge: float)
 
 ## Le héros vient de manger un fruit de pouvoir ("seuil", "echo", "ronce").
 ## Voir `scenes/heros/pouvoirs_heros.gd`.
 signal pouvoir_change(fruit: String)
+
+## La jauge de l'ultime (touche V) a changé : de 0 à `maximum`.
+@warning_ignore("unused_signal")
+signal jauge_ultime_changee(valeur: float, maximum: float)
+
+## Une ancre du Fruit du Seuil est posée (`vrai`) ou levée (`faux`).
+@warning_ignore("unused_signal")
+signal ancre_posee(est_posee: bool)
 
 ## Un boss entre en scène : la barre du boss s'affiche.
 @warning_ignore("unused_signal")

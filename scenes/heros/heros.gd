@@ -120,6 +120,8 @@ const GROSSISSEMENT_BOUCLIER: float = 0.8
 
 ## Multiplie la marche et le sprint (statistique Vitesse, monture : plus tard).
 @export var multiplicateur_vitesse: float = 1.0
+## Multiplie la longueur de l'esquive (le Fruit du Seuil la rallonge).
+var multiplicateur_esquive: float = 1.0
 ## Distance entre la caméra et le héros.
 @export var distance_camera: float = 5.0:
 	set(valeur):
@@ -160,6 +162,9 @@ var _recul: Vector3 = Vector3.ZERO
 var _decalage_ciblage: float = 0.0
 var _temps_sonne: float = 0.0
 var _distance_depuis_le_pas: float = 0.0
+# Tiré par une liane (Fruit de Ronce) : la vitesse, et le temps qu'il reste.
+var _vitesse_traction: Vector3 = Vector3.ZERO
+var _temps_traction: float = 0.0
 
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
@@ -253,9 +258,13 @@ func _physics_process(delta: float) -> void:
 		_esquive_demandee = false
 		_essayer_esquiver(direction)
 
-	if est_en_esquive:
-		velocity.x = _direction_esquive.x * VITESSE_ESQUIVE
-		velocity.z = _direction_esquive.z * VITESSE_ESQUIVE
+	if _temps_traction > 0.0:
+		_temps_traction -= delta
+		velocity.x = _vitesse_traction.x
+		velocity.z = _vitesse_traction.z
+	elif est_en_esquive:
+		velocity.x = _direction_esquive.x * VITESSE_ESQUIVE * multiplicateur_esquive
+		velocity.z = _direction_esquive.z * VITESSE_ESQUIVE * multiplicateur_esquive
 	else:
 		_deplacer_au_sol(direction, delta)
 
@@ -335,6 +344,22 @@ func teleporter(position_d_arrivee: Vector3, regard: Vector3) -> void:
 			_angle_horizontal = _angle_modele
 	est_intouchable = true
 	_temps_intouchable = maxf(_temps_intouchable, INTOUCHABLE_APRES_TELEPORTATION)
+
+
+## Le héros est tiré jusqu'à `point` en `duree` secondes (la liane du Fruit
+## de Ronce, accrochée à une bête trop lourde pour bouger). Rien ne le touche
+## pendant le trajet.
+func etre_tire_vers(point: Vector3, duree: float) -> void:
+	var trajet: Vector3 = point - global_position
+	trajet.y = 0.0
+	_vitesse_traction = trajet / duree
+	_temps_traction = duree
+	_combat.annuler_attaque()
+	est_intouchable = true
+	_temps_intouchable = maxf(_temps_intouchable, duree + 0.1)
+	if not trajet.is_zero_approx():
+		_angle_modele = atan2(-trajet.x, -trajet.z)
+		_modele.rotation.y = _angle_modele
 
 
 ## Un coup arrive sur le héros. Trois cas, dans cet ordre :

@@ -1,73 +1,103 @@
 extends Node
 class_name PouvoirsHeros
-## PouvoirsHeros : le pouvoir que le héros tient du fruit qu'il a mangé.
+## PouvoirsHeros : les pouvoirs que le héros tient du fruit qu'il a mangé.
 ##
-## Le héros ne porte qu'UN pouvoir à la fois : manger un autre fruit remplace
-## le précédent. La touche `pouvoir` (R au clavier, RB à la manette) le
-## déclenche, puis il faut attendre sa recharge.
+## Le héros ne porte qu'UN fruit à la fois : manger un autre fruit remplace le
+## précédent. Chaque fruit donne quatre choses :
+##   - un PASSIF, toujours actif tant qu'on a le fruit ;
+##   - un POUVOIR (touche R, manette RB), puis il faut attendre sa recharge ;
+##   - une COMPÉTENCE (touche A, manette LB), avec sa propre recharge ;
+##   - un ULTIME (touche V, manette gâchette droite), quand la jauge est pleine.
+##     La jauge se remplit en frappant et en parant.
 ##
 ## Les trois fruits (inventés pour ce jeu) :
-##   - le Fruit du Seuil : « Pas du seuil ». Le héros passe par un petit
-##     portail et ressort dans le dos de l'ennemi qu'il cible (sans cible :
-##     quelques mètres droit devant).
-##   - le Fruit d'Écho : « Écho ». Pendant quelques secondes, chaque coup du
-##     héros est répété un instant plus tard, à moitié de sa force.
-##   - le Fruit de Ronce : « Cercle de ronces ». Des épines sortent du sol tout
-##     autour du héros : elles blessent et clouent sur place les ennemis proches.
+##   - Fruit du Seuil (bleu) : Pas de faille, Passage, Ancre, Effondrement ;
+##   - Fruit d'Écho (or) : Réplique, Résonance, Double, Glas ;
+##   - Fruit de Ronce (cramoisi) : Saignée, Cercle de ronces, Fouet, Forêt de sang.
+## Ce que fait chacun est expliqué en haut de son script, dans `pouvoirs/`.
 ##
-## Pour ajouter un fruit : une ligne dans FRUITS, une fonction `_lancer_...`,
-## une ligne dans `utiliser()`, et un modèle dans `assets/modeles/objets/`.
+## Ce script-ci ne fait que le commun : lire les touches, compter les
+## recharges, remplir la jauge, savoir ce qui est débloqué. Le reste est dans
+## le script du fruit (voir `pouvoirs/pouvoir_fruit.gd`).
+##
+## Pour ajouter un fruit : une fiche dans FRUITS, un script dans `pouvoirs/`
+## (copier un des trois), une ligne dans SCRIPTS, et un modèle dans
+## `assets/modeles/objets/`.
 
-const SCENE_PORTAIL: PackedScene = preload("res://scenes/effets/portail/portail.tscn")
-
-## La carte d'identité de chaque fruit. `recharge` : secondes entre deux usages.
+## La carte d'identité de chaque fruit. `recharge` : secondes entre deux usages
+## du pouvoir (R) ; `recharge_competence` : pareil pour la compétence (A).
 const FRUITS: Dictionary = {
-	"seuil": {"nom": "Fruit du Seuil", "pouvoir": "Pas du seuil", "recharge": 5.0,
-			"couleur": Color(0.25, 0.6, 1.0)},
-	"echo": {"nom": "Fruit d'Écho", "pouvoir": "Écho", "recharge": 16.0,
-			"couleur": Color(0.85, 0.75, 1.0)},
-	"ronce": {"nom": "Fruit de Ronce", "pouvoir": "Cercle de ronces", "recharge": 9.0,
-			"couleur": Color(0.55, 1.0, 0.25)},
+	"seuil": {"nom": "Fruit du Seuil", "couleur": Color("5fc8ff"),
+			"passif": "Pas de faille", "pouvoir": "Passage", "competence": "Ancre",
+			"ultime": "Effondrement", "recharge": 5.0, "recharge_competence": 8.0},
+	"echo": {"nom": "Fruit d'Écho", "couleur": Color("e8d38a"),
+			"passif": "Réplique", "pouvoir": "Résonance", "competence": "Double",
+			"ultime": "Glas", "recharge": 16.0, "recharge_competence": 12.0},
+	"ronce": {"nom": "Fruit de Ronce", "couleur": Color("c4283f"),
+			"passif": "Saignée", "pouvoir": "Cercle de ronces", "competence": "Fouet",
+			"ultime": "Forêt de sang", "recharge": 9.0, "recharge_competence": 7.0},
 }
-## La couche `monde` (murs, sol) : le Pas du seuil ne traverse pas les murs.
-const MASQUE_MONDE: int = 1
+const SCRIPTS: Dictionary = {
+	"seuil": preload("res://scenes/heros/pouvoirs/fruit_seuil.gd"),
+	"echo": preload("res://scenes/heros/pouvoirs/fruit_echo.gd"),
+	"ronce": preload("res://scenes/heros/pouvoirs/fruit_ronce.gd"),
+}
 
-## Pas du seuil.
-const SEUIL_PORTEE: float = 7.0
-const SEUIL_DISTANCE_DANS_LE_DOS: float = 1.8
-const SEUIL_MARGE_DU_MUR: float = 0.7
-const SEUIL_RAYON_DU_PORTAIL: float = 1.1
-const SEUIL_DUREE_DU_PORTAIL: float = 0.4
+## Les emplacements de la barre de compétences (voir `ui/barre_competences/`).
+const CASE_POUVOIR: int = 0
+const CASE_COMPETENCE: int = 1
+const CASE_ULTIME: int = 2
 
-## Écho.
-const ECHO_DUREE: float = 7.0
-const ECHO_RETARD: float = 0.22
-const ECHO_PART_DES_DEGATS: float = 0.5
-const ECHO_LUEUR: float = 1.6
+## La jauge de l'ultime : ce qu'il faut, ce que rapporte chaque point de
+## dégâts d'un coup normal, et ce que rapporte une parade (un contre).
+const JAUGE_MAX: float = 100.0
+const JAUGE_PAR_DEGAT: float = 5.0
+const JAUGE_PAR_CONTRE: float = 25.0
 
-## Cercle de ronces.
-const RONCES_RAYON: float = 4.5
-const RONCES_DEGATS: int = 2
-const RONCES_ETOURDISSEMENT: float = 1.8
-const RONCES_RECUL: float = 2.0
-const RONCES_NOMBRE: int = 16
-const RONCES_DUREE: float = 1.6
-const RONCES_SECOUSSE: float = 0.5
+## LA MAÎTRISE. Plus tard, il faudra mériter la compétence et l'ultime :
+##   - la compétence (A) après avoir vaincu quelques ennemis avec ce fruit ;
+##   - l'ultime (V) après avoir vaincu un premier boss avec ce fruit.
+## Pour tester, tout est débloqué tant que ce réglage est vrai.
+const MODE_TEST_TOUT_DEBLOQUE: bool = true
+const VICTOIRES_POUR_LA_COMPETENCE: int = 15
+
+## Les touches, si `project.godot` ne les a pas (voir `_ajouter_les_touches`).
+const TOUCHE_COMPETENCE: Key = KEY_Q          # La touche A d'un clavier AZERTY.
+const BOUTON_COMPETENCE: JoyButton = JOY_BUTTON_LEFT_SHOULDER
+const TOUCHE_ULTIME: Key = KEY_V
+const AXE_ULTIME: JoyAxis = JOY_AXIS_TRIGGER_RIGHT
+
+## La lueur qui entoure le héros quand un pouvoir est chargé.
+const FORCE_LUEUR: float = 1.6
 
 ## Le fruit mangé : "seuil", "echo", "ronce", ou "" (aucun).
 var fruit: String = ""
+## De 0 à JAUGE_MAX. Pleine, l'ultime est prêt.
+var jauge: float = 0.0
+## Combien d'ennemis vaincus avec chaque fruit, et s'il a déjà battu un boss.
+var victoires: Dictionary = {}
+var boss_vaincus: Dictionary = {}
+## Vrai pendant qu'un pouvoir frappe : ses coups ne remplissent pas la jauge
+## et ne réveillent pas les passifs (sinon un écho ferait un écho, etc.).
+var est_un_coup_de_pouvoir: bool = false
 
+var _effet: PouvoirFruit = null
 var _recharge: float = 0.0
-var _temps_echo: float = 0.0
-var _est_un_echo: bool = false   # Vrai pendant qu'on rejoue un coup : un écho n'a pas d'écho.
+var _recharge_competence: float = 0.0
 var _lueur: OmniLight3D = null
+var _lueur_voulue: float = 0.0
 
 @onready var _heros: Heros = get_parent() as Heros
 
 
 func _ready() -> void:
+	_ajouter_les_touches()
 	Evenements.coup_porte.connect(_on_coup_porte)
-	# Une lueur accrochée au héros : elle s'allume pendant l'Écho.
+	Evenements.contre_reussi.connect(_on_contre_reussi)
+	Evenements.ennemi_tue.connect(_on_ennemi_tue)
+	Evenements.boss_vaincu.connect(_on_boss_vaincu)
+	_heros.esquive_commencee.connect(_on_esquive_commencee)
+	# Une lueur accrochée au héros : elle s'allume quand un pouvoir est chargé.
 	_lueur = OmniLight3D.new()
 	_lueur.position = Vector3(0.0, 1.2, 0.0)
 	_lueur.omni_range = 4.0
@@ -76,27 +106,40 @@ func _ready() -> void:
 
 
 func _input(evenement: InputEvent) -> void:
-	if evenement.is_action_pressed("pouvoir") and not evenement.is_echo():
+	if evenement.is_echo():
+		return
+	if evenement.is_action_pressed("pouvoir"):
 		utiliser()
+	elif evenement.is_action_pressed("competence"):
+		utiliser_competence()
+	elif evenement.is_action_pressed("ultime"):
+		utiliser_ultime()
 
 
 func _physics_process(delta: float) -> void:
 	_recharge = maxf(0.0, _recharge - delta)
-	_temps_echo = maxf(0.0, _temps_echo - delta)
-	_lueur.light_energy = move_toward(_lueur.light_energy,
-			ECHO_LUEUR if _temps_echo > 0.0 else 0.0, 4.0 * delta)
+	_recharge_competence = maxf(0.0, _recharge_competence - delta)
+	_lueur.light_energy = move_toward(_lueur.light_energy, _lueur_voulue, 4.0 * delta)
 
 
-## Le héros mange un fruit : il gagne son pouvoir (et perd l'ancien).
+## Le héros mange un fruit : il gagne ses pouvoirs (et perd les anciens).
 func manger(nom: String) -> void:
 	if not FRUITS.has(nom):
 		push_warning("Fruit inconnu : « %s »." % nom)
 		return
+	if _effet != null:
+		_effet.finir()
 	fruit = nom
 	_recharge = 0.0
-	_temps_echo = 0.0
+	_recharge_competence = 0.0
+	_lueur_voulue = 0.0
 	_lueur.light_color = FRUITS[nom]["couleur"]
+	_effet = (SCRIPTS[nom] as GDScript).new() as PouvoirFruit
+	_effet.name = "Fruit"
+	add_child(_effet)
+	_effet.commencer(_heros, self, FRUITS[nom]["couleur"])
 	Evenements.pouvoir_change.emit(nom)
+	Evenements.jauge_ultime_changee.emit(jauge, JAUGE_MAX)
 
 
 ## Le temps qu'il reste avant de pouvoir relancer le pouvoir (0 = prêt).
@@ -104,158 +147,131 @@ func recharge_restante() -> float:
 	return _recharge
 
 
-## Déclenche le pouvoir, s'il y en a un et s'il est prêt.
+## La compétence (A) du fruit actuel est-elle débloquée ?
+func competence_debloquee() -> bool:
+	return MODE_TEST_TOUT_DEBLOQUE or victoires.get(fruit, 0) >= VICTOIRES_POUR_LA_COMPETENCE
+
+
+## L'ultime (V) du fruit actuel est-il débloqué ?
+func ultime_debloque() -> bool:
+	return MODE_TEST_TOUT_DEBLOQUE or boss_vaincus.get(fruit, false)
+
+
+## La touche R : le pouvoir, s'il y en a un et s'il est prêt.
 func utiliser() -> void:
-	if fruit == "" or _recharge > 0.0 or not _heros.peut_agir():
+	if _effet == null or _recharge > 0.0 or not _heros.peut_agir():
 		return
-	match fruit:
-		"seuil":
-			_lancer_le_pas_du_seuil()
-		"echo":
-			_lancer_l_echo()
-		"ronce":
-			_lancer_le_cercle_de_ronces()
+	_effet.lancer_pouvoir()
 	_recharge = FRUITS[fruit]["recharge"]
-	# La case 0 de la barre des compétences montre la recharge.
-	Evenements.competence_utilisee.emit(0, _recharge)
+	Evenements.competence_utilisee.emit(CASE_POUVOIR, _recharge)
 
 
-# --- Pas du seuil -----------------------------------------------------------
-
-func _lancer_le_pas_du_seuil() -> void:
-	var depart: Vector3 = _heros.global_position
-	var regard: Vector3 = _heros.direction_regard()
-	var arrivee: Vector3 = depart + regard * SEUIL_PORTEE
-	var origine_du_trajet: Vector3 = depart
-
-	var cible: Ennemi = _heros.cible_verrouillee()
-	if cible != null:
-		# Dans le dos de la cible, tourné vers elle.
-		var dos: Vector3 = -cible.direction_regard()
-		arrivee = cible.global_position + dos * SEUIL_DISTANCE_DANS_LE_DOS
-		arrivee.y = depart.y
-		regard = cible.global_position - arrivee
-		origine_du_trajet = cible.global_position
-
-	# Un mur sur le trajet ? On s'arrête juste devant.
-	var hauteur: Vector3 = Vector3.UP * 1.0
-	var rayon := PhysicsRayQueryParameters3D.create(
-			origine_du_trajet + hauteur, arrivee + hauteur, MASQUE_MONDE)
-	var touche: Dictionary = _heros.get_world_3d().direct_space_state.intersect_ray(rayon)
-	if not touche.is_empty():
-		var vers_l_arrivee: Vector3 = (arrivee - origine_du_trajet).normalized()
-		arrivee = touche["position"] - hauteur - vers_l_arrivee * SEUIL_MARGE_DU_MUR
-
-	_ouvrir_un_petit_portail(depart, regard)
-	_heros.teleporter(arrivee, regard)
-	_ouvrir_un_petit_portail(arrivee, regard)
-	Sons.jouer("portail_entree", null, -8.0)
+## La touche A : la compétence. Elle ne se recharge que si elle a servi
+## (poser l'ancre du Seuil, par exemple, ne coûte rien).
+func utiliser_competence() -> void:
+	if _effet == null or _recharge_competence > 0.0 or not competence_debloquee():
+		return
+	if _heros.est_mort:
+		return
+	if _effet.lancer_competence():
+		_recharge_competence = FRUITS[fruit]["recharge_competence"]
+		Evenements.competence_utilisee.emit(CASE_COMPETENCE, _recharge_competence)
 
 
-# Un portail qui s'ouvre et se referme aussitôt, juste pour le spectacle.
-func _ouvrir_un_petit_portail(position: Vector3, regard: Vector3) -> void:
-	var portail: Portail = SCENE_PORTAIL.instantiate()
-	portail.rayon = SEUIL_RAYON_DU_PORTAIL
-	portail.couleur = FRUITS["seuil"]["couleur"]
-	portail.est_ouvert = false
-	_heros.get_parent().add_child(portail)
-	portail.global_position = position
-	portail.rotation.y = atan2(-regard.x, -regard.z)
-	portail.ouvrir()
-	var suite: Tween = portail.create_tween()
-	suite.tween_interval(SEUIL_DUREE_DU_PORTAIL)
-	suite.tween_callback(portail.fermer)
-	suite.tween_interval(Portail.DUREE_OUVERTURE + 0.1)
-	suite.tween_callback(portail.queue_free)
+## La touche V : l'ultime, si la jauge est pleine.
+func utiliser_ultime() -> void:
+	if _effet == null or jauge < JAUGE_MAX or not ultime_debloque() or not _heros.peut_agir():
+		return
+	jauge = 0.0
+	Evenements.jauge_ultime_changee.emit(jauge, JAUGE_MAX)
+	Evenements.competence_utilisee.emit(CASE_ULTIME, 0.0)
+	_effet.lancer_ultime()
 
 
-# --- Écho -------------------------------------------------------------------
+## Remplit la jauge (pour les essais, ou un objet qui la recharge).
+func remplir_la_jauge(quantite: float = JAUGE_MAX) -> void:
+	jauge = minf(JAUGE_MAX, jauge + quantite)
+	Evenements.jauge_ultime_changee.emit(jauge, JAUGE_MAX)
 
-func _lancer_l_echo() -> void:
-	_temps_echo = ECHO_DUREE
-	Sons.jouer("cibler", null, 4.0)
+
+## Allume (ou éteint) la lueur du héros, à la couleur du fruit.
+func allumer_la_lueur(est_allumee: bool) -> void:
+	_lueur_voulue = FORCE_LUEUR if est_allumee else 0.0
 
 
-# Chaque coup porté pendant l'Écho est rejoué un instant plus tard.
+## Un pouvoir frappe un ennemi. Toutes les touches des pouvoirs passent par
+## ici : la fiche est remplie, envoyée, et le jeu est prévenu (chiffres, sons).
+func frapper(ennemi: Ennemi, degats: int, direction: Vector3 = Vector3.ZERO,
+		force_recul: float = 0.0, etourdissement: float = 0.0,
+		hauteur_projection: float = 0.0, duree_projection: float = 0.0) -> Coup:
+	if ennemi == null or ennemi.est_mort or ennemi.est_absente:
+		return null
+	var coup: Coup = Coup.new()
+	coup.degats = maxi(1, degats)
+	coup.direction = direction
+	coup.force_recul = force_recul
+	coup.etourdissement = etourdissement
+	coup.hauteur_projection = hauteur_projection
+	coup.duree_projection = duree_projection
+	coup.attaquant = _heros.combat()
+	est_un_coup_de_pouvoir = true
+	ennemi.recevoir_coup(coup)
+	Evenements.coup_porte.emit(coup, ennemi)
+	est_un_coup_de_pouvoir = false
+	return coup
+
+
+# --- Ce que le jeu annonce ----------------------------------------------------
+
 func _on_coup_porte(coup: Coup, cible: Node3D) -> void:
-	if _temps_echo <= 0.0 or _est_un_echo or coup.attaquant != _heros.combat():
+	if est_un_coup_de_pouvoir or coup.est_sans_reaction or coup.attaquant != _heros.combat():
 		return
-	get_tree().create_timer(ECHO_RETARD).timeout.connect(_rejouer_le_coup.bind(coup, cible))
-
-
-func _rejouer_le_coup(coup: Coup, cible: Node3D) -> void:
 	var ennemi: Ennemi = cible as Ennemi
-	if not is_instance_valid(ennemi) or ennemi.est_mort:
+	if _effet == null or ennemi == null:
 		return
-	var echo: Coup = Coup.new()
-	echo.degats = maxi(1, ceili(coup.degats * ECHO_PART_DES_DEGATS))
-	echo.direction = coup.direction
-	echo.force_recul = coup.force_recul * ECHO_PART_DES_DEGATS
-	echo.attaquant = coup.attaquant
-	_est_un_echo = true
-	ennemi.recevoir_coup(echo)
-	Evenements.coup_porte.emit(echo, ennemi)
-	_est_un_echo = false
+	if ultime_debloque():
+		remplir_la_jauge(coup.degats * JAUGE_PAR_DEGAT)
+	_effet._quand_le_heros_frappe(coup, ennemi)
 
 
-# --- Cercle de ronces -------------------------------------------------------
-
-func _lancer_le_cercle_de_ronces() -> void:
-	_heros.jouer_le_geste_du_sort()
-	var centre: Vector3 = _heros.global_position
-	for cible: Node3D in ZonesTouche.cercle(_heros.get_world_3d(), centre, RONCES_RAYON,
-			ZonesTouche.MASQUE_ENNEMIS):
-		var ennemi: Ennemi = cible as Ennemi
-		if ennemi == null or ennemi.est_mort:
-			continue
-		var coup: Coup = Coup.new()
-		coup.degats = RONCES_DEGATS
-		coup.direction = (ennemi.global_position - centre).normalized()
-		coup.direction.y = 0.0
-		coup.force_recul = RONCES_RECUL
-		coup.etourdissement = RONCES_ETOURDISSEMENT
-		coup.attaquant = _heros.combat()
-		_est_un_echo = true   # Les ronces ne font pas d'écho.
-		ennemi.recevoir_coup(coup)
-		Evenements.coup_porte.emit(coup, ennemi)
-		_est_un_echo = false
-	_faire_pousser_les_ronces(centre)
-	Rythme.secouer(RONCES_SECOUSSE)
-	Sons.jouer("magie_impact", centre)
+func _on_contre_reussi(_attaquant: Node3D) -> void:
+	if _effet != null and ultime_debloque():
+		remplir_la_jauge(JAUGE_PAR_CONTRE)
 
 
-# Le dessin des ronces : des épines qui jaillissent du sol, restent, puis rentrent.
-func _faire_pousser_les_ronces(centre: Vector3) -> void:
-	var racine := Node3D.new()
-	_heros.get_parent().add_child(racine)
-	racine.global_position = centre
-	var matiere := StandardMaterial3D.new()
-	matiere.albedo_color = Color(0.12, 0.05, 0.04)
-	matiere.roughness = 0.6
-	matiere.emission_enabled = true
-	matiere.emission = FRUITS["ronce"]["couleur"]
-	matiere.emission_energy_multiplier = 0.05
-	for i: int in RONCES_NOMBRE:
-		var hauteur: float = randf_range(1.1, 2.2)
-		var forme := CylinderMesh.new()
-		forme.top_radius = 0.0
-		forme.bottom_radius = randf_range(0.10, 0.18)
-		forme.height = hauteur
-		forme.radial_segments = 5
-		forme.material = matiere
-		var epine := MeshInstance3D.new()
-		epine.mesh = forme
-		racine.add_child(epine)
-		# Rangées en cercle, penchées vers l'extérieur.
-		var angle: float = TAU * i / RONCES_NOMBRE + randf_range(-0.15, 0.15)
-		var distance: float = randf_range(RONCES_RAYON * 0.35, RONCES_RAYON * 0.95)
-		var dehors: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
-		epine.position = dehors * distance + Vector3.DOWN * hauteur
-		epine.rotation = Vector3(dehors.z, 0.0, -dehors.x) * randf_range(0.2, 0.5)
-		var pousse: Tween = epine.create_tween()
-		pousse.tween_interval(randf_range(0.0, 0.08))
-		pousse.tween_property(epine, "position:y", hauteur * 0.45, 0.12) \
-				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		pousse.tween_interval(RONCES_DUREE)
-		pousse.tween_property(epine, "position:y", -hauteur, 0.35)
-	get_tree().create_timer(RONCES_DUREE + 1.0).timeout.connect(racine.queue_free)
+func _on_esquive_commencee() -> void:
+	if _effet != null:
+		_effet._quand_le_heros_esquive()
+
+
+func _on_ennemi_tue(_ennemi: Ennemi) -> void:
+	if fruit != "":
+		victoires[fruit] = victoires.get(fruit, 0) + 1
+
+
+func _on_boss_vaincu() -> void:
+	if fruit != "":
+		boss_vaincus[fruit] = true
+
+
+# Les touches A et V sont réglées dans Projet > Paramètres du projet > Contrôles
+# (actions `competence` et `ultime`). Si elles n'y sont pas (un project.godot
+# plus ancien), on les ajoute ici pour que le jeu marche quand même.
+func _ajouter_les_touches() -> void:
+	if not InputMap.has_action("competence"):
+		InputMap.add_action("competence")
+		var touche := InputEventKey.new()
+		touche.physical_keycode = TOUCHE_COMPETENCE
+		InputMap.action_add_event("competence", touche)
+		var bouton := InputEventJoypadButton.new()
+		bouton.button_index = BOUTON_COMPETENCE
+		InputMap.action_add_event("competence", bouton)
+	if not InputMap.has_action("ultime"):
+		InputMap.add_action("ultime")
+		var touche := InputEventKey.new()
+		touche.physical_keycode = TOUCHE_ULTIME
+		InputMap.action_add_event("ultime", touche)
+		var gachette := InputEventJoypadMotion.new()
+		gachette.axis = AXE_ULTIME
+		gachette.axis_value = 1.0
+		InputMap.action_add_event("ultime", gachette)

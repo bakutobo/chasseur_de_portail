@@ -11,7 +11,9 @@ class_name Ennemi
 ##   - reculer quand elle est frappée (le recul s'arrête peu à peu) ;
 ##   - rester sonnée un moment (étourdissement) ;
 ##   - perdre l'équilibre si elle prend trop de coups de suite ;
-##   - décoller puis retomber (uppercut).
+##   - décoller puis retomber (uppercut) ;
+##   - les effets des pouvoirs du héros : être ralentie, saigner, chanceler,
+##     être tirée, tomber dans un portail et retomber du ciel.
 ##
 ## Pour frapper un ennemi, on lui envoie une fiche : `ennemi.recevoir_coup(coup)`.
 ##
@@ -36,6 +38,11 @@ const DUREE_DESEQUILIBRE: float = 0.8
 const RECUL_DESEQUILIBRE: float = 2.2
 ## Un coup sans recul compte quand même un peu.
 const POIDS_MINIMAL_D_UN_COUP: float = 1.0
+## Le saignement fait perdre ses PV par petits morceaux, toutes les 0,5 s.
+const INTERVALLE_SAIGNEMENT: float = 0.5
+## Tomber dans un portail (Effondrement) : on s'enfonce en tant de secondes.
+const DUREE_ENFONCEMENT: float = 0.35
+const PROFONDEUR_ENFONCEMENT: float = 2.5
 
 @export var points_de_vie_max: int = 20
 ## Multiplie le recul. 1 = normal, 0.2 = presque inarrêtable, 0 = ne recule jamais (boss).
@@ -60,6 +67,16 @@ var _recul: Vector3 = Vector3.ZERO
 var _temps_etourdi: float = 0.0
 var _desequilibre: float = 0.0
 var _gravite_actuelle: float = GRAVITE
+# Les effets des pouvoirs (voir « Effets des pouvoirs » plus bas).
+var _temps_ralenti: float = 0.0
+var _facteur_ralenti: float = 1.0
+var _saignement_restant: float = 0.0
+var _saignement_par_seconde: float = 0.0
+var _saignement_cumule: float = 0.0
+var _temps_avant_saignement: float = 0.0
+var _saigneur: Node3D = null
+## Vrai pendant qu'elle est « dans » un portail (elle n'est plus dans le monde).
+var est_absente: bool = false
 
 
 func _ready() -> void:
@@ -69,12 +86,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_temps_etourdi = maxf(0.0, _temps_etourdi - delta)
 	_desequilibre = maxf(0.0, _desequilibre - RETOUR_DE_L_EQUILIBRE * delta)
+	_temps_ralenti = maxf(0.0, _temps_ralenti - delta)
+	_faire_saigner(delta)
 	_agir(delta)
 
 	# Le recul diminue un peu à chaque image, jusqu'à s'arrêter.
 	_recul *= exp(-FREINAGE_RECUL * delta)
-	velocity.x = vitesse_voulue.x + _recul.x
-	velocity.z = vitesse_voulue.z + _recul.z
+	var lenteur: float = _facteur_ralenti if _temps_ralenti > 0.0 else 1.0
+	velocity.x = vitesse_voulue.x * lenteur + _recul.x
+	velocity.z = vitesse_voulue.z * lenteur + _recul.z
 
 	if is_on_floor() and velocity.y <= 0.0:
 		velocity.y = 0.0
@@ -90,6 +110,11 @@ func recevoir_coup(coup: Coup) -> bool:
 		return false
 
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
+	if coup.est_sans_reaction:
+		# Un saignement : des PV en moins, et c'est tout.
+		blesse.emit(coup)
+		_quand_blesse(coup)
+		return _verifier_la_mort(coup)
 	_recul = coup.direction * coup.force_recul * facteur_recul
 
 	# Trop de coups de suite : elle perd l'équilibre.
@@ -108,13 +133,101 @@ func recevoir_coup(coup: Coup) -> bool:
 
 	blesse.emit(coup)
 	_quand_blesse(coup)
+	return _verifier_la_mort(coup)
 
-	if points_de_vie == 0:
-		est_mort = true
-		mort.emit()
-		_quand_mort(coup)
-		return true
-	return false
+
+## Vrai si c'est une grosse bête (Colosse, boss) : on ne la tire pas, on ne
+## la fait pas tomber dans un portail.
+func est_lourde() -> bool:
+	return facteur_recul < 0.5 or equilibre >= 12.0
+
+
+# --- Effets des pouvoirs ----------------------------------------------------
+
+## Elle avance moins vite pendant `duree` secondes (`facteur` : 0,4 = 40 % de sa vitesse).
+func ralentir(facteur: float, duree: float) -> void:
+	_facteur_ralenti = facteur if _temps_ralenti <= 0.0 else minf(_facteur_ralenti, facteur)
+	_temps_ralenti = maxf(_temps_ralenti, duree)
+
+
+## Elle perd `degats_par_seconde` PV chaque seconde, pendant `duree` secondes.
+## Un nouveau saignement remplace l'ancien (ils ne s'ajoutent pas).
+func saigner(degats_par_seconde: float, duree: float, attaquant: Node3D = null) -> void:
+	if est_mort:
+		return
+	if _saignement_restant <= 0.0:
+		_temps_avant_saignement = INTERVALLE_SAIGNEMENT
+	_saignement_par_seconde = degats_par_seconde
+	_saignement_restant = duree
+	_saigneur = attaquant
+
+
+## Vrai tant qu'elle saigne.
+func saigne() -> bool:
+	return _saignement_restant > 0.0
+
+
+## Elle chancelle tout de suite, comme si son équilibre était à bout.
+func faire_chanceler(direction: Vector3, force: float = 4.0) -> void:
+	if est_mort or not peut_etre_etourdi:
+		return
+	_desequilibre = 0.0
+	_temps_etourdi = maxf(_temps_etourdi, DUREE_DESEQUILIBRE * 1.5)
+	_recul = direction * force * maxf(facteur_recul, 0.3)
+
+
+## Elle est tirée vers `point` (la liane du Fruit de Ronce) : elle glisse
+## jusqu'à s'arrêter à peu près là.
+func etre_tiree_vers(point: Vector3) -> void:
+	var trajet: Vector3 = point - global_position
+	trajet.y = 0.0
+	# Le recul s'arrête peu à peu : pour parcourir `trajet`, il faut partir
+	# à trajet × FREINAGE_RECUL.
+	_recul = trajet * FREINAGE_RECUL
+	_temps_etourdi = maxf(_temps_etourdi, 0.5)
+
+
+## Un portail s'ouvre sous ses pieds : elle s'y enfonce, disparaît, et
+## retombe du ciel `absence` secondes plus tard, de `hauteur` mètres.
+## `atterrissage` : le coup qu'elle prend en touchant le sol.
+func tomber_dans_un_portail(absence: float, hauteur: float, atterrissage: Coup) -> void:
+	if est_mort or est_absente:
+		return
+	est_absente = true
+	var couche: int = collision_layer
+	collision_layer = 0
+	var depart: Vector3 = global_position
+	process_mode = Node.PROCESS_MODE_DISABLED
+	var chute: Tween = create_tween()
+	chute.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	chute.bind_node(get_parent())
+	chute.tween_property(self, "global_position", depart + Vector3.DOWN * PROFONDEUR_ENFONCEMENT,
+			DUREE_ENFONCEMENT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	chute.tween_callback(hide)
+	chute.tween_interval(absence)
+	chute.tween_callback(_revenir_du_ciel.bind(depart, hauteur, couche, atterrissage))
+
+
+func _revenir_du_ciel(depart: Vector3, hauteur: float, couche: int, atterrissage: Coup) -> void:
+	global_position = depart + Vector3.UP * hauteur
+	velocity = Vector3.ZERO
+	_recul = Vector3.ZERO
+	_gravite_actuelle = GRAVITE
+	collision_layer = couche
+	est_absente = false
+	show()
+	process_mode = Node.PROCESS_MODE_INHERIT
+	# Le temps de la chute : hauteur = gravité × temps² / 2.
+	var duree_de_chute: float = sqrt(2.0 * hauteur / GRAVITE)
+	get_tree().create_timer(duree_de_chute, false, true).timeout.connect(
+			_atterrir_lourdement.bind(atterrissage))
+
+
+func _atterrir_lourdement(atterrissage: Coup) -> void:
+	if est_mort:
+		return
+	recevoir_coup(atterrissage)
+	Evenements.coup_porte.emit(atterrissage, self)
 
 
 ## La direction dans laquelle la créature regarde.
@@ -140,6 +253,34 @@ func _quand_mort(_coup: Coup) -> void:
 
 
 # --- Privé -----------------------------------------------------------------
+
+func _verifier_la_mort(coup: Coup) -> bool:
+	if points_de_vie == 0:
+		est_mort = true
+		_saignement_restant = 0.0
+		mort.emit()
+		_quand_mort(coup)
+		return true
+	return false
+
+
+# Le saignement : toutes les 0,5 s, elle perd les PV accumulés.
+func _faire_saigner(delta: float) -> void:
+	if _saignement_restant <= 0.0 or est_mort:
+		return
+	_saignement_restant -= delta
+	_saignement_cumule += _saignement_par_seconde * delta
+	_temps_avant_saignement -= delta
+	if _temps_avant_saignement > 0.0 or _saignement_cumule < 1.0:
+		return
+	_temps_avant_saignement = INTERVALLE_SAIGNEMENT
+	var goutte: Coup = Coup.new()
+	goutte.degats = floori(_saignement_cumule)
+	_saignement_cumule -= goutte.degats
+	goutte.est_sans_reaction = true
+	goutte.attaquant = _saigneur if is_instance_valid(_saigneur) else null
+	recevoir_coup(goutte)
+	Evenements.coup_porte.emit(goutte, self)
 
 # Pour monter à `hauteur` et retomber en `duree` secondes, on calcule la
 # vitesse de départ et la gravité qui donnent exactement ce saut.

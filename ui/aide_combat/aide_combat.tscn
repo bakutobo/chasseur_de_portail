@@ -53,24 +53,26 @@ layout_mode = 2
 text = "Clic gauche
 Clic droit ou F
 X
-C
 Maj
 Espace
 Tab
 E
-R"
+R
+A
+V"
 
 [node name="Actions" type="Label" parent="Touches/Colonnes"]
 layout_mode = 2
 text = "frapper (3 clics : enchaînement)
 parer, bouclier levé si maintenu
 sortir ou ranger l'épée
-sortir ou ranger le bouclier
 esquiver
 sauter
 viser un ennemi
 changer d'ennemi visé
-pouvoir du fruit"
+pouvoir du fruit
+compétence du fruit
+ultime du fruit (jauge pleine)"
 
 [node name="Message" type="Label" parent="."]
 layout_mode = 1

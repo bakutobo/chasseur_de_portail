@@ -147,6 +147,9 @@ var leve_le_bouclier: bool:
 ## Le numéro du coup en cours dans le combo : 1, 2 ou 3 (0 = pas encore de combo).
 ## L'animation s'en sert pour choisir le bon geste.
 var numero_coup: int = 0
+## Le prochain geste fait ce multiple de ses dégâts (2 = double), puis on
+## revient à 1. Le Passage du Fruit du Seuil s'en sert.
+var bonus_prochain_geste: float = 1.0
 
 var _armes: Array[Arme] = []
 var _numero_arme: int = 0
@@ -164,6 +167,7 @@ var _pas_demande: Vector3 = Vector3.ZERO
 var _longueur_du_pas: float = 0.0
 var _lames: Array[Lame] = []                # Les lames de l'arme en main.
 var _deja_touches: Array[Node3D] = []       # Ceux que ce geste a déjà touchés.
+var _bonus_du_geste: float = 1.0
 
 # Le nœud qui porte les modèles des armes, dans les mains du héros.
 @onready var _modeles_armes: Node3D = $"../Visuel/Armes"
@@ -221,6 +225,7 @@ func equiper(numero: int) -> void:
 func annuler_attaque() -> void:
 	est_en_attaque = false
 	_coup = null
+	_bonus_du_geste = 1.0
 	_deplacement_demande = Vector3.ZERO
 	for lame: Lame in _lames:
 		lame.oublier_la_pose()
@@ -348,6 +353,8 @@ func _essayer_attaquer() -> void:
 	_longueur_du_pas = _choisir_la_longueur_du_pas()
 	_est_touche_faite = false
 	_deja_touches.clear()
+	_bonus_du_geste = bonus_prochain_geste
+	bonus_prochain_geste = 1.0
 	est_en_attaque = true
 
 	attaque_commencee.emit(_direction_de_visee())
@@ -459,7 +466,7 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 		return
 
 	# 1. Les dégâts, dans l'ordre du cahier des charges.
-	var degats: float = (arme.degats + force - 1) * multiplicateur
+	var degats: float = (arme.degats + force - 1) * multiplicateur * _bonus_du_geste
 	if arme.multiplicateur_dos > 1.0 and _est_dans_le_dos(ennemi):
 		degats *= arme.multiplicateur_dos
 	var chance: float = CHANCE_CRITIQUE + arme.bonus_critique
