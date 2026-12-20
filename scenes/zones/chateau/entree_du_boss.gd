@@ -121,8 +121,13 @@ func _ready() -> void:
 # (poussière, onde) : Godot prépare ses dessins à l'avance, et la cinématique
 # ne saccade pas quand ils apparaissent.
 func _prechauffer() -> void:
-	_souffle_de_poussiere(Vector3(0, -60, 0))
-	OndeAuSol.lancer(_chateau, Vector3(0, -60, 0), COULEUR_NEANT, 1.0, 0.2)
+	# Juste devant la caméra (sous le sol, rien n'est dessiné, donc rien
+	# n'était préparé : 42 ms au premier passage de l'onde).
+	await get_tree().process_frame
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var devant: Vector3 = camera.global_position - camera.global_basis.z * 3.0 if camera != null else Vector3(0, -60, 0)
+	_souffle_de_poussiere(devant)
+	OndeAuSol.lancer(_chateau, devant, Color(COULEUR_NEANT, 0.02), 0.05, 0.2)
 
 
 ## Le boss attend sur son trône, immobile, intouchable, les yeux éteints.

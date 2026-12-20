@@ -104,9 +104,15 @@ func _periode(duree: float) -> String:
 	await _attendre(duree)
 	_note = false
 	var total: float = 0.0
+	var pics: PackedStringArray = PackedStringArray()
 	for d: float in _durees:
 		total += d
-	return "%.0f images/s en moyenne, pire image %.1f ms" % [1000.0 * _durees.size() / maxf(total, 0.001), _durees.max()]
+		if d > 20.0:
+			pics.append("%.1f s : %.0f ms" % [total / 1000.0, d])
+	var texte: String = "%.0f images/s en moyenne, pire image %.1f ms" % [1000.0 * _durees.size() / maxf(total, 0.001), _durees.max()]
+	if not pics.is_empty():
+		texte += " (images de plus de 20 ms à : " + ", ".join(pics) + ")"
+	return texte
 
 
 func _attendre(secondes: float) -> void:

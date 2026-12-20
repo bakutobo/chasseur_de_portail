@@ -45,6 +45,8 @@ static func prechauffer(zone: Node) -> void:
 		elif effet.has_method("lancer") and effet is TexteVolant:
 			(effet as TexteVolant).lancer("+0123456789 or", Color(1, 1, 1, 0.01), 64, 0.1)
 		essais.append(effet)
+	# L'onde au sol (créatures du château, boss) : un tout petit anneau.
+	OndeAuSol.lancer(zone, devant, Color(1, 1, 1, 0.02), 0.05, 0.1)
 	for _image: int in IMAGES_A_MONTRER:
 		await zone.get_tree().process_frame
 	for effet: Node3D in essais:

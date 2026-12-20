@@ -78,6 +78,11 @@ const POINTS_MINIMUM_D_ARME: int = 20
 ## épais comme l'armure, pour trouver aussi les lames qui frôlent l'armure.
 static var part_des_points_dedans: float = 0.5
 
+## Les mesures rangées à l'avance (outil `scenes/outils/allures/`), et le
+## réglage qui demande de les refaire et de les ranger.
+const DOSSIER_DES_MESURES: String = "res://scripts/combat/corps"
+static var sauver_les_mesures: bool = false
+
 # Ce qui a déjà été mesuré, par modèle : lire les milliers de points d'un
 # maillage prend du temps, on ne le fait qu'une fois par sorte de personnage.
 static var _memoire: Dictionary = {}
@@ -95,6 +100,17 @@ static func mesurer(squelette: Skeleton3D) -> CorpsEnCapsules:
 			return str(m.mesh.get_instance_id()) if m.mesh != null else "")) + "|" + str(part_des_points_dedans)
 	if _memoire.has(cle):
 		return _memoire[cle]
+	# Déjà mesuré et rangé dans un fichier ? Lire les points d'un maillage que
+	# la carte graphique dessine déjà coûte cher (40 à 75 ms : une image
+	# figée à l'apparition de chaque nouvelle sorte de créature).
+	var fichier: String = _fichier_du_corps(squelette)
+	if fichier != "" and not sauver_les_mesures and FileAccess.file_exists(fichier):
+		var rangees: Dictionary = FileAccess.open(fichier, FileAccess.READ).get_var()
+		var lu: CorpsEnCapsules = CorpsEnCapsules.new()
+		lu.capsules.assign(rangees["capsules"])
+		lu.armes_peintes.assign(rangees["armes_peintes"])
+		_memoire[cle] = lu
+		return lu
 	var corps: CorpsEnCapsules = CorpsEnCapsules.new()
 	var points: Dictionary = _points_par_os(squelette, maillages)
 	for os_du_corps: Array in OS_DU_CORPS:
@@ -109,7 +125,20 @@ static func mesurer(squelette: Skeleton3D) -> CorpsEnCapsules:
 		corps.capsules.append(capsule)
 	corps._chercher_les_armes_peintes(squelette, points)
 	_memoire[cle] = corps
+	if sauver_les_mesures and fichier != "":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOSSIER_DES_MESURES))
+		FileAccess.open(fichier, FileAccess.WRITE).store_var(
+				{"capsules": corps.capsules, "armes_peintes": corps.armes_peintes})
 	return corps
+
+
+# Le fichier où sont rangées les mesures du modèle de ce squelette.
+static func _fichier_du_corps(squelette: Skeleton3D) -> String:
+	var modele: Node = squelette.owner
+	if modele == null or modele.scene_file_path == "":
+		return ""
+	return "%s/%s_%d.corps" % [DOSSIER_DES_MESURES, modele.scene_file_path.get_file().get_basename(),
+			roundi(part_des_points_dedans * 100.0)]
 
 
 ## Les os à ne pas comparer avec une lame tenue par cette main (« R » ou « L ») :

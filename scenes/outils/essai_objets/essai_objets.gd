@@ -50,6 +50,21 @@ func _ready() -> void:
 		await get_tree().create_timer(0.6).timeout
 	print("[essai] le tonneau est cassé : ", not is_instance_valid(tonneau))
 	await get_tree().create_timer(5.0).timeout
+	# 4. Les habitants contournent-ils les objets ? On regarde 20 s la plus
+	# petite distance entre un habitant qui marche et un objet.
+	var habitants: Array = get_tree().root.find_children("*", "Node3D", true, false).filter(
+			func(n: Node) -> bool: return n is Habitant and n.chemin != null)
+	var plus_pres: float = INF
+	var temps: float = 0.0
+	while temps < 20.0:
+		await get_tree().process_frame
+		temps += get_process_delta_time()
+		for habitant: Node3D in habitants:
+			for objet: Node in get_tree().get_nodes_in_group(&"objets_physiques"):
+				var ecart: Vector3 = (objet as Node3D).global_position - habitant.global_position
+				ecart.y = 0.0
+				plus_pres = minf(plus_pres, ecart.length())
+	print("[essai] en 20 s, un habitant est passé au plus près à %.2f m du centre d'un objet" % plus_pres)
 	get_tree().quit()
 
 
