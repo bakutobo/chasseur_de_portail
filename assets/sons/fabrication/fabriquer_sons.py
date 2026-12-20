@@ -384,8 +384,52 @@ def musique_du_donjon():
     en_stereo(salle(gauche, 4.0, 0.4), salle(droite, 4.2, 0.4), "donjon")
 
 
-fabriquer_les_bruitages()
-musique_de_la_cour()
-musique_de_combat()
-musique_du_donjon()
+def fabriquer_les_sons_de_la_ville():
+    """Le portail qui surgit sur la place de la ville d'accueil."""
+    # Le vent qui se lève : un souffle grave qui enfle par rafales, et un
+    # sifflement plus aigu par-dessus.
+    duree = 7.0
+    t = temps(duree)
+    monte = np.minimum(1.0, t / 3.0) ** 1.5
+    rafales = 0.65 + 0.35 * np.sin(2 * np.pi * 0.37 * t) * np.sin(2 * np.pi * 0.11 * t + 1.0)
+    son = souffle(duree, 90, 700) * monte * rafales
+    son += souffle(duree, 900, 2600) * monte ** 2 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.23 * t)) * 0.35
+    ecrire("vent_1", son, 0.7)
+    # La terre qui tremble : un grondement très grave, avec des chocs sourds.
+    duree = 3.5
+    son = souffle(duree, 22, 130) * bosse(duree, 0.45, 0.4) * 2.0
+    for moment in (0.3, 0.9, 1.4, 1.8, 2.3):
+        poser(son, filtrer(hasard.standard_normal(int(0.4 * F)), 30, 220) * chute(0.4, 9), moment,
+              hasard.uniform(0.6, 1.0))
+    ecrire("grondement_1", son, 0.9)
+    # L'air qui se fêle : des craquements secs de plus en plus serrés, et
+    # quelques tintements de verre.
+    duree = 1.3
+    son = np.zeros(int(duree * F))
+    moment = 0.0
+    while moment < duree - 0.05:
+        craquement = filtrer(hasard.standard_normal(int(0.03 * F)), 1800, 9000) * chute(0.03, 160)
+        poser(son, craquement, moment, hasard.uniform(0.4, 1.0) * (0.4 + moment / duree))
+        moment += hasard.uniform(0.01, 0.09) * (1.2 - moment / duree)
+    for moment in (0.35, 0.7, 0.95, 1.1):
+        poser(son, metal(0.5, hasard.uniform(2400, 3600), 9.0) * 0.25, moment)
+    ecrire("fissure_1", son, 0.6)
+    # L'aspiration : un souffle qui monte vers l'aigu et un grondement qui grossit.
+    duree = 3.6
+    t = temps(duree)
+    son = np.zeros(len(t))
+    for i, (grave, aigu) in enumerate(((120, 500), (300, 1200), (700, 2600), (1500, 5000))):
+        son += souffle(duree, grave, aigu) * bosse(duree, 0.25 + i * 0.2, 0.28)
+    son += glisse(duree, 55, 160) * np.minimum(1.0, t / 2.5) * 0.5
+    ecrire("aspiration_1", son, 0.8)
+
+
+if "--seulement-la-ville" in sys.argv:
+    fabriquer_les_sons_de_la_ville()
+else:
+    fabriquer_les_bruitages()
+    musique_de_la_cour()
+    musique_de_combat()
+    musique_du_donjon()
+    fabriquer_les_sons_de_la_ville()
 print("SONS FAITS")
