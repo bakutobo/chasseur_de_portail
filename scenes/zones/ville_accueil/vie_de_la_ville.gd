@@ -26,8 +26,15 @@ const COULEUR_FUMEE: Color = Color(0.78, 0.76, 0.74, 0.3)
 const COULEUR_FUMEE_FORGE: Color = Color(0.42, 0.4, 0.39, 0.42)
 ## Le vent qui emporte la fumée et les feuilles (le même sens que les tissus).
 const VENT: Vector3 = Vector3(0.32, 0.0, -0.14)
-## Combien de chevaux, et leur robe (voir `cheval.gd`) : un par stalle, -1 = stalle vide.
-const ROBES_DES_STALLES: Array[int] = [0, -1, 1, 2]
+## Combien de chevaux, et leur robe (voir `cheval.gd`, `Cheval.Robe`) : un
+## par stalle, -1 = stalle vide. Puis les marques blanches de chacun : ses
+## balzanes (hauteur du blanc de chaque jambe, voir `Cheval.balzanes`) et sa
+## liste (0 = rien, 1 = étoile, 2 = liste).
+const ROBES_DES_STALLES: Array[int] = [Cheval.Robe.BAI, Cheval.Robe.NOIR, Cheval.Robe.ALEZAN,
+		Cheval.Robe.GRIS_POMMELE]
+const BALZANES_DES_STALLES: Array[Vector4] = [Vector4(0.0, 0.0, 0.2, 0.0), Vector4(0.0, 0.13, 0.0, 0.0),
+		Vector4(0.24, 0.0, 0.28, 0.22), Vector4.ZERO]
+const LISTES_DES_STALLES: Array[int] = [1, 1, 2, 0]
 const NOMBRE_DE_POULES: int = 6
 const RAYON_DU_POULAILLER: float = 2.0
 ## Les arbres de la ville (Godot : x, z, taille), comme dans `vie_de_la_ville()` de Blender.
@@ -169,7 +176,9 @@ func _installer_l_ecurie() -> void:
 			continue
 		var cheval := Cheval.new()
 		cheval.name = "Cheval%d" % i
-		cheval.robe = ROBES_DES_STALLES[i]
+		cheval.robe = ROBES_DES_STALLES[i] as Cheval.Robe
+		cheval.balzanes = BALZANES_DES_STALLES[i]
+		cheval.liste = LISTES_DES_STALLES[i]
 		# Le marqueur et le cheval regardent tous deux l'allée (leur +Z).
 		cheval.transform = stalle.global_transform
 		cheval.rotate_y(randf_range(-0.12, 0.12))

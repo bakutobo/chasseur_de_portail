@@ -9,8 +9,9 @@
 # et le fichier Blender assets/modeles/sources_blender/animaux.blend.
 #
 # Les animaux n'ont pas de squelette : ils sont faits de quelques morceaux
-# séparés (corps, encolure, tête, queue, ailes). Chaque morceau a son ORIGINE
-# à l'endroit où il tourne (la nuque pour la tête, l'épaule pour une aile...).
+# séparés (corps, encolure, tête, queue, ailes, mains des ailes). Chaque
+# morceau a son ORIGINE à l'endroit où il tourne (la nuque pour la tête,
+# l'épaule pour une aile, le poignet pour la main de l'aile...).
 # Dans Godot, il suffit donc de tourner le nœud pour animer : la tête baisse,
 # la queue fouette, les ailes battent.
 #
@@ -22,6 +23,13 @@
 #      la cuisse à la croupe, sans couture ;
 #   3. on allège la peau (décimation) pour tenir le budget de triangles ;
 #   4. on pose les couleurs selon l'endroit (bas noirs, sabots, museau...).
+#
+# Les crins du cheval (crinière, toupet, queue) ne sont pas des volumes : ce
+# sont des « cartes », de fins rubans plats posés en couches, avec des
+# coordonnées de texture. Godot les dessine des deux côtés avec l'image à
+# trous `assets/textures/ville/crins.png` : on voit des crins fins, pas des
+# boudins. La robe (bai, alezan, gris pommelé, noir), les balzanes et les
+# nuances sont peintes dans Godot (`robe_cheval.gdshader`).
 #
 # Repères dans Blender : Z = le haut, -Y = devant l'animal, +X = SA gauche.
 # Une unité = un mètre. Dans Godot, l'avant de l'animal regarde vers -Z.
@@ -50,7 +58,8 @@ COULEURS_ANIMAUX = {
     # Pour un alezan ou un gris, Godot peut remplacer la matière « RobeCheval »
     # (et « CrinsCheval » / « BasCheval »).
     "RobeCheval":     ((0.135, 0.052, 0.022), 0.62, 0.0),
-    "CrinsCheval":    ((0.012, 0.009, 0.008), 0.72, 0.0),
+    "CrinsCheval":    ((0.012, 0.009, 0.008), 0.72, 0.0),   # les cartes de crins
+    "RacineCrins":    ((0.012, 0.009, 0.008), 0.80, 0.0),   # la crête et le tronçon de la queue
     "BasCheval":      ((0.020, 0.014, 0.011), 0.62, 0.0),
     "MuseauCheval":   ((0.070, 0.040, 0.027), 0.68, 0.0),
     "Sabot":          ((0.040, 0.034, 0.030), 0.60, 0.0),
@@ -172,6 +181,49 @@ def cone(depart, arrivee, rayon_depart, rayon_arrivee, materiau, cotes=8):
     rotation = axe.to_track_quat('Z', 'Y').to_matrix().to_4x4()
     bm.transform(Matrix.Translation((depart + arrivee) / 2) @ rotation)
     return _objet(bm, materiau, 0)
+
+
+def carte(points, largeurs, travers, dehors, materiau, u0=0.0, u1=1.0):
+    """Une « carte » : un ruban plat qui suit `points` (de la racine au bout),
+    de largeur `largeurs` (une par point) dans la direction `travers` (une par
+    point). Ses coordonnées de texture : u va de u0 à u1 en travers, v de la
+    racine (haut de l'image) au bout (bas de l'image). Sa face regarde du
+    côté `dehors` (vers l'extérieur de l'animal) : c'est elle que la lumière
+    éclaire comme la peau en dessous."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    bords = []
+    for p, largeur, t in zip(points, largeurs, travers):
+        t = Vector(t).normalized() * largeur / 2
+        bords.append((bm.verts.new(Vector(p) - t), bm.verts.new(Vector(p) + t)))
+    n = len(points) - 1
+    for i in range(n):
+        (a, b), (c, d) = bords[i], bords[i + 1]
+        face = bm.faces.new((a, b, d, c))
+        # Dans Blender, v = 1 est le haut de l'image.
+        for coin, (u, v) in zip(face.loops, ((u0, 1 - i / n), (u1, 1 - i / n),
+                                             (u1, 1 - (i + 1) / n), (u0, 1 - (i + 1) / n))):
+            coin[uv].uv = (u, v)
+    bm.normal_update()
+    if sum((f.normal.dot(Vector(dehors)) for f in bm.faces), 0.0) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    maillage = bpy.data.meshes.new("Carte")
+    bm.to_mesh(maillage)
+    bm.free()
+    objet = bpy.data.objects.new("Carte", maillage)
+    bpy.context.scene.collection.objects.link(objet)
+    maillage.materials.append(MATERIAUX[materiau])
+    for face in maillage.polygons:
+        face.use_smooth = True
+    PIECES.append(objet)
+    return objet
+
+
+def hasard(n, graine=0.0):
+    """Un nombre entre 0 et 1 qui a l'air pris au hasard, mais toujours le
+    même pour le même n (le modèle ne change pas d'un essai à l'autre)."""
+    x = math.sin(n * 12.9898 + graine * 78.233) * 43758.5453
+    return x - math.floor(x)
 
 
 def fondre(materiau, cube, triangles_voulus, lissage=0.5, passes=4):
@@ -393,35 +445,53 @@ def anneau_du_cou(u, facteur=1.0):
     return (centre, *tailles)
 
 
+def point_de_l_encolure(u, h, ecart):
+    """Un point sur le côté gauche (+X) de l'encolure : u le long du cou (0 à
+    5), h la hauteur sur l'ovale du cou (1 = la crête, 0 = le milieu du côté,
+    négatif = plus bas), `ecart` la distance à la peau."""
+    centre, haut, a, b, sens = le_long_du_cou(u)
+    h = max(h, -0.55)
+    return centre + haut * (b * h) + Vector((a * math.sqrt(max(1.0 - h * h, 0.0)) + ecart, 0, 0))
+
+
 def criniere():
-    """La crinière : une arête de crins sur la crête, et des mèches épaisses
-    qui retombent sur le côté gauche de l'encolure (+X)."""
+    """La crinière : une fine crête de crins sur le dessus du cou, et des
+    dizaines de cartes de crins, en deux couches, qui retombent sur le côté
+    gauche de l'encolure (+X). Les plus longues au milieu du cou."""
     aretes = []
     for u in (1.0, 1.8, 2.6, 3.4, 4.2, 5.0):
         centre, haut, a, b, sens = le_long_du_cou(u)
-        aretes.append((centre + haut * (b * 0.90) + Vector((0.012, 0, 0)), 0.034, 0.036, 0.030))
-    aretes.insert(0, (aretes[0][0] + Vector((0, 0.07, -0.04)), 0.020, 0.015, 0.015))
-    aretes.append((NUQUE + Vector((-0.01, 0.02, 0.05)), 0.018, 0.015, 0.015))
-    forme(aretes, "CrinsCheval", cotes=8, ref=(0.3, 0, 1), niveau=1)
+        aretes.append((centre + haut * (b * 0.93) + Vector((0.006, 0, 0)), 0.020, 0.020, 0.018))
+    aretes.insert(0, (aretes[0][0] + Vector((0, 0.07, -0.04)), 0.012, 0.010, 0.010))
+    aretes.append((NUQUE + Vector((-0.01, 0.02, 0.05)), 0.012, 0.010, 0.010))
+    forme(aretes, "RacineCrins", cotes=8, ref=(0.3, 0, 1), niveau=1)
     n = 0
-    u = 1.05
-    while u < 4.95:
+    u = 1.0
+    while u < 5.0:
         centre, haut, a, b, sens = le_long_du_cou(u)
-        # Une longueur qui varie d'une mèche à l'autre (toujours la même).
-        longueur = 0.85 + 0.15 * math.sin(n * 2.3) + (0.15 if 1.6 < u < 4.2 else -0.20)
-        points = []
-        for j, h in enumerate((0.97, 0.82, 0.82 - longueur * 0.55, 0.82 - longueur)):
-            h = max(h, -0.30)
-            largeur = a * math.sqrt(max(1.0 - h * h, 0.0))
-            gonfle = 0.016 + 0.012 * (j in (1, 2))
-            p = centre + haut * (b * h) + Vector((largeur + gonfle, 0, 0))
-            p += Vector((0, 0.010 * j, -0.012 * j))      # les crins tombent un peu
-            points.append(p)
-        epaisseurs = ((0.016, 0.050), (0.020, 0.058), (0.016, 0.046), (0.004, 0.012))
-        forme([(p, e, l) for p, (e, l) in zip(points, epaisseurs)], "CrinsCheval",
-              cotes=5, ref=sens, niveau=1)
+        milieu = math.sin(math.pi * min(max((u - 0.9) / 4.2, 0.0), 1.0))
+        for couche in (0, 1):
+            k = n * 2 + couche
+            longueur = (0.10 + 0.26 * milieu) * (0.75 + 0.5 * hasard(k, 1.0)) * (0.8 if couche == 0 else 1.0)
+            # De la crête vers le bas, en suivant le côté du cou ; les crins
+            # s'écartent un peu de la peau en descendant, la couche du dessus
+            # davantage.
+            points, largeurs, travers = [], [], []
+            for j in range(6):
+                f = j / 5
+                h = 0.99 - (longueur / b) * 0.85 * f
+                ecart = 0.004 + (0.010 + 0.010 * couche) * f + 0.012 * f * f * hasard(k, 2.0)
+                p = point_de_l_encolure(u + (hasard(k, 3.0) - 0.5) * 0.06, h, ecart)
+                p += Vector((0, 0.03 * f * f, -0.01 * f))           # les crins tombent un peu en arrière
+                if h < -0.55:
+                    p += Vector((0, 0, -(-0.55 - h) * b))           # au-delà, ils pendent tout droit
+                points.append(p)
+                largeurs.append((0.07 + 0.03 * hasard(k, 4.0)) * (1.0 - 0.35 * f))
+                travers.append(sens)
+            u0 = 0.7 * hasard(k, 5.0)
+            carte(points, largeurs, travers, (1, 0, 0.2), "CrinsCheval", u0, u0 + 0.3)
         n += 1
-        u += 0.30
+        u += 0.085
 
 
 def tete_du_cheval():
@@ -459,13 +529,21 @@ def tete_du_cheval():
         # Les naseaux : deux fentes sombres sur le devant du bout du nez.
         boule(le_long(0.955, 0.014, 0.043 * cote), (0.010, 0.024, 0.020), "Oeil",
               tourne=(penche, 0, 18 * cote), segments=8, anneaux=6)
-    # Le toupet : trois mèches qui partent entre les oreilles et tombent sur le front.
-    for decalage, longueur in ((-0.022, 0.28), (0.0, 0.33), (0.022, 0.26)):
-        forme([(le_long(-0.05, 0.060, decalage * 0.5), 0.020, 0.014),
-               (le_long(0.06, 0.084, decalage), 0.024, 0.014),
-               (le_long(longueur * 0.75, 0.086, decalage * 1.2), 0.018, 0.010),
-               (le_long(longueur, 0.080, decalage * 1.3), 0.004, 0.003)],
-              "CrinsCheval", cotes=6, ref=haut, niveau=1)
+    # Le toupet : des cartes de crins qui partent entre les oreilles et
+    # tombent sur le front, un peu en éventail.
+    for k, (decalage, longueur) in enumerate(((-0.030, 0.27), (-0.012, 0.33), (0.0, 0.36),
+                                              (0.014, 0.31), (0.030, 0.25))):
+        points, largeurs, travers = [], [], []
+        for j in range(5):
+            f = j / 4
+            t = 0.01 + longueur * f
+            # La hauteur au-dessus de l'axe de la tête : le front, puis le chanfrein.
+            monte = 0.084 - 0.010 * f + 0.005 * (k % 2)
+            points.append(le_long(t, monte, decalage * (0.5 + f)))
+            largeurs.append(0.055 * (1.0 - 0.3 * f))
+            travers.append((1, 0, 0))
+        u0 = 0.7 * hasard(k, 9.0)
+        carte(points, largeurs, travers, haut, "CrinsCheval", u0, u0 + 0.3)
 
 
 def oreilles_du_cheval():
@@ -479,26 +557,42 @@ def oreilles_du_cheval():
 
 
 def queue_du_cheval():
-    """La queue : un tronçon court, puis des mèches fournies qui tombent
-    jusqu'aux jarrets, un peu écartées en éventail."""
-    forme([((0, 0.84, 1.47), 0.050, 0.050),
-           ((0, 0.91, 1.40), 0.060, 0.062),
-           ((0, 0.945, 1.26), 0.070, 0.064),
-           ((0, 0.955, 1.12), 0.060, 0.055),
-           ((0, 0.955, 1.04), 0.030, 0.030)],
-          "CrinsCheval", cotes=10, ref=(0, 1, 0), niveau=1)
-    meches = ((-0.045, 0.000, 0.54), (-0.022, 0.022, 0.50), (0.000, -0.008, 0.47),
-              (0.022, 0.018, 0.51), (0.045, 0.004, 0.55), (-0.012, 0.040, 0.58),
-              (0.014, 0.040, 0.60))
-    for n, (dx, dy, bas) in enumerate(meches):
-        haut_meche = 1.36 - 0.03 * (n % 3)
-        ondule = 0.012 * math.sin(n * 1.7)
-        forme([((dx * 0.4, 0.925 + dy * 0.3, haut_meche), 0.032, 0.036),
-               ((dx * 0.9 + ondule, 0.950 + dy * 0.6, 1.12), 0.040, 0.044),
-               ((dx * 1.2 - ondule, 0.958 + dy, 0.84), 0.038, 0.040),
-               ((dx * 1.3, 0.952 + dy, bas + 0.10), 0.024, 0.026),
-               ((dx * 1.35 + ondule, 0.948 + dy, bas), 0.004, 0.004)],
-              "CrinsCheval", cotes=5, ref=(0, 1, 0), niveau=1)
+    """La queue : un tronçon court, d'où partent deux couches de cartes de
+    crins posées en rond, qui tombent jusqu'aux jarrets en s'évasant un peu."""
+    forme([((0, 0.84, 1.47), 0.046, 0.046),
+           ((0, 0.91, 1.40), 0.054, 0.056),
+           ((0, 0.945, 1.26), 0.060, 0.056),
+           ((0, 0.955, 1.12), 0.050, 0.046),
+           ((0, 0.955, 1.04), 0.026, 0.026)],
+          "RacineCrins", cotes=10, ref=(0, 1, 0), niveau=1)
+
+    def troncon(z):
+        # Le milieu du tronçon à la hauteur z (il recule en descendant).
+        k = min(max((1.47 - z) / 0.43, 0.0), 1.0)
+        return Vector((0, 0.84 + 0.115 * math.sqrt(k), z))
+    k = 0
+    for couche, nombre, ecartement in ((0, 9, 0.55), (1, 15, 1.0)):
+        for i in range(nombre):
+            angle = 2 * math.pi * (i + 0.5 * couche) / nombre + 0.3 * hasard(k, 1.0)
+            rayon = Vector((math.cos(angle), math.sin(angle), 0))
+            travers = Vector((-math.sin(angle), math.cos(angle), 0))
+            haut = 1.40 - 0.26 * hasard(k, 2.0) - 0.05 * couche
+            bas = 0.50 + 0.12 * hasard(k, 3.0)
+            onde = 0.012 * (hasard(k, 4.0) - 0.5)
+            points, largeurs, travers_l = [], [], []
+            for j in range(7):
+                f = j / 6
+                z = haut + (bas - haut) * f
+                # Le rayon de la queue : serré au tronçon, évasé vers le bas.
+                r = (0.030 + 0.050 * math.sin(math.pi * min(f * 1.3, 1.0) * 0.5) - 0.012 * f * f) * ecartement
+                centre = troncon(z) if z > 1.04 else Vector((0, 0.955 + 0.03 * (1.04 - z), z))
+                p = centre + rayon * (r + 0.02) + Vector((math.sin(f * 5.0 + k) * onde, 0, 0))
+                points.append(p)
+                largeurs.append((0.050 + 0.02 * hasard(k, 5.0)) * (1.0 - 0.3 * f))
+                travers_l.append(travers)
+            u0 = 0.7 * hasard(k, 6.0)
+            carte(points, largeurs, travers_l, rayon, "CrinsCheval", u0, u0 + 0.3)
+            k += 1
 
 
 def cheval():
@@ -645,18 +739,37 @@ def poule():
 # --- Les oiseaux : pigeon et hirondelle --------------------------------------
 # Les ailes sont dessinées OUVERTES (comme en vol), le long de X, le dessus
 # vers +Z : c'est plus simple à animer.
-# Le pigeon, au repos, a ses ailes repliées par la ROTATION de leur nœud
+# L'aile du pigeon est en deux morceaux articulés : le BRAS (`AileGauche`,
+# de l'épaule au poignet : les plumes du bras et les deux barres noires) et
+# la MAIN (`AileGauche/MainGauche`, du poignet à la pointe : les grandes
+# rémiges sombres). Au repos, l'aile est repliée par la ROTATION du bras
 # (calculée par `repli_du_pigeon`). Dans Godot : garder la rotation de départ
 # pour l'aile repliée ; mettre rotation = (0, 0, ±battement) pour l'aile
-# ouverte qui bat (rotation autour de l'axe avant de l'oiseau).
+# ouverte qui bat (rotation autour de l'axe avant de l'oiseau) ; tourner la
+# main autour de son axe Y (le haut de l'aile) la replie vers l'arrière.
+
+# Où est le poignet, entre l'épaule (0) et la pointe (1) de l'aile.
+POIGNET = 0.45
+
 
 def aile(epaule, cote, envergure, corde, materiau, sombre, profil_aile, recul=0.02,
-         cambrure=0.0, barres=False):
-    """Une aile ouverte, de l'épaule jusqu'à la pointe des rémiges."""
+         cambrure=0.0, barres=False, debut=0.0, fin=1.0):
+    """Une aile ouverte, de l'épaule jusqu'à la pointe des rémiges ; ou
+    seulement le morceau de l'aile entre `debut` et `fin` (0 = l'épaule,
+    1 = la pointe)."""
     epaule = Vector(epaule)
+    # Le profil, coupé au morceau voulu (on ajoute les anneaux des deux bouts).
+    profil = list(profil_aile)
+
+    def largeur_a(t):
+        for (t0, l0), (t1, l1) in zip(profil, profil[1:]):
+            if t0 <= t <= t1:
+                return l0 + (l1 - l0) * (t - t0) / max(t1 - t0, 1e-6)
+        return profil[-1][1]
+    garde = sorted({debut, fin} | {t for t, _ in profil if debut < t < fin})
     formes = []
-    for t, largeur in profil_aile:
-        demi = corde * largeur / 2
+    for t in garde:
+        demi = corde * largeur_a(t) / 2
         # Le bord d'attaque reste presque droit ; les plumes partent en arrière.
         centre_y = demi - corde * 0.10 + recul * t * t
         formes.append((t, centre_y, demi))
@@ -668,7 +781,8 @@ def aile(epaule, cote, envergure, corde, materiau, sombre, profil_aile, recul=0.
     # La cambrure : le milieu de l'aile se bombe vers le haut, comme une voûte.
     if cambrure:
         for sommet in objet.data.vertices:
-            t = min(abs(sommet.co.x - epaule.x) / envergure, 1.0)
+            t = min(max(abs(sommet.co.x - epaule.x) / envergure, formes[0][0]), formes[-1][0])
+            cy, demi = formes[-1][1], formes[-1][2]
             for (t0, cy0, d0), (t1, cy1, d1) in zip(formes, formes[1:]):
                 if t0 <= t <= t1:
                     k = (t - t0) / max(t1 - t0, 1e-6)
@@ -683,7 +797,7 @@ def aile(epaule, cote, envergure, corde, materiau, sombre, profil_aile, recul=0.
             return sombre                     # les rémiges, sombres
         return None
     peindre(objet, regle)
-    if barres:
+    if barres and debut < 0.38:
         # Les deux barres noires du pigeon biset, en travers de l'aile.
         for u in (0.52, 0.74):
             for t0, t1 in ((0.04, 0.38),):
@@ -766,12 +880,20 @@ def pigeon():
     morceau("Tete", (0, -0.070, 0.148), corps)
 
     # Les ailes, ouvertes dans leur repère, repliées par la rotation du nœud.
-    for cote, nom in ((1, "AileGauche"), (-1, "AileDroite")):
+    # Le bras et la main se recouvrent un peu au poignet : quand la main se
+    # replie, on ne voit pas de trou.
+    envergure = 0.27
+    for cote, nom, main in ((1, "AileGauche", "MainGauche"), (-1, "AileDroite", "MainDroite")):
         epaule = Vector((0.055 * cote, -0.050, 0.108))
-        aile(epaule, cote, 0.27, 0.12, "PlumePigeon", "PlumePigeonSombre", PROFIL_PIGEON,
-             recul=0.03, cambrure=0.018, barres=True)
-        objet = morceau(nom, epaule, corps)
-        objet.rotation_euler = repli_du_pigeon(cote).to_euler()
+        reglages = dict(recul=0.03, cambrure=0.018)
+        aile(epaule, cote, envergure, 0.12, "PlumePigeon", "PlumePigeonSombre", PROFIL_PIGEON,
+             barres=True, debut=0.0, fin=POIGNET + 0.03, **reglages)
+        bras = morceau(nom, epaule, corps)
+        aile(epaule, cote, envergure, 0.12, "PlumePigeon", "PlumePigeonSombre", PROFIL_PIGEON,
+             debut=POIGNET - 0.02, fin=1.0, **reglages)
+        poignet = epaule + Vector((cote * envergure * POIGNET, 0.0, 0.0))
+        morceau(main, poignet, bras)
+        bras.rotation_euler = repli_du_pigeon(cote).to_euler()
     return corps
 
 
