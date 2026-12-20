@@ -67,6 +67,9 @@ static func depuis_une_creature(chemin: String, parent: Node) -> SujetDeControle
 	# Les allures de course, fabriquées comme dans le jeu (`deplacement_anime.gd`).
 	if sujet.joueur.has_animation(&"repos") and sujet.squelette.find_bone(&"DEF-hips") >= 0:
 		DeplacementAnime.installer(sujet.joueur, bras_armes, geste_de_tenue)
+	# Le boss a aussi ses gestes de cinématique (voir `gestes_de_la_cinematique.gd`).
+	if sujet.nom == "chevalier_neant":
+		GestesDeLaCinematique.ajouter(sujet.racine)
 	for geste: StringName in sujet.joueur.get_animation_list():
 		sujet.gestes.append(geste)
 	sujet._passer_en_mode_manuel()
