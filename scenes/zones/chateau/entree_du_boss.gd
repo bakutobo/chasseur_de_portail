@@ -143,6 +143,7 @@ func installer_le_boss() -> void:
 	GestesDeLaCinematique.ajouter(_boss)
 	_boss.jouer_un_geste(GestesDeLaCinematique.ASSIS)
 	_boss.mort.connect(_on_boss_mort)
+	_boss.add_child(BruitsDuBoss.new())   # ses pas lourds, sa lame qui racle
 	# On attend que le geste « assis » soit posé, puis on cale son bassin sur
 	# le siège et on place ses yeux dans la fente du heaume.
 	await get_tree().process_frame

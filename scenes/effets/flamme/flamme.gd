@@ -29,6 +29,9 @@ const REGLAGES: Dictionary = {
 	Sorte.LUSTRE: {"taille": 0.09, "nombre": 36, "largeur": 1.8, "hauteur": 0.14, "force": 2.6, "portee": 13.0},
 	Sorte.CHEMINEE: {"taille": 0.8, "nombre": 60, "largeur": 1.4, "hauteur": 1.4, "force": 4.0, "portee": 14.0},
 }
+## Le feu crépite : on l'entend de près seulement (torches, braseros, cheminée).
+const VOLUME_CREPITEMENT: float = -9.0
+const DISTANCE_CREPITEMENT: float = 9.0
 ## Le vacillement de la lumière : vitesse et force.
 const VITESSE_VACILLEMENT: float = 9.0
 const FORCE_VACILLEMENT: float = 0.18
@@ -43,6 +46,7 @@ var _reglages: Dictionary = {}
 var _langues: GPUParticles3D = null
 var _braises: GPUParticles3D = null
 var _lumiere: OmniLight3D = null
+var _crepitement: AudioStreamPlayer3D = null
 var _matiere_langues: StandardMaterial3D = null
 var _rampe: GradientTexture1D = null
 
@@ -64,6 +68,7 @@ func _ready() -> void:
 	_fabriquer_les_langues()
 	_fabriquer_les_braises()
 	_fabriquer_la_lumiere()
+	_fabriquer_le_crepitement()
 	_appliquer_la_couleur()
 
 
@@ -77,6 +82,8 @@ func _process(_delta: float) -> void:
 
 ## Éteint le feu en `duree` secondes : les langues rapetissent, la lumière meurt.
 func eteindre(duree: float = 0.3) -> void:
+	if _crepitement != null:
+		create_tween().tween_property(_crepitement, "volume_db", -60.0, duree)
 	var fondu: Tween = create_tween()
 	fondu.tween_property(self, "_force", 0.0, duree)
 	fondu.tween_callback(func() -> void:
@@ -86,6 +93,8 @@ func eteindre(duree: float = 0.3) -> void:
 
 ## Rallume le feu, d'une nouvelle couleur, en `duree` secondes.
 func rallumer(nouvelle_couleur: Color, duree: float = 0.25) -> void:
+	if _crepitement != null:
+		create_tween().tween_property(_crepitement, "volume_db", VOLUME_CREPITEMENT, duree)
 	couleur = nouvelle_couleur
 	_appliquer_la_couleur()
 	_langues.emitting = true
@@ -247,3 +256,17 @@ static func _texture_de_tache() -> GradientTexture2D:
 		degrade.add_point(0.45, Color(1, 1, 1, 0.55))
 		_tache.gradient = degrade
 	return _tache
+
+
+# Le crépitement du feu, en boucle, en 3D, sans écho (une ambiance).
+func _fabriquer_le_crepitement() -> void:
+	if sorte in [Sorte.BOUGIES, Sorte.LUSTRE]:
+		return
+	var son: AudioStream = Sons.boucle("torche_boucle")
+	if son == null:
+		return
+	_crepitement = Sons.creer_un_son_3d(son, VOLUME_CREPITEMENT, DISTANCE_CREPITEMENT)
+	_crepitement.bus = Sons.BUS_AMBIANCES
+	add_child(_crepitement)
+	_crepitement.play(randf() * son.get_length())
+

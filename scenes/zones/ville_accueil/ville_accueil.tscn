@@ -16,9 +16,9 @@
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/forgeron.glb" id="23_forgeron"]
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/moine.glb" id="24_moine"]
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/palefrenier.glb" id="25_palefrenier"]
-[ext_resource type="AudioStream" path="res://assets/sons/foule_boucle.ogg" id="30_foule"]
-[ext_resource type="AudioStream" path="res://assets/sons/oiseaux_boucle.ogg" id="31_oiseaux"]
-[ext_resource type="AudioStream" path="res://assets/sons/forge_feu_boucle.ogg" id="32_forge"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/foule_boucle.ogg" id="30_foule"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/oiseaux_boucle.ogg" id="31_oiseaux"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/forge_feu_boucle.ogg" id="32_forge"]
 [ext_resource type="Script" path="res://scenes/objets/marchand/marchand.gd" id="40_marchand"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/circulation_ville.gd" id="50_circulation"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/objets_de_la_ville.gd" id="51_objets"]
@@ -430,13 +430,15 @@ script = ExtResource("14_ciel")
 
 [node name="Foule" type="AudioStreamPlayer" parent="VieDeLaVille/Ambiance"]
 stream = ExtResource("30_foule")
-volume_db = -21.0
+volume_db = -18.0
 autoplay = true
+bus = &"Ambiances"
 
 [node name="Oiseaux" type="AudioStreamPlayer" parent="VieDeLaVille/Ambiance"]
 stream = ExtResource("31_oiseaux")
 volume_db = -17.0
 autoplay = true
+bus = &"Ambiances"
 
 [node name="FeuDeForge" type="AudioStreamPlayer3D" parent="VieDeLaVille/Ambiance"]
 position = Vector3(-20.3, 1, -1.4)
@@ -445,6 +447,7 @@ volume_db = -4.0
 unit_size = 2.5
 max_distance = 18.0
 autoplay = true
+bus = &"Ambiances"
 
 [node name="CirculationVille" type="NavigationRegion3D" parent="." node_paths=PackedStringArray("decor", "sol")]
 script = ExtResource("50_circulation")

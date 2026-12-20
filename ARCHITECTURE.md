@@ -566,3 +566,19 @@ La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se r
 
 L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. Les petites images de l'interface (pièce, fiole, épée) sont dessinées par le calcul : `ui/bourse/icone.gd`. Les sons (`achat`, `forge_epee`, `refus`, `potion`, `bonjour_marchand`) viennent de `fabriquer_sons.py` (`fabriquer_les_sons_des_marchands`).
 
+## 18. Les sons
+
+`autoload/sons.gd` (`Sons`) joue tout ce qu'on entend. Les vrais bruitages viennent d'ElevenLabs (`assets/sons/elevenlabs/`, voir son LISEZMOI) ; les anciens, fabriqués par le calcul (`assets/sons/`), ne servent plus que pour un son qui n'a pas encore de version ElevenLabs.
+
+| Règle | Où |
+| --- | --- |
+| **Variantes** : `epee_1`…`epee_4`, tirées au hasard, jamais la même deux fois de suite, hauteur ± 4 %, volume ± 1,5 dB | `Sons.jouer` |
+| **Matières** : `impact_armure` sur un garde maudit ou le boss, `impact` sur les créatures, `impact_lourd` pour les gros coups ; `pas` sur la pierre, `pas_paves` en ville | `Sons._on_coup_porte`, `Sons.jouer` |
+| **Écho du lieu** : bus « Effets » avec une réverbération réglée selon l'endroit (`LIEUX` : dehors, cour, grande salle, crypte) | `Sons._lieu_du_heros` |
+| **Distance** : sons du monde en 3D, atténuation inverse, aigus étouffés au loin, 40 m au plus | `Sons.creer_un_son_3d` |
+| **Ambiances** en boucle, sans écho (bus « Ambiances »), en fondu de 1,5 s : vent des ruines, crypte (`AMBIANCES`) ; le crépitement des feux (`flamme.gd`) ; la foule, les oiseaux, la forge et la fontaine de la ville (dans sa scène) ; le bourdon des portails (`portail.tscn`) | |
+| **Mixage** : la musique (bus « Musique ») baisse de 4 dB pendant 0,3 s sur les gros chocs ; un limiteur à −1 dB sur le bus principal ; la musique d'un boss est 5 dB plus forte | `Sons._baisser_la_musique` |
+| **Le boss** : ses pas lourds et sa lame qui racle, calés sur ses gestes | `scenes/zones/chateau/bruits_du_boss.gd` |
+
+Ce qui reste à brancher quand l'étape 2 (la course des ennemis) sera fusionnée : `assets/sons/A_BRANCHER_APRES_ETAPE2.md`.
+

@@ -46,7 +46,7 @@ static func reveiller_statue(creature: Creature, fin: Callable) -> void:
 	var regard: Vector3 = -creature.global_basis.z
 	_lueur(creature, socle + Vector3.UP * 2.2, 0.8)
 	_poussiere(creature.get_parent(), socle + Vector3.UP * 1.6, 0.6, 30)
-	Sons.jouer("feu_violet", socle)
+	Sons.jouer("garde_eveil", socle)
 	creature.figer(false)
 	creature.jouer_un_geste_de_mise_en_scene(&"apparition")
 	var en_bas: Vector3 = Vector3(socle.x, socle.y - 0.5, socle.z) + regard * ECART_DU_SOCLE
