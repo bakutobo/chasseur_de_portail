@@ -51,7 +51,11 @@ void fragment() {
 	vec4 feuille = texture(image_feuilles, UV);
 	vec2 pixels = UV * taille_image;
 	float lod = 0.5 * log2(max(dot(dFdx(pixels), dFdx(pixels)), dot(dFdy(pixels), dFdy(pixels))));
-	ALPHA = feuille.a * (1.0 + max(lod, 0.0) * 0.35);
+	// Une carte vue par la tranche montrerait des feuilles étirées en traits :
+	// on l'efface doucement (la vraie face de la carte, pas la normale imposée).
+	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float de_face = smoothstep(0.12, 0.35, abs(dot(face, VIEW)));
+	ALPHA = feuille.a * (1.0 + max(lod, 0.0) * 0.35) * de_face;
 	ALPHA_SCISSOR_THRESHOLD = seuil;
 	ALBEDO = feuille.rgb * mix(teinte_sombre, teinte_claire, nuance);
 	ROUGHNESS = 0.7;

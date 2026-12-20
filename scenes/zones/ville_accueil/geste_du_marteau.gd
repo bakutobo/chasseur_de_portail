@@ -68,7 +68,7 @@ const COUDE_DROIT: Vector3 = Vector3(-0.55, -0.25, -0.3)
 const COUDE_DROIT_EN_HAUT: Vector3 = Vector3(-0.5, 0.15, 0.25)
 const COUDE_GAUCHE: Vector3 = Vector3(0.55, -0.35, -0.1)
 ## La main gauche et la pince, par rapport au point de frappe.
-const MAIN_GAUCHE: Vector3 = Vector3(0.3, 0.16, -0.3)
+const MAIN_GAUCHE: Vector3 = Vector3(0.36, 0.2, -0.3)
 const LONGUEUR_DE_LA_PIECE: float = 0.2
 ## Les doigts se ferment sur le manche, et un peu moins sur la pince (degrés,
 ## à chaque phalange).
