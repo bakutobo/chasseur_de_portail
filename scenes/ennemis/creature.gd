@@ -117,6 +117,9 @@ const ELITE_OPACITE: float = 0.22
 @export var duree_avertissement: float = 0.6
 ## L'expérience donnée au héros quand elle meurt (servira à l'étape de la progression).
 @export var experience: int = 1
+## L'or qu'elle lâche en mourant (cahier des charges V33 : Rôdeur et Ombre 3,
+## Mage 5, Colosse 12, un boss 150). Une élite en lâche trois fois plus.
+@export var or_lache: int = 3
 
 @export_group("Réglages")
 ## La vitesse à laquelle le héros est repoussé par son coup.

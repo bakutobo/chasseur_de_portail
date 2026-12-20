@@ -107,3 +107,16 @@ signal boss_vie_changee(points: int, maximum: int, phase: int)
 ## Le boss est vaincu : la barre du boss disparaît.
 @warning_ignore("unused_signal")
 signal boss_vaincu
+
+## L'or du héros vient de changer (`gain` : ce qui vient d'arriver, négatif
+## quand on dépense). La bourse de l'interface écoute.
+@warning_ignore("unused_signal")
+signal or_change(total: int, gain: int)
+
+## Le nombre de potions de soin a changé.
+@warning_ignore("unused_signal")
+signal potions_changees(nombre: int, maximum: int)
+
+## Une créature vient de lâcher de l'or à cet endroit (pour l'afficher).
+@warning_ignore("unused_signal")
+signal or_lache(quantite: int, position: Vector3)

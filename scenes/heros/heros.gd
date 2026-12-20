@@ -26,6 +26,8 @@ class_name Heros
 ## Annoncé quand l'esquive commence (plus tard : sons, effets).
 signal esquive_commencee
 
+## L'anneau vert qui court au sol quand on boit une potion.
+const COULEUR_POTION: Color = Color(0.55, 1.0, 0.6)
 ## Vitesses en unités par seconde (1 unité = 1 mètre).
 ## Ce sont des vitesses humaines : une course tranquille, un sprint, une roulade.
 const VITESSE_MARCHE: float = 4.8
@@ -226,6 +228,12 @@ func _input(evenement: InputEvent) -> void:
 
 	if evenement.is_action_pressed("sauter"):
 		_temps_depuis_demande_saut = 0.0
+
+	# C (ou bas de la croix) : boire une potion, achetée chez l'armurier.
+	if evenement.is_action_pressed("boire_potion") and not est_en_cinematique:
+		if Partie.boire_une_potion():
+			Sons.jouer("potion")
+			OndeAuSol.lancer(get_parent(), global_position, COULEUR_POTION, 2.4, 0.7)
 
 
 func _process(delta: float) -> void:

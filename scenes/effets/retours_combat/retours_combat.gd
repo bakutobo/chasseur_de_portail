@@ -5,7 +5,8 @@ class_name RetoursCombat
 ## Ce nœud ne connaît ni le héros ni les ennemis. Il écoute les annonces
 ## d'`Evenements` (ARCHITECTURE.md, section 4, 3e façon de se parler) :
 ##   - `coup_porte` : un chiffre de dégâts et un mot (« POW ! ») au-dessus de la cible ;
-##   - `heros_blesse` : un chiffre rouge au-dessus du héros.
+##   - `heros_blesse` : un chiffre rouge au-dessus du héros ;
+##   - `or_lache` : « +5 » doré là où une créature vient de mourir.
 ##
 ## Il est dans la scène principale, donc il marche dans toutes les zones.
 ## C'est un simple `Node` (pas un `Node3D`) exprès : les textes qu'on lui accroche
@@ -38,6 +39,10 @@ const COULEUR_CRITIQUE: Color = StyleJeu.LAITON_CLAIR
 const COULEUR_CONTRE: Color = StyleJeu.LAITON_CLAIR
 const COULEUR_MORT: Color = StyleJeu.LAITON_CLAIR
 const COULEUR_HEROS_BLESSE: Color = StyleJeu.SANG_VIF
+const COULEUR_OR: Color = Color(1.0, 0.82, 0.32)
+const TAILLE_OR: int = 46
+const HAUTEUR_OR: float = 2.9
+const DUREE_OR: float = 1.3
 
 const MOT_CRITIQUE: Array[String] = ["CRAAC !", "KRAK !", "BOUM !"]
 const MOT_CONTRE: String = "BLAM !"
@@ -56,6 +61,14 @@ const MOTS_PAR_DEFAUT: Array[String] = ["PAF !"]
 func _ready() -> void:
 	Evenements.coup_porte.connect(_on_coup_porte)
 	Evenements.heros_blesse.connect(_on_heros_blesse)
+	Evenements.or_lache.connect(_on_or_lache)
+
+
+func _on_or_lache(quantite: int, position_monde: Vector3) -> void:
+	var volant: TexteVolant = SCENE_TEXTE.instantiate()
+	add_child(volant)
+	volant.global_position = position_monde + Vector3(0.0, HAUTEUR_OR, 0.0)
+	volant.lancer("+%d or" % quantite, COULEUR_OR, TAILLE_OR, DUREE_OR)
 
 
 func _on_coup_porte(coup: Coup, cible: Node3D) -> void:

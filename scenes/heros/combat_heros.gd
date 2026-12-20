@@ -45,6 +45,8 @@ const SCENE_ONDE_LAME: PackedScene = preload("res://scenes/effets/onde_lame/onde
 
 ## Combo (cahier des charges, « Les combos »).
 const NOMBRE_DE_COUPS: int = 3
+## L'arme que l'armurier sait renforcer (voir `Partie.bonus_de_l_epee`).
+const NOM_DE_L_EPEE: String = "Epee"
 ## Le combo continue si on refrappe moins de ce temps après la FIN du geste.
 const DELAI_COMBO: float = 0.5
 const MULTIPLICATEUR_ATTENTE_FINAL: float = 1.6
@@ -467,6 +469,8 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 
 	# 1. Les dégâts, dans l'ordre du cahier des charges.
 	var degats: float = (arme.degats + force - 1) * multiplicateur * _bonus_du_geste
+	if arme.nom == NOM_DE_L_EPEE:
+		degats *= Partie.bonus_de_l_epee()   # les paliers achetés chez l'armurier
 	if arme.multiplicateur_dos > 1.0 and _est_dans_le_dos(ennemi):
 		degats *= arme.multiplicateur_dos
 	var chance: float = CHANCE_CRITIQUE + arme.bonus_critique

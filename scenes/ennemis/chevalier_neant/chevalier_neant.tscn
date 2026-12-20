@@ -20,6 +20,7 @@ degats = 18
 vitesse = 3.5
 portee_attaque = 5.2
 experience = 40
+or_lache = 150
 recul_du_coup = 12.0
 rayon = 1.35
 vitesse_de_l_animation = 5.5

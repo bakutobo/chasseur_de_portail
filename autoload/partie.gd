@@ -22,10 +22,31 @@ const FORCE_PAR_NIVEAU: int = 1
 const NIVEAUX_PAR_RANG: int = 4
 const RANGS: Array[String] = ["E", "D", "C", "B", "A", "S"]
 
+## L'or et la boutique (cahier des charges V33 : on commence avec 60 pièces et
+## une potion ; une potion coûte 35 pièces et rend 40 % des PV ; on en porte 6
+## au plus ; l'épée se renforce en 5 paliers, +15 % de dégâts chacun, pour
+## 200 × (palier + 1) pièces).
+const OR_DE_DEPART: int = 60
+const POTIONS_DE_DEPART: int = 1
+const POTIONS_MAX: int = 6
+const PRIX_POTION: int = 35
+const SOIN_POTION: float = 0.4
+const PALIERS_EPEE_MAX: int = 5
+const PRIX_PALIER_EPEE: int = 200
+const BONUS_PAR_PALIER: float = 0.15
+## Une élite lâche trois fois plus d'or.
+const OR_ELITE: int = 3
+
 ## Le niveau du héros et l'XP gagnée depuis le début de ce niveau.
 var niveau: int = 1
 var experience: int = 0
 var points_de_competence: int = 0
+
+## L'or, les potions, et le palier de l'épée chez l'armurier.
+## (Pas encore de sauvegarde : tout repart de zéro au lancement du jeu.)
+var or_: int = OR_DE_DEPART
+var potions: int = POTIONS_DE_DEPART
+var palier_epee: int = 0
 
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
@@ -46,6 +67,7 @@ func _ready() -> void:
 	Evenements.ennemi_tue.connect(_on_ennemi_tue)
 	# Un instant plus tard, pour que la barre d'XP soit déjà là pour écouter.
 	_annoncer_xp.call_deferred()
+	_annoncer_la_bourse.call_deferred()
 
 
 ## L'XP qu'il faut pour passer du niveau N au suivant.
@@ -128,3 +150,69 @@ func _on_ennemi_tue(ennemi: Ennemi) -> void:
 	var gain: Variant = ennemi.get("experience")
 	if gain != null:
 		gagner_experience(int(gain))
+	var piece: Variant = ennemi.get("or_lache")
+	if piece != null and int(piece) > 0:
+		var total: int = int(piece) * (OR_ELITE if ennemi.get("est_elite") == true else 1)
+		gagner_or(total)
+		Evenements.or_lache.emit(total, ennemi.global_position)
+
+
+## Ajoute de l'or (ou en retire, si `quantite` est négative).
+func gagner_or(quantite: int) -> void:
+	or_ = maxi(0, or_ + quantite)
+	Evenements.or_change.emit(or_, quantite)
+
+
+## Dépense `prix` pièces. Répond faux (et ne prend rien) s'il n'y en a pas assez.
+func depenser(prix: int) -> bool:
+	if or_ < prix:
+		return false
+	gagner_or(-prix)
+	return true
+
+
+## Le prix du prochain palier de l'épée (0 si elle est au maximum).
+func prix_du_prochain_palier() -> int:
+	if palier_epee >= PALIERS_EPEE_MAX:
+		return 0
+	return PRIX_PALIER_EPEE * (palier_epee + 1)
+
+
+## Le multiplicateur de dégâts de l'épée (1 = pas renforcée).
+func bonus_de_l_epee() -> float:
+	return 1.0 + BONUS_PAR_PALIER * palier_epee
+
+
+## Achète le palier suivant de l'épée. Répond vrai si c'est fait.
+func renforcer_l_epee() -> bool:
+	var prix: int = prix_du_prochain_palier()
+	if prix == 0 or not depenser(prix):
+		return false
+	palier_epee += 1
+	return true
+
+
+## Achète une potion. Répond vrai si c'est fait.
+func acheter_une_potion() -> bool:
+	if potions >= POTIONS_MAX or not depenser(PRIX_POTION):
+		return false
+	potions += 1
+	Evenements.potions_changees.emit(potions, POTIONS_MAX)
+	return true
+
+
+## Boit une potion : le héros récupère 40 % de ses PV max. Répond vrai si c'est fait.
+func boire_une_potion() -> bool:
+	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
+	if potions <= 0 or heros == null or heros.est_mort \
+			or heros.points_de_vie >= heros.points_de_vie_max:
+		return false
+	potions -= 1
+	heros.soigner(roundi(heros.points_de_vie_max * SOIN_POTION))
+	Evenements.potions_changees.emit(potions, POTIONS_MAX)
+	return true
+
+
+func _annoncer_la_bourse() -> void:
+	Evenements.or_change.emit(or_, 0)
+	Evenements.potions_changees.emit(potions, POTIONS_MAX)

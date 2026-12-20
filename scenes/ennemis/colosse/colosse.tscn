@@ -19,6 +19,7 @@ vitesse = 1.6
 portee_attaque = 3.8
 duree_avertissement = 1.0
 experience = 5
+or_lache = 12
 recul_du_coup = 14.0
 duree_attaque = 0.9
 moment_de_la_touche = 0.1

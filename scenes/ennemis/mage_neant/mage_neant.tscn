@@ -17,6 +17,7 @@ vitesse = 2.5
 portee_attaque = 12.0
 duree_avertissement = 0.7
 experience = 2
+or_lache = 5
 duree_attaque = 0.55
 vise_pendant_preparation = true
 rayon = 0.6

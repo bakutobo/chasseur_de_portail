@@ -17,6 +17,7 @@ vitesse = 7.5
 portee_attaque = 1.8
 duree_avertissement = 0.35
 experience = 1
+or_lache = 3
 recul_du_coup = 4.0
 duree_attaque = 0.42
 rayon = 0.45

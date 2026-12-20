@@ -1108,10 +1108,47 @@ def fabriquer_les_sons_de_la_vie_en_ville():
     ecrire("cloche_lointaine_1", son, 0.7)
 
 
+def fabriquer_les_sons_des_marchands():
+    """La boutique de l'armurier : les pièces, la forge, les potions."""
+    # Des pièces qui tintent dans la main du marchand.
+    duree = 0.9
+    son = np.zeros(int(duree * F))
+    for k in range(7):
+        poser(son, metal(0.35, hasard.uniform(2600, 4200), 16) * hasard.uniform(0.3, 0.6),
+              0.02 + k * hasard.uniform(0.05, 0.09))
+    ecrire("achat_1", son, 0.7)
+    # L'épée qu'on reforge : trois coups de marteau clairs sur l'enclume.
+    duree = 1.6
+    son = np.zeros(int(duree * F))
+    for k, force in enumerate((0.7, 0.8, 1.0)):
+        poser(son, metal(0.9, hasard.uniform(820, 900), 3.5) * force, k * 0.32)
+        poser(son, souffle(0.05, 1500, 6000) * chute(0.05, 80) * 0.4 * force, k * 0.32)
+    poser(son, coup_dans_le_vent(0.4, 5000) * 0.3, 1.0)
+    ecrire("forge_epee_1", son, 0.8)
+    # Pas assez d'or : un petit bruit mat.
+    duree = 0.3
+    son = glisse(duree, 220, 150) * chute(duree, 18) * 0.7 + souffle(duree, 150, 900) * chute(duree, 30) * 0.4
+    ecrire("refus_1", son, 0.5)
+    # Une potion : on la débouche, on boit, et ça pétille.
+    duree = 1.2
+    son = np.zeros(int(duree * F))
+    poser(son, souffle(0.06, 600, 3000) * chute(0.06, 60), 0.0, 0.8)          # le bouchon
+    for k in range(3):                                                           # trois gorgées
+        poser(son, glisse(0.12, 300, 180) * bosse(0.12, 0.5, 0.3) * 0.5, 0.18 + k * 0.17)
+    for k in range(14):                                                          # ça pétille
+        poser(son, metal(0.25, hasard.uniform(3000, 5200), 20) * 0.12, 0.6 + k * 0.035)
+    ecrire("potion_1", son, 0.6)
+    # Le marchand vous accueille : une petite cloche de comptoir.
+    son = metal(1.0, 1320, 2.6) * 0.8 + metal(1.0, 1980, 3.0) * 0.3
+    ecrire("bonjour_marchand_1", son, 0.45)
+
+
 if "--seulement-la-ville" in sys.argv:
     fabriquer_les_sons_de_la_ville()
 elif "--seulement-le-chateau" in sys.argv:
     fabriquer_les_sons_du_chateau()
+elif "--seulement-les-marchands" in sys.argv:
+    fabriquer_les_sons_des_marchands()
 elif "--seulement-la-vie" in sys.argv:
     fabriquer_les_sons_de_la_vie_en_ville()
 else:
@@ -1122,4 +1159,5 @@ else:
     fabriquer_les_sons_de_la_ville()
     fabriquer_les_sons_du_chateau()
     fabriquer_les_sons_de_la_vie_en_ville()
+    fabriquer_les_sons_des_marchands()
 print("SONS FAITS")

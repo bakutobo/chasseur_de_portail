@@ -17,6 +17,7 @@ vitesse = 3.0
 portee_attaque = 2.0
 duree_avertissement = 0.6
 experience = 1
+or_lache = 3
 duree_attaque = 0.5
 moment_de_la_touche = 0.11
 rayon = 0.55
