@@ -38,6 +38,8 @@ const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/porta
 const TITRE_DU_PORTAIL_CALME: String = "Château abandonné"
 ## Le titre flotte à tant de mètres au-dessus du haut de la fente.
 const ECART_DU_TITRE: float = 0.8
+## Le portail calme ne réagit qu'après tant de secondes (voir `_laisser_un_portail_calme`).
+const DELAI_AVANT_LE_PORTAIL_CALME: float = 1.0
 
 ## Les étapes, en secondes.
 const DUREE_DU_VENT: float = 1.8                 # Avant que l'air se fissure.
@@ -207,6 +209,13 @@ func _laisser_un_portail_calme() -> void:
 	sortie.zone = ZONE_D_ARRIVEE
 	sortie.titre = TITRE_DU_PORTAIL_CALME
 	add_child(sortie)
+	# Le portail ne s'éveille qu'un instant plus tard : le héros n'est pas
+	# encore posé sur son point de départ quand la zone se charge, et il ne
+	# doit pas repartir au château avant même d'être arrivé.
+	var zone_de_detection: Area3D = sortie.get_node("Detection") as Area3D
+	zone_de_detection.monitoring = false
+	get_tree().create_timer(DELAI_AVANT_LE_PORTAIL_CALME).timeout.connect(
+			func() -> void: zone_de_detection.set_deferred(&"monitoring", true))
 	sortie.position = _portail.position
 	var visuel: Portail = sortie.get_node("Visuel") as Portail
 	visuel.rayon = _portail.rayon
