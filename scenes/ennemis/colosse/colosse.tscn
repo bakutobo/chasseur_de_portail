@@ -13,6 +13,7 @@ collision_mask = 1
 script = ExtResource("1_script")
 points_de_vie_max = 15
 facteur_recul = 0.2
+equilibre = 14.0
 degats = 30
 vitesse = 1.6
 portee_attaque = 3.8

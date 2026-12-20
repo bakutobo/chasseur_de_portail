@@ -10,6 +10,7 @@ class_name Ennemi
 ##   - perdre des points de vie et mourir ;
 ##   - reculer quand elle est frappée (le recul s'arrête peu à peu) ;
 ##   - rester sonnée un moment (étourdissement) ;
+##   - perdre l'équilibre si elle prend trop de coups de suite ;
 ##   - décoller puis retomber (uppercut).
 ##
 ## Pour frapper un ennemi, on lui envoie une fiche : `ennemi.recevoir_coup(coup)`.
@@ -27,6 +28,14 @@ const GRAVITE: float = 28.0
 const FREINAGE_RECUL: float = 8.0
 ## Une créature projetée en l'air reste sonnée un peu après être retombée.
 const ETOURDISSEMENT_APRES_VOL: float = 0.4
+## L'équilibre : chaque coup le fait baisser (de la force de son recul), et il
+## revient tout seul avec le temps. À bout d'équilibre, la créature chancelle :
+## elle est sonnée un moment et recule bien plus fort.
+const RETOUR_DE_L_EQUILIBRE: float = 3.0
+const DUREE_DESEQUILIBRE: float = 0.8
+const RECUL_DESEQUILIBRE: float = 2.2
+## Un coup sans recul compte quand même un peu.
+const POIDS_MINIMAL_D_UN_COUP: float = 1.0
 
 @export var points_de_vie_max: int = 20
 ## Multiplie le recul. 1 = normal, 0.2 = presque inarrêtable, 0 = ne recule jamais (boss).
@@ -34,6 +43,9 @@ const ETOURDISSEMENT_APRES_VOL: float = 0.4
 ## Les boss ne peuvent être ni étourdis, ni projetés en l'air.
 @export var peut_etre_etourdi: bool = true
 @export var peut_etre_projete: bool = true
+## Ce qu'il faut encaisser d'affilée pour perdre l'équilibre. Un coup d'épée
+## pèse 3 à 6. Petit = chancelle vite, grand = solide, 0 = jamais.
+@export var equilibre: float = 7.0
 
 var points_de_vie: int = 0
 var est_mort: bool = false
@@ -46,6 +58,7 @@ var vitesse_voulue: Vector3 = Vector3.ZERO
 
 var _recul: Vector3 = Vector3.ZERO
 var _temps_etourdi: float = 0.0
+var _desequilibre: float = 0.0
 var _gravite_actuelle: float = GRAVITE
 
 
@@ -55,6 +68,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_temps_etourdi = maxf(0.0, _temps_etourdi - delta)
+	_desequilibre = maxf(0.0, _desequilibre - RETOUR_DE_L_EQUILIBRE * delta)
 	_agir(delta)
 
 	# Le recul diminue un peu à chaque image, jusqu'à s'arrêter.
@@ -77,6 +91,13 @@ func recevoir_coup(coup: Coup) -> bool:
 
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
 	_recul = coup.direction * coup.force_recul * facteur_recul
+
+	# Trop de coups de suite : elle perd l'équilibre.
+	_desequilibre += maxf(POIDS_MINIMAL_D_UN_COUP, coup.force_recul)
+	if equilibre > 0.0 and peut_etre_etourdi and _desequilibre >= equilibre:
+		_desequilibre = 0.0
+		_temps_etourdi = maxf(_temps_etourdi, DUREE_DESEQUILIBRE)
+		_recul *= RECUL_DESEQUILIBRE
 
 	if coup.etourdissement > 0.0 and peut_etre_etourdi:
 		_temps_etourdi = maxf(_temps_etourdi, coup.etourdissement)

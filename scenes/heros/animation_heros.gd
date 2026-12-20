@@ -252,9 +252,18 @@ func jouer_esquive(duree: float) -> void:
 	_lancer_geste(&"Roll", 1.7, duree)
 
 
-func jouer_touche() -> void:
+## Le héros prend un coup. `a_la_tete` : un coup plus sec, la tête part en arrière.
+func jouer_touche(a_la_tete: bool = false) -> void:
 	_temps_depuis_le_combat = 0.0
-	_lancer_geste(&"Hit_Chest", 1.0, 0.3)
+	_lancer_geste(&"Hit_Head" if a_la_tete else &"Hit_Chest", 1.0, 0.3)
+
+
+## Un coup très lourd : le héros est jeté sur le dos, puis il se relève.
+## C'est le geste lui-même qui le fait reculer (voir « L'AVANCÉE » en haut
+## du fichier). La chute dure 0,8 s ; le héros se relève ensuite tout seul.
+func jouer_projete() -> void:
+	_temps_depuis_le_combat = 0.0
+	_lancer_geste(&"ual2/Hit_Knockback_RM", 1.0, 0.8, &"ual2/LayToIdle")
 
 
 ## Un coup vient de taper sur le bouclier : le héros reste en garde.

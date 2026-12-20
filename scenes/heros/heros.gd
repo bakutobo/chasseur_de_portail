@@ -75,6 +75,17 @@ const VITESSE_ROTATION_MODELE: float = 9.0
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
 const SECOUSSE_BLESSE: float = 0.6
+## Les réactions aux coups reçus, selon leur force :
+##   - coup léger : un sursaut de la poitrine ;
+##   - coup moyen (à partir de DEGATS_COUP_SEC) : la tête part en arrière ;
+##   - coup lourd (à partir de DEGATS_COUP_LOURD, ou imparable) : le héros
+##     est jeté au sol, puis se relève. Il ne peut rien faire pendant
+##     DUREE_SONNE, mais personne ne peut le frapper tant qu'il est à terre.
+const DEGATS_COUP_SEC: int = 15
+const DEGATS_COUP_LOURD: int = 25
+const DUREE_SONNE: float = 1.9
+const INTOUCHABLE_APRES_ETRE_SONNE: float = 0.3
+const SECOUSSE_COUP_LOURD: float = 1.0
 ## Le bouclier arrête un coup s'il vient assez de face (1 = pile en face).
 const FACE_DU_BOUCLIER: float = 0.2
 ## Le choc sur le bouclier fait reculer moitié moins qu'un coup reçu.
@@ -142,6 +153,7 @@ var _temps_esquive_parfaite_possible: float = 0.0
 var _recharge_esquive_parfaite: float = 0.0
 var _recul: Vector3 = Vector3.ZERO
 var _decalage_ciblage: float = 0.0
+var _temps_sonne: float = 0.0
 
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
@@ -222,12 +234,13 @@ func _physics_process(delta: float) -> void:
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
 	_suivre_la_cible(delta)
-	_combat.peut_attaquer = not est_en_esquive and not est_mort
+	var est_sonne: bool = _temps_sonne > 0.0
+	_combat.peut_attaquer = not est_en_esquive and not est_mort and not est_sonne
 
-	# Tombé, le héros ne lit plus aucune commande.
-	var direction: Vector3 = Vector3.ZERO if est_mort else _lire_direction()
+	# Tombé ou sonné, le héros ne lit plus aucune commande.
+	var direction: Vector3 = Vector3.ZERO if (est_mort or est_sonne) else _lire_direction()
 
-	if _esquive_demandee and est_mort:
+	if _esquive_demandee and (est_mort or est_sonne):
 		_esquive_demandee = false
 	if _esquive_demandee:
 		_esquive_demandee = false
@@ -284,10 +297,23 @@ func recevoir_coup(coup: Coup) -> bool:
 	est_intouchable = true
 	_temps_intouchable = DUREE_INTOUCHABLE_BLESSE
 	_temps_blesse = DUREE_INTOUCHABLE_BLESSE
-	_recul = coup.direction * coup.force_recul
 	_combat.annuler_attaque()
-	Rythme.secouer(SECOUSSE_BLESSE)
-	_animation.jouer_touche()
+	if coup.degats >= DEGATS_COUP_LOURD or coup.est_imparable:
+		# Un coup lourd : il fait face à celui qui frappe et part à la renverse.
+		# C'est le geste qui le fait reculer, pas une glissade.
+		_temps_sonne = DUREE_SONNE
+		_temps_intouchable = DUREE_SONNE + INTOUCHABLE_APRES_ETRE_SONNE
+		_temps_blesse = 0.0  # Il ne clignote pas : on doit le voir tomber.
+		_recul = Vector3.ZERO
+		if not coup.direction.is_zero_approx():
+			_angle_modele = atan2(coup.direction.x, coup.direction.z)
+			_modele.rotation.y = _angle_modele
+		Rythme.secouer(SECOUSSE_COUP_LOURD)
+		_animation.jouer_projete()
+	else:
+		_recul = coup.direction * coup.force_recul
+		Rythme.secouer(SECOUSSE_BLESSE)
+		_animation.jouer_touche(coup.degats >= DEGATS_COUP_SEC)
 
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
@@ -316,6 +342,7 @@ func immobiliser() -> void:
 	est_intouchable = false
 	_temps_esquive = 0.0
 	_temps_intouchable = 0.0
+	_temps_sonne = 0.0
 	_animation.jouer_repos()
 
 
@@ -418,6 +445,7 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	_temps_depuis_demande_saut += delta
 	_temps_recharge = maxf(0.0, _temps_recharge - delta)
 	_temps_blesse = maxf(0.0, _temps_blesse - delta)
+	_temps_sonne = maxf(0.0, _temps_sonne - delta)
 	_temps_esquive_parfaite_possible = maxf(0.0, _temps_esquive_parfaite_possible - delta)
 	_recharge_esquive_parfaite = maxf(0.0, _recharge_esquive_parfaite - delta)
 
@@ -442,6 +470,8 @@ func _avancee_du_geste() -> Vector3:
 	var avancee: Vector3 = _animation.prendre_deplacement()
 	if avancee.is_zero_approx():
 		return Vector3.ZERO
+	if _temps_sonne > 0.0:
+		return avancee  # Il part à la renverse : rien devant ne le retient.
 	var genants: Array[Node3D] = ZonesTouche.cercle(get_world_3d(),
 			global_position + avancee, DISTANCE_SANS_AVANCER, ZonesTouche.MASQUE_ENNEMIS)
 	return Vector3.ZERO if not genants.is_empty() else avancee
@@ -452,7 +482,7 @@ func _avancee_du_geste() -> Vector3:
 func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	var regard: Vector3 = _direction_esquive if est_en_esquive else direction
 	# À l'arrêt, le héros fait face à l'ennemi qu'il cible.
-	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort:
+	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort and _temps_sonne <= 0.0:
 		regard = _ciblage.point_vise() - global_position
 		regard.y = 0.0
 	# Pendant un coup, le héros garde la direction de sa frappe.

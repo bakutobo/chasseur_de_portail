@@ -79,6 +79,14 @@ const VITESSE_MINIMALE: float = 0.3
 const FONDU_ANIMATION: float = 0.12
 const DUREE_FLASH: float = 0.12
 const DUREE_SURSAUT: float = 0.25
+## Touchée, elle penche du côté où le coup la pousse, puis se redresse.
+## L'angle pour un coup d'épée normal, le plus grand angle, la vitesse du retour.
+const ANGLE_PENCHE: float = 0.3
+const ANGLE_PENCHE_MAX: float = 0.5
+const FORCE_D_UN_COUP_NORMAL: float = 4.0
+const VITESSE_REDRESSEMENT: float = 5.0
+## Même une créature qui ne recule jamais (un boss) penche un peu.
+const PART_PENCHE_SANS_RECUL: float = 0.25
 const COULEUR_FLASH: Color = Color(1.0, 1.0, 1.0, 0.85)
 const COULEUR_ALERTE: Color = Color("ff3020")
 const OPACITE_ALERTE: float = 0.55
@@ -136,6 +144,8 @@ var _pause_attaque: float = 0.0       # Avant de pouvoir préparer un nouveau co
 var _a_frappe: bool = false           # Le coup de cette attaque est-il déjà parti ?
 var _temps_flash: float = 0.0
 var _temps_sursaut: float = 0.0       # Elle sursaute un instant quand elle est touchée.
+var _angle_penche: float = 0.0        # De combien elle penche après un coup.
+var _axe_penche: Vector3 = Vector3.RIGHT  # Autour de quoi elle penche (dans le monde).
 var _direction_sortie: Vector3 = Vector3.ZERO
 var _est_en_disparition: bool = false
 var _taille: float = 1.0
@@ -165,6 +175,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_temps_flash = maxf(0.0, _temps_flash - delta)
 	_voile.albedo_color = _couleur_du_voile()
+	# Elle se redresse peu à peu après un coup.
+	_angle_penche *= exp(-VITESSE_REDRESSEMENT * delta)
+	if etat != Etat.MORTE:
+		var axe: Vector3 = (global_basis.inverse() * _axe_penche).normalized()
+		_modele.quaternion = Quaternion(axe, _angle_penche)
 
 
 # --- Ce que les autres peuvent demander ------------------------------------
@@ -343,8 +358,15 @@ func _pendant_attaque(_delta: float) -> void:
 
 # --- Réactions aux coups reçus (appelées par Ennemi) -----------------------
 
-func _quand_blesse(_coup: Coup) -> void:
+func _quand_blesse(coup: Coup) -> void:
 	_temps_flash = DUREE_FLASH
+	# Son corps part dans le sens du coup : elle bascule autour de l'axe
+	# couché en travers de cette direction.
+	if not coup.direction.is_zero_approx():
+		_axe_penche = Vector3.UP.cross(coup.direction).normalized()
+		var force: float = maxf(1.0, coup.force_recul) / FORCE_D_UN_COUP_NORMAL
+		_angle_penche = minf(ANGLE_PENCHE_MAX, ANGLE_PENCHE * force) \
+				* lerpf(PART_PENCHE_SANS_RECUL, 1.0, clampf(facteur_recul, 0.0, 1.0))
 	# Elle ne sursaute que pendant la poursuite : un coup ne casse pas son
 	# attaque. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut).
 	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi:
