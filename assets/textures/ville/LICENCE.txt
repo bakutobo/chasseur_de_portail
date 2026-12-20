@@ -1,0 +1,4 @@
+Textures fabriquées par script pour ce projet (fabriquer_textures.py), par le calcul,
+sans aucune image téléchargée ni photographiée. Elles appartiennent au projet.
+Pour les refaire à l'identique : voir la commande en tête de fabriquer_textures.py
+(il faut Blender, pour son Python qui contient numpy).
