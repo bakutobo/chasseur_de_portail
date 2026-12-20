@@ -64,6 +64,7 @@ COULEURS_VILLE = {
     "PierreChaude":  ((0.260, 0.220, 0.170), 0.92, 0.0),
     "PierreChaudeClaire": ((0.330, 0.290, 0.230), 0.92, 0.0),
     "PierreChaudeSombre": ((0.170, 0.145, 0.115), 0.94, 0.0),
+    "PierreMaison":  ((0.260, 0.220, 0.170), 0.92, 0.0),   # le rez-de-chaussée des maisons (pierres appareillées dans Godot)
     "Pave":          ((0.170, 0.150, 0.125), 0.90, 0.0),
     "PaveClair":     ((0.230, 0.200, 0.165), 0.90, 0.0),
     "PaveSombre":    ((0.110, 0.100, 0.085), 0.92, 0.0),
@@ -569,7 +570,7 @@ def maison(x, y, angle, L=7.0, P=6.0, etages=1, toit="Tuile", enduit="Enduit", v
               "Ardoise": ("Ardoise", "Ardoise", "ArdoiseClaire")}[toit]
 
     # Le rez-de-chaussée en pierre, et ses chaînages d'angle.
-    b((0, 0, H0 / 2), (L, P, H0), "PierreChaude", biseau=0.04)
+    b((0, 0, H0 / 2), (L, P, H0), "PierreMaison", biseau=0.04)
     for sx in (-1, 1):
         for sy in (-1, 1):
             for k in range(6):

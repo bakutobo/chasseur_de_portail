@@ -1,4 +1,25 @@
-Textures fabriquées par script pour ce projet (fabriquer_textures.py), par le calcul,
-sans aucune image téléchargée ni photographiée. Elles appartiennent au projet.
-Pour les refaire à l'identique : voir la commande en tête de fabriquer_textures.py
-(il faut Blender, pour son Python qui contient numpy).
+Textures de la ville.
+
+1) Les images .jpg : téléchargées le 20 décembre 2026 sur Poly Haven (https://polyhaven.com),
+   en 2K, format JPG : couleur (« Diffuse »), relief OpenGL (« nor_gl »), rugosité (« Rough »),
+   et, pour quatre d'entre elles, la hauteur (« Displacement »).
+   Licence : CC0 (domaine public), utilisables librement, même dans un jeu vendu, sans citer l'auteur.
+   https://polyhaven.com/license
+
+   pierre_*.jpg         : « Worn Rock Natural 01 » (Rob Tuytel, Dimitrios Savva), https://polyhaven.com/a/worn_rock_natural_01
+   pierre_maison_*.jpg  : « Sandstone Blocks 05 » (Rob Tuytel), https://polyhaven.com/a/sandstone_blocks_05
+   enduit_*.jpg         : « Patterned Clay Plaster » (Amal Kumar), https://polyhaven.com/a/patterned_clay_plaster
+   bois_*.jpg           : « Rough Wood » (Rob Tuytel), https://polyhaven.com/a/rough_wood
+   bois_clair_*.jpg     : « Raw Plank Wall » (Dimitrios Savva), https://polyhaven.com/a/raw_plank_wall
+   tuile_*.jpg          : « Clay Roof Tiles 02 » (Amal Kumar), https://polyhaven.com/a/clay_roof_tiles_02
+   ardoise_*.jpg        : « Roof Slates 02 » (Rob Tuytel), https://polyhaven.com/a/roof_slates_02
+   pave_*.jpg           : « Rock Surface » (Amal Kumar), https://polyhaven.com/a/rock_surface
+   terre_*.jpg          : « Dirt Floor » (eye-candy.xyz), https://polyhaven.com/a/dirt_floor
+
+   Les fichiers viennent de https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/<nom>/<nom>_<carte>_2k.jpg
+   (par exemple .../rough_wood/rough_wood_diff_2k.jpg), seulement renommés.
+
+2) Les images .png : fabriquées par script pour ce projet (fabriquer_textures.py), par le calcul,
+   sans aucune image téléchargée ni photographiée. Elles appartiennent au projet.
+   Pour les refaire à l'identique : voir la commande en tête de fabriquer_textures.py
+   (il faut Blender, pour son Python qui contient numpy).
