@@ -7,7 +7,8 @@ class_name Fruit
 ## "ronce"). Le modèle, la couleur de la lueur et le texte suivent tout seuls.
 ## Si `repousse` est coché, un nouveau fruit pousse quelques secondes après.
 ##
-## Le fruit flotte et tourne lentement. Chacun a en plus sa petite vie :
+## Le fruit flotte et tourne lentement, sa lueur respire, et des poussières
+## de lumière tournent autour de lui. Chacun a en plus sa petite vie :
 ##   - Seuil : ses deux failles bleues vacillent ;
 ##   - Écho : des anneaux de lumière dorée partent du sommet et descendent ;
 ##   - Ronce : ses veines cramoisies battent comme un cœur.
@@ -16,7 +17,8 @@ class_name Fruit
 const DOSSIER_DES_MODELES: String = "res://assets/modeles/objets/fruit_%s.glb"
 ## Le fruit flotte et tourne doucement.
 const HAUTEUR: float = 1.25
-const AMPLITUDE: float = 0.06
+const AMPLITUDE: float = 0.09
+const VITESSE_DE_LA_LEVITATION: float = 1.6
 const TOURS_PAR_SECONDE: float = 0.12
 const DELAI_DE_REPOUSSE: float = 4.0
 const DUREE_DE_POUSSE: float = 0.5
@@ -30,6 +32,16 @@ const RAYON_DU_FRUIT: float = 0.125
 const NOMBRE_D_ANNEAUX: int = 3
 const DUREE_D_UN_ANNEAU: float = 2.4
 const BATTEMENTS_PAR_SECONDE: float = 1.1
+## La lueur respire doucement (sauf la Ronce, qui bat comme un cœur).
+const RESPIRATION_PAR_SECONDE: float = 0.35
+const AMPLEUR_DE_LA_RESPIRATION: float = 0.35
+## Les poussières de lumière qui tournent autour du fruit.
+const NOMBRE_DE_POUSSIERES: int = 12
+const RAYON_MIN_DES_POUSSIERES: float = 0.22
+const RAYON_MAX_DES_POUSSIERES: float = 0.42
+const TOURS_MIN_PAR_SECONDE: float = 0.15
+const TOURS_MAX_PAR_SECONDE: float = 0.45
+const TAILLE_D_UNE_POUSSIERE: float = 0.012
 
 @export_enum("seuil", "echo", "ronce") var pouvoir: String = "seuil"
 @export var repousse: bool = true
@@ -38,6 +50,8 @@ var _est_mur: bool = true   # Faux entre le moment où il est mangé et celui o�
 var _lueurs: Array[StandardMaterial3D] = []    # Les matières qui brillent (copiées).
 var _forces_de_depart: Array[float] = []
 var _anneaux: Array[MeshInstance3D] = []
+# Chaque poussière : [le nœud, son rayon, sa vitesse, son départ, son inclinaison].
+var _poussieres: Array[Array] = []
 
 @onready var _support: Node3D = $Support
 @onready var _lumiere: OmniLight3D = $Support/Lumiere
@@ -56,12 +70,16 @@ func _ready() -> void:
 	_trouver_les_lueurs(modele)
 	if pouvoir == "echo":
 		_fabriquer_les_anneaux(fiche["couleur"])
+	_fabriquer_les_poussieres(fiche["couleur"])
 
 
 func _process(_delta: float) -> void:
 	var temps: float = Time.get_ticks_msec() / 1000.0
-	_support.position.y = HAUTEUR + sin(temps * 2.0) * AMPLITUDE
+	_support.position.y = HAUTEUR + sin(temps * VITESSE_DE_LA_LEVITATION) * AMPLITUDE
 	_support.rotation.y = temps * TAU * TOURS_PAR_SECONDE
+	_lumiere.light_energy = FORCE_LUMIERE * (1.0 + AMPLEUR_DE_LA_RESPIRATION
+			* sin(temps * TAU * RESPIRATION_PAR_SECONDE))
+	_faire_tourner_les_poussieres(temps)
 	match pouvoir:
 		"seuil":
 			# Les failles vacillent, comme une lumière qui passe par une fente.
@@ -139,6 +157,44 @@ func _fabriquer_les_anneaux(couleur: Color) -> void:
 		anneau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_support.add_child(anneau)
 		_anneaux.append(anneau)
+
+
+# Des grains de lumière de la couleur du fruit, chacun sur son orbite penchée.
+func _fabriquer_les_poussieres(couleur: Color) -> void:
+	var matiere := StandardMaterial3D.new()
+	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matiere.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matiere.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	matiere.albedo_color = couleur.lightened(0.4)
+	var grain := SphereMesh.new()
+	grain.radius = TAILLE_D_UNE_POUSSIERE
+	grain.height = TAILLE_D_UNE_POUSSIERE * 2.0
+	grain.radial_segments = 6
+	grain.rings = 3
+	for i: int in NOMBRE_DE_POUSSIERES:
+		var poussiere := MeshInstance3D.new()
+		poussiere.mesh = grain
+		poussiere.material_override = matiere.duplicate()
+		poussiere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(poussiere)
+		var inclinaison := Basis.from_euler(Vector3(randf_range(-0.7, 0.7), randf() * TAU, randf_range(-0.7, 0.7)))
+		_poussieres.append([poussiere, randf_range(RAYON_MIN_DES_POUSSIERES, RAYON_MAX_DES_POUSSIERES),
+				randf_range(TOURS_MIN_PAR_SECONDE, TOURS_MAX_PAR_SECONDE) * TAU, randf() * TAU, inclinaison])
+
+
+func _faire_tourner_les_poussieres(temps: float) -> void:
+	if not _support.visible:
+		for fiche: Array in _poussieres:
+			(fiche[0] as Node3D).visible = false
+		return
+	for fiche: Array in _poussieres:
+		var poussiere: MeshInstance3D = fiche[0]
+		var angle: float = fiche[3] + temps * float(fiche[2])
+		var sur_l_orbite: Vector3 = Vector3(cos(angle), 0.0, sin(angle)) * float(fiche[1])
+		poussiere.visible = true
+		poussiere.position = _support.position + (fiche[4] as Basis) * sur_l_orbite
+		# Elles scintillent, chacune à son rythme.
+		(poussiere.material_override as StandardMaterial3D).albedo_color.a = 0.45 + 0.55 * absf(sin(angle * 2.3))
 
 
 # Chaque anneau part du sommet du fruit, descend en suivant sa peau (il
