@@ -2,11 +2,12 @@ extends Node3D
 class_name Portail
 ## Portail : l'image d'un portail. Il ne fait rien d'autre.
 ##
-## Quatre morceaux, tous rangés sous le nœud `Forme` :
-##   - `Anneau` : le cadre du portail ;
-##   - `Tourbillon` : la spirale, dessinée par `portail.gdshader` ;
+## Cinq morceaux, tous rangés sous le nœud `Forme` :
+##   - `Anneau` : un fin cercle de lumière, le bord du portail ;
+##   - `Tourbillon` : la matière qui tourne, dessinée par `portail.gdshader` ;
 ##   - `Poussieres` : des grains de lumière aspirés vers le centre ;
-##   - `Lumiere` : la lueur que le portail jette sur le décor.
+##   - `Etincelles` : des étincelles qui s'échappent du bord et montent ;
+##   - `Lumiere` : la lueur que le portail jette sur le décor (elle tremble).
 ##
 ## Deux scènes s'en servent et lui ajoutent un rôle :
 ##   - `scenes/ennemis/portail_creatures/` : des créatures en sortent ;
@@ -19,6 +20,9 @@ const DUREE_OUVERTURE: float = 0.5
 const TAILLE_FERME: float = 0.02
 const TAILLE_PULSATION: float = 1.15
 const DUREE_PULSATION: float = 0.25
+## La lueur du portail : sa force, et de combien elle tremble.
+const FORCE_LUMIERE: float = 3.0
+const TREMBLEMENT_LUMIERE: float = 0.6
 
 ## Le rayon du portail, en mètres. 1,5 laisse passer un héros, 2 un Colosse.
 @export var rayon: float = 1.5:
@@ -38,6 +42,7 @@ var _animation: Tween = null
 @onready var _anneau: MeshInstance3D = $Forme/Anneau
 @onready var _tourbillon: MeshInstance3D = $Forme/Tourbillon
 @onready var _poussieres: CPUParticles3D = $Forme/Poussieres
+@onready var _etincelles: CPUParticles3D = $Forme/Etincelles
 @onready var _lumiere: OmniLight3D = $Forme/Lumiere
 
 
@@ -46,6 +51,13 @@ func _ready() -> void:
 	if not est_ouvert:
 		_forme.scale = Vector3.ONE * TAILLE_FERME
 		_forme.visible = false
+
+
+# La lueur tremble un peu, comme celle d'un feu.
+func _process(_delta: float) -> void:
+	var temps: float = Time.get_ticks_msec() / 1000.0
+	var vague: float = sin(temps * 7.0) * 0.6 + sin(temps * 13.0) * 0.4
+	_lumiere.light_energy = FORCE_LUMIERE + vague * TREMBLEMENT_LUMIERE
 
 
 func ouvrir() -> void:
@@ -89,5 +101,7 @@ func _appliquer() -> void:
 	matiere_tourbillon.set_shader_parameter(&"couleur", couleur)
 	_poussieres.scale = Vector3.ONE * rayon
 	_poussieres.color = couleur.lightened(0.35)
+	_etincelles.scale = Vector3.ONE * rayon
+	_etincelles.color = couleur.lightened(0.5)
 	_lumiere.light_color = couleur
 	_lumiere.omni_range = rayon * 5.0
