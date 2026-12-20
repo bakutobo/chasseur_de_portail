@@ -8,7 +8,8 @@ class_name VieDeLaVille
 ##   et la forge (`ForgeCheminee`) ;
 ## - pose les chevaux dans les stalles (`Stalle_0` à `Stalle_3`) et les poules
 ##   autour de `Poulailler` ;
-## - fait tomber quelques feuilles des arbres de la ville (`ARBRES`) ;
+## - plante les arbres (marqueurs `Arbre_xx` du décor, et `ArbreLointain_xx`
+##   pour la forêt hors des murs) et fait tomber quelques-unes de leurs feuilles ;
 ## - fait sonner de temps en temps une cloche lointaine.
 ## Les habitants, les chemins, les pigeons, les hirondelles, la fontaine et les
 ## sons d'ambiance sont des nœuds de la scène (enfants de ce nœud) : on les
@@ -26,15 +27,33 @@ const COULEUR_FUMEE: Color = Color(0.78, 0.76, 0.74, 0.3)
 const COULEUR_FUMEE_FORGE: Color = Color(0.42, 0.4, 0.39, 0.42)
 ## Le vent qui emporte la fumée et les feuilles (le même sens que les tissus).
 const VENT: Vector3 = Vector3(0.32, 0.0, -0.14)
-## Combien de chevaux, et leur robe (voir `cheval.gd`) : un par stalle, -1 = stalle vide.
-const ROBES_DES_STALLES: Array[int] = [0, -1, 1, 2]
+## Combien de chevaux, et leur robe (voir `cheval.gd`, `Cheval.Robe`) : un
+## par stalle, -1 = stalle vide. Puis les marques blanches de chacun : ses
+## balzanes (hauteur du blanc de chaque jambe, voir `Cheval.balzanes`) et sa
+## liste (0 = rien, 1 = étoile, 2 = liste).
+const ROBES_DES_STALLES: Array[int] = [Cheval.Robe.BAI, Cheval.Robe.NOIR, Cheval.Robe.ALEZAN,
+		Cheval.Robe.GRIS_POMMELE]
+const BALZANES_DES_STALLES: Array[Vector4] = [Vector4(0.0, 0.0, 0.2, 0.0), Vector4(0.0, 0.13, 0.0, 0.0),
+		Vector4(0.24, 0.0, 0.28, 0.22), Vector4.ZERO]
+const LISTES_DES_STALLES: Array[int] = [1, 1, 2, 0]
 const NOMBRE_DE_POULES: int = 6
 const RAYON_DU_POULAILLER: float = 2.0
-## Les arbres de la ville (Godot : x, z, taille), comme dans `vie_de_la_ville()` de Blender.
-const ARBRES: Array[Vector3] = [
-	Vector3(0.0, -21.0, 1.35), Vector3(-11.5, -10.5, 1.0), Vector3(11.5, 9.5, 0.95),
-	Vector3(-15.5, -16.5, 0.9), Vector3(15.0, -16.5, 1.0), Vector3(-13.0, 11.0, 0.85),
+## Les arbres (fabriqués par `scripts_blender/arbres.py`) : trois modèles pour
+## la ville, un plus simple pour la forêt. Leur tronc prend l'écorce, leurs
+## cartes de feuillage le shader du vent.
+const ARBRES_DE_LA_VILLE: Array[PackedScene] = [
+	preload("res://assets/modeles/decor/arbres/arbre_ville_0.glb"),
+	preload("res://assets/modeles/decor/arbres/arbre_ville_1.glb"),
+	preload("res://assets/modeles/decor/arbres/arbre_ville_2.glb"),
 ]
+const ARBRE_LOINTAIN: PackedScene = preload("res://assets/modeles/decor/arbres/arbre_lointain.glb")
+const SHADER_FEUILLAGE: Shader = preload("res://scenes/zones/ville_accueil/feuillage.gdshader")
+const IMAGE_FEUILLES: Texture2D = preload("res://assets/textures/ville/feuilles.png")
+const ECORCE_ALBEDO: Texture2D = preload("res://assets/textures/ville/ecorce_albedo.png")
+const ECORCE_RELIEF: Texture2D = preload("res://assets/textures/ville/ecorce_normal.png")
+const ECORCE_RUGOSITE: Texture2D = preload("res://assets/textures/ville/ecorce_rugosite.png")
+## La forêt est loin : au-delà de cette distance, on ne la dessine plus.
+const DISTANCE_FORET: float = 260.0
 const FEUILLES_PAR_ARBRE: int = 6
 ## La cloche : de temps en temps, loin derrière les remparts.
 const PAUSE_ENTRE_CLOCHES: Vector2 = Vector2(70.0, 140.0)
@@ -54,6 +73,7 @@ func _ready() -> void:
 	_allumer_les_cheminees()
 	_installer_l_ecurie()
 	_installer_les_poules()
+	_planter_les_arbres()
 	_faire_tomber_des_feuilles()
 	_prochaine_cloche = randf_range(PAUSE_ENTRE_CLOCHES.x * 0.3, PAUSE_ENTRE_CLOCHES.y * 0.5)
 
@@ -169,7 +189,9 @@ func _installer_l_ecurie() -> void:
 			continue
 		var cheval := Cheval.new()
 		cheval.name = "Cheval%d" % i
-		cheval.robe = ROBES_DES_STALLES[i]
+		cheval.robe = ROBES_DES_STALLES[i] as Cheval.Robe
+		cheval.balzanes = BALZANES_DES_STALLES[i]
+		cheval.liste = LISTES_DES_STALLES[i]
 		# Le marqueur et le cheval regardent tous deux l'allée (leur +Z).
 		cheval.transform = stalle.global_transform
 		cheval.rotate_y(randf_range(-0.12, 0.12))
@@ -189,6 +211,60 @@ func _installer_les_poules() -> void:
 		poule.position = poulailler.global_position + Vector3(cos(angle), 0.0, sin(angle)) * randf() * RAYON_DU_POULAILLER
 		poule.rotation.y = randf() * TAU
 		add_child(poule)
+
+
+func _planter_les_arbres() -> void:
+	var ecorce := StandardMaterial3D.new()
+	ecorce.albedo_texture = ECORCE_ALBEDO
+	ecorce.normal_enabled = true
+	ecorce.normal_texture = ECORCE_RELIEF
+	ecorce.roughness_texture = ECORCE_RUGOSITE
+	ecorce.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	var feuillage := ShaderMaterial.new()
+	feuillage.shader = SHADER_FEUILLAGE
+	feuillage.set_shader_parameter(&"image_feuilles", IMAGE_FEUILLES)
+	var numero: int = 0
+	for marqueur: Node in decor.find_children("Arbre_*", "Node3D", true, false):
+		var arbre: Node3D = ARBRES_DE_LA_VILLE[numero % ARBRES_DE_LA_VILLE.size()].instantiate() as Node3D
+		arbre.name = "Arbre%d" % numero
+		add_child(arbre)
+		arbre.global_transform = (marqueur as Node3D).global_transform
+		_habiller_l_arbre(_maillage_de(arbre), ecorce, feuillage)
+		numero += 1
+	# La forêt : un seul « MultiMesh » (Godot dessine tous ses arbres d'un coup).
+	var places: Array[Node] = decor.find_children("ArbreLointain_*", "Node3D", true, false)
+	if places.is_empty():
+		return
+	var modele: Node3D = ARBRE_LOINTAIN.instantiate() as Node3D
+	var maillage: Mesh = _maillage_de(modele).mesh.duplicate() as Mesh
+	modele.free()
+	for i: int in maillage.get_surface_count():
+		var nom: String = maillage.surface_get_material(i).resource_name if maillage.surface_get_material(i) else ""
+		maillage.surface_set_material(i, feuillage if nom == "Feuilles" else ecorce)
+	var foret := MultiMesh.new()
+	foret.transform_format = MultiMesh.TRANSFORM_3D
+	foret.mesh = maillage
+	foret.instance_count = places.size()
+	for i: int in places.size():
+		foret.set_instance_transform(i, decor.global_transform.affine_inverse() * (places[i] as Node3D).global_transform)
+	var dessin := MultiMeshInstance3D.new()
+	dessin.name = "Foret"
+	dessin.multimesh = foret
+	dessin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dessin.visibility_range_end = DISTANCE_FORET
+	add_child(dessin)
+	dessin.global_transform = decor.global_transform
+
+
+func _maillage_de(modele: Node3D) -> MeshInstance3D:
+	return modele.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+
+
+func _habiller_l_arbre(piece: MeshInstance3D, ecorce: Material, feuillage: Material) -> void:
+	for i: int in piece.mesh.get_surface_count():
+		var matiere: Material = piece.mesh.surface_get_material(i)
+		var est_feuillage: bool = matiere != null and matiere.resource_name == "Feuilles"
+		piece.set_surface_override_material(i, feuillage if est_feuillage else ecorce)
 
 
 func _faire_tomber_des_feuilles() -> void:
@@ -213,8 +289,9 @@ func _faire_tomber_des_feuilles() -> void:
 	var feuille := QuadMesh.new()
 	feuille.size = Vector2(0.09, 0.06)
 	feuille.material = matiere
-	for arbre: Vector3 in ARBRES:
-		var taille: float = arbre.z
+	for marqueur: Node in decor.find_children("Arbre_*", "Node3D", true, false):
+		var pied: Vector3 = (marqueur as Node3D).global_position
+		var taille: float = (marqueur as Node3D).global_basis.get_scale().y
 		var processus := ParticleProcessMaterial.new()
 		processus.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 		processus.emission_box_extents = Vector3(1.6, 0.6, 1.6) * taille
@@ -238,5 +315,5 @@ func _faire_tomber_des_feuilles() -> void:
 		feuilles.draw_pass_1 = feuille
 		feuilles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		feuilles.visibility_aabb = AABB(Vector3(-5.0, -6.0, -5.0), Vector3(10.0, 9.0, 10.0))
-		feuilles.position = Vector3(arbre.x, 3.6 * taille, arbre.y)
+		feuilles.position = pied + Vector3.UP * 3.8 * taille
 		add_child(feuilles)

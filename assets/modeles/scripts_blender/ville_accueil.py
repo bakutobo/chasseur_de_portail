@@ -961,21 +961,33 @@ def sac(x, y, z=0.0, couche=False):
         t((x, y, z + 0.6), (x, y, z + 0.64), 0.1, 0.1, "Corde", cotes=8)
 
 
-def arbre(x, y, taille=1.0):
-    """Un arbre feuillu : un tronc, trois branches, une couronne de boules."""
+ARBRES_POSES = {"Arbre": 0, "ArbreLointain": 0}   # Combien d'arbres de chaque sorte.
+
+
+def arbre(x, y, taille=1.0, lointain=False):
+    """Un arbre feuillu. L'arbre lui-même (tronc, branches, cartes de
+    feuillage) est fabriqué par `arbres.py` et posé par Godot : ici, on ne
+    pose qu'un marqueur (« Arbre_00 », ou « ArbreLointain_00 » pour la forêt
+    hors des murs), à l'échelle de sa taille, et le mur invisible du tronc."""
     placer()
-    s = taille
-    t((x, y, -0.1), (x + 0.1 * s, y, 2.2 * s), 0.32 * s, 0.22 * s, "Ecorce", cotes=10)
-    for a in (0.3, 2.4, 4.4):
-        t((x + 0.1 * s, y, 2.0 * s), (x + math.cos(a) * 1.3 * s, y + math.sin(a) * 1.3 * s, 3.4 * s),
-          0.14 * s, 0.07 * s, "Ecorce", cotes=8)
-    for i in range(11):
-        a = random.uniform(0, math.tau)
-        d = random.uniform(0.0, 1.6) * s
-        r = random.uniform(1.0, 1.6) * s
-        boule((x + math.cos(a) * d, y + math.sin(a) * d, (3.6 + random.uniform(-0.6, 1.2)) * s), (r, r, r * 0.8),
-              random.choice(("Feuillage", "Feuillage", "FeuillageClair", "FeuillageSombre")), finesse=2, bosses=0.12)
-    solide((x, y, 1.5), (0.7 * s, 0.7 * s, 3.0))
+    sorte = "ArbreLointain" if lointain else "Arbre"
+    angle = (x * 37.0 + y * 91.0) % 360.0          # chaque arbre tourné à sa façon
+    repere = marqueur("%s_%02d" % (sorte, ARBRES_POSES[sorte]), x, y, 0.0, angle)
+    repere.scale = (taille, taille, taille)
+    ARBRES_POSES[sorte] += 1
+    if not lointain:
+        solide((x, y, 1.5), (0.7 * taille, 0.7 * taille, 3.0))
+    # Les anciens arbres tiraient des nombres au hasard (leurs boules de
+    # feuillage) : on tire les mêmes, pour que tout ce qui est posé après
+    # (la forêt, les collines) reste à sa place.
+    for _ in range(11):
+        random.uniform(0, math.tau)
+        random.uniform(0.0, 1.6)
+        random.uniform(1.0, 1.6)
+        random.uniform(-0.6, 1.2)
+        random.choice(("Feuillage", "Feuillage", "FeuillageClair", "FeuillageSombre"))
+        for _ in range(42):                    # les 42 sommets d'une boule
+            random.uniform(-0.12, 0.12)
 
 
 def lampe_sur_poteau(x, y):
@@ -1463,7 +1475,7 @@ def vie_de_la_ville():
         x, y = math.cos(a) * d, math.sin(a) * d
         if abs(x) < 8.0 and y < 0:
             continue                       # La route reste dégagée.
-        arbre(x, y, random.uniform(1.1, 1.7))
+        arbre(x, y, random.uniform(1.1, 1.7), lointain=True)
     placer()
     for _ in range(9):
         a = random.uniform(0, math.tau)

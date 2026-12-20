@@ -18,6 +18,14 @@
 #   - <nom>_rugosite.png : gris, 0 = brillant, 1 = mat.
 # Plus eau_normal.png, les vaguelettes de l'eau.
 #
+# Et trois images avec transparence (RGBA), pour les arbres et les chevaux :
+#   - ecorce_* : l'écorce des arbres (albédo, relief, rugosité, tuilables) ;
+#   - feuilles.png : quatre rameaux feuillus (un par quart d'image), posés
+#     sur les « cartes » de feuillage des arbres ;
+#   - crins.png : des crins fins, pour la crinière et la queue des chevaux.
+# Pour ne refaire que certaines images : ajouter « seulement=ecorce,feuilles »
+# à la fin de la commande.
+#
 # Toutes les images sont « tuilables » : le bord droit se raccorde au bord
 # gauche, le haut au bas. Le secret : on fabrique tout avec des choses
 # périodiques (des ondes qui font un nombre entier de tours dans l'image, et
@@ -39,6 +47,8 @@ import zlib
 import numpy as np
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
+SEULEMENT = [a[len("seulement="):].split(",") for a in ARGS if a.startswith("seulement=")]
+ARGS = [a for a in ARGS if not a.startswith("seulement=")]
 DOSSIER = ARGS[0]
 CONTROLE = ARGS[1] if len(ARGS) > 1 else None
 N = 1024                        # Taille des images, en pixels.
@@ -63,7 +73,7 @@ def ecrire_png(chemin, image):
         return (struct.pack(">I", len(donnees)) + genre + donnees
                 + struct.pack(">I", zlib.crc32(genre + donnees) & 0xFFFFFFFF))
 
-    couleur = 0 if canaux == 1 else 2
+    couleur = {1: 0, 3: 2, 4: 6}[canaux]          # gris, couleur, couleur + transparence
     entete = struct.pack(">IIBBBBB", largeur, hauteur, 8, couleur, 0, 0, 0)
     with open(chemin, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n")
@@ -745,10 +755,212 @@ def eau():
         planche_de_controle("eau", couleur([0.6, 0.7, 0.75]), n)
 
 
+# --- Les arbres et les chevaux -------------------------------------------------
+
+def cellules_etirees(hasard, kx, ky, x, y, desordre=0.9, etirement=1.0):
+    """Comme cellules(), mais avec kx cases en largeur et ky en hauteur (des
+    cellules allongées). Les distances sont rendues en pixels ; `etirement`
+    compte les distances verticales pour moins (les cellules s'allongent encore)."""
+    px = hasard.random((ky, kx)) * desordre + (1 - desordre) / 2
+    py = hasard.random((ky, kx)) * desordre + (1 - desordre) / 2
+    lx, ly = N / kx, N / ky                   # la taille d'une case, en pixels
+    u, v = x / lx, y / ly
+    ci = np.floor(u).astype(np.int64)
+    cj = np.floor(v).astype(np.int64)
+    d1 = np.full(u.shape, 1e9)
+    d2 = np.full(u.shape, 1e9)
+    num = np.zeros(u.shape, np.int64)
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            cx, cy = ci + di, cj + dj
+            ix, iy = cx % kx, cy % ky
+            d = np.hypot((u - (cx + px[iy, ix])) * lx, (v - (cy + py[iy, ix])) * ly / etirement)
+            plus_pres = d < d1
+            d2 = np.where(plus_pres, d1, np.minimum(d2, d))
+            num = np.where(plus_pres, iy * kx + ix, num)
+            d1 = np.where(plus_pres, d, d1)
+    return d1, d2, num
+
+
+def ecorce():
+    """L'écorce d'un vieil arbre feuillu : des plaques allongées de haut en
+    bas, séparées par des crevasses profondes, un peu de lichen. 1 m."""
+    h = hasard_pour("ecorce")
+    tx, ty = deformer(h, 10, 6)
+    d1, d2, num = cellules_etirees(h, 13, 4, tx, ty, etirement=3.5)
+    bord = d2 - d1                                           # 0 sur une crevasse
+    crevasse = lisse(7.0, 1.0, bord + 2.5 * bruit(h, 1.5, 4, 60, ay=4))
+    plaque = lisse(0.0, 22.0, bord)                         # les plaques sont bombées
+    hasard_plaque = h.random(13 * 4)[num]
+    stries = bruit(h, 1.0, 6, 300, ay=10)                    # fines fibres verticales
+    grain = bruit(h, 0.7, 40, 400)
+    hauteur = (1.2 * plaque - 2.2 * crevasse + 0.35 * stries + 0.12 * grain
+               + 0.25 * hasard_plaque + 0.2 * bruit(h, 2.0, 1, 5))
+    lichen = lisse(1.2, 2.1, bruit(h, 1.4, 3, 50)) * plaque * lisse(0.0, 1.0, hasard_plaque + 0.3)
+    alb = melange([0.36, 0.31, 0.26], [0.47, 0.43, 0.38], 0.5 + 0.5 * lisse(-1, 1, stries + hasard_plaque))
+    alb *= (1 + 0.10 * plaque + 0.05 * grain)[..., None]
+    alb = melange(alb, [0.12, 0.095, 0.075], 0.85 * crevasse)
+    alb = melange(alb, [0.52, 0.55, 0.40], 0.55 * lichen)
+    rug = 0.9 + 0.05 * crevasse - 0.04 * lichen
+    finir("ecorce", alb, hauteur, np.clip(rug, 0.8, 0.98), 0.55, cible=0.30)
+
+
+def remplir_le_vide(rvb, alpha, rayon=6.0):
+    """Sous les pixels transparents, on étale la couleur des pixels voisins :
+    sinon, de loin (quand l'image est réduite), un liseré sombre apparaît
+    autour des feuilles et des crins."""
+    poids = flou(alpha, rayon) + 1e-6
+    autour = np.stack([flou(rvb[..., k] * alpha, rayon) for k in range(3)], -1) / poids[..., None]
+    moyenne = (rvb * alpha[..., None]).sum((0, 1)) / (alpha.sum() + 1e-6)
+    autour = np.where((poids > 0.02)[..., None], autour, moyenne)
+    return np.where((alpha > 0.5)[..., None], rvb, autour)
+
+
+def poser_feuille(rvb, alpha, base, angle, longueur, largeur, teinte, hasard):
+    """Dessine une feuille (ovale, pointue, avec sa nervure) dans l'image."""
+    ax, ay = np.cos(angle), np.sin(angle)
+    r = int(longueur + 3)
+    x0, y0 = int(base[0]) - r, int(base[1]) - r
+    x1, y1 = x0 + 2 * r + 1, y0 + 2 * r + 1
+    if x0 < 0 or y0 < 0 or x1 > N or y1 > N:
+        return
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+    dx, dy = xx - base[0], yy - base[1]
+    s = (dx * ax + dy * ay) / longueur                         # 0 à la base, 1 à la pointe
+    t = -dx * ay + dy * ax                                     # en travers, en pixels
+    profil = largeur * 1.9 * np.sqrt(np.clip(s, 0, 1)) * np.clip(1 - s, 0, 1) ** 0.8
+    bord = profil - np.abs(t)
+    couvre = np.clip(bord + 0.5, 0, 1) * (s > 0) * (s < 1)
+    # La lumière : une moitié de la feuille plus claire (elle est pliée sur
+    # sa nervure), le bord plus sombre, la nervure et les veines plus claires.
+    moitie = np.where(t > 0, 1.08, 0.88)
+    veines = np.clip(1 - np.abs(((s * 7 + np.abs(t) / largeur * 2.5) % 1.0) - 0.5) * 8, 0, 1) * 0.06
+    nervure = np.clip(1.2 - np.abs(t), 0, 1) * (s < 0.92)
+    ombre_bord = np.clip(bord / (largeur * 0.5 + 1e-6), 0, 1)
+    eclat = moitie * (0.78 + 0.22 * ombre_bord) * (1 + veines) * (0.92 + 0.16 * s)
+    couleur = np.asarray(teinte)[None, None, :] * eclat[..., None]
+    couleur = melange(couleur, np.asarray(teinte) * 1.35 + 0.05, 0.6 * nervure)
+    zone_rvb = rvb[y0:y1, x0:x1]
+    zone_a = alpha[y0:y1, x0:x1]
+    zone_rvb[:] = zone_rvb * (1 - couvre[..., None]) + couleur * couvre[..., None]
+    zone_a[:] = np.maximum(zone_a, couvre)
+
+
+def poser_trait(rvb, alpha, a, b, epaisseur, teinte):
+    """Un trait (une brindille) de a à b."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    x0, y0 = (np.minimum(a, b) - epaisseur - 2).astype(int)
+    x1, y1 = (np.maximum(a, b) + epaisseur + 3).astype(int)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, N), min(y1, N)
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+    ab = b - a
+    k = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / (ab @ ab + 1e-9), 0, 1)
+    d = np.hypot(xx - a[0] - k * ab[0], yy - a[1] - k * ab[1])
+    couvre = np.clip(epaisseur / 2 + 0.5 - d, 0, 1)
+    zone_rvb = rvb[y0:y1, x0:x1]
+    zone_a = alpha[y0:y1, x0:x1]
+    zone_rvb[:] = zone_rvb * (1 - couvre[..., None]) + np.asarray(teinte) * couvre[..., None]
+    zone_a[:] = np.maximum(zone_a, couvre)
+
+
+def feuilles():
+    """Quatre rameaux feuillus, un par quart de l'image (512 × 512 pixels,
+    environ 70 cm). Le rameau part du milieu du bas de son quart."""
+    h = hasard_pour("feuilles")
+    rvb = np.zeros((N, N, 3))
+    alpha = np.zeros((N, N))
+    verts = np.array([[0.20, 0.34, 0.09], [0.25, 0.39, 0.10], [0.17, 0.29, 0.08],
+                      [0.29, 0.40, 0.12], [0.22, 0.36, 0.13]])
+    q = N // 2
+    for quart in range(4):
+        ox, oy = (quart % 2) * q, (quart // 2) * q
+        # Une tige principale qui monte en se courbant, et quatre ou cinq rameaux.
+        tiges = []
+        depart = np.array([ox + q / 2 + h.uniform(-20, 20), oy + q - 6.0])
+        courbe = h.uniform(-0.35, 0.35)
+        points = [depart]
+        for k in range(1, 9):
+            angle = -np.pi / 2 + courbe * k / 8 + h.normal(0, 0.06)
+            points.append(points[-1] + np.array([np.cos(angle), np.sin(angle)]) * 52)
+        tiges.append((points, 5.0))
+        for k in range(2, 8):
+            racine = points[k]
+            cote = 1 if k % 2 else -1
+            longueur = h.uniform(0.6, 1.0) * (210 - 18 * k)
+            angle = -np.pi / 2 + cote * h.uniform(0.6, 1.1)
+            sous = [racine]
+            for j in range(1, 5):
+                angle += cote * 0.08 + h.normal(0, 0.05)
+                sous.append(sous[-1] + np.array([np.cos(angle), np.sin(angle)]) * longueur / 4)
+            tiges.append((sous, 2.6))
+        for pts, epaisseur in tiges:
+            for a, b in zip(pts, pts[1:]):
+                poser_trait(rvb, alpha, a, b, epaisseur, [0.20, 0.15, 0.10])
+        # Les feuilles, de part et d'autre de chaque tige, de la base au bout.
+        for pts, epaisseur in tiges:
+            for i in range(1, len(pts)):
+                for cote in (1, -1):
+                    for _ in range(2 if epaisseur > 3 else 1):
+                        k = h.uniform(0.0, 1.0)
+                        base = pts[i - 1] + (pts[i] - pts[i - 1]) * k
+                        dirige = np.arctan2(*(pts[i] - pts[i - 1])[::-1])
+                        angle = dirige + cote * h.uniform(0.5, 1.2)
+                        longueur = h.uniform(38, 62)
+                        teinte = verts[h.integers(0, len(verts))] * h.uniform(0.85, 1.15)
+                        if h.random() < 0.06:
+                            teinte = np.array([0.45, 0.42, 0.12]) * h.uniform(0.8, 1.1)
+                        queue = base + np.array([np.cos(angle), np.sin(angle)]) * 7
+                        poser_trait(rvb, alpha, base, queue, 1.6, [0.22, 0.25, 0.10])
+                        poser_feuille(rvb, alpha, queue, angle, longueur, longueur * 0.27, teinte, h)
+            # Une feuille au bout de la tige.
+            fin = pts[-1]
+            dirige = np.arctan2(*(pts[-1] - pts[-2])[::-1])
+            poser_feuille(rvb, alpha, fin, dirige, 52, 14, verts[0] * 1.05, h)
+    rvb = remplir_le_vide(rvb, alpha)
+    image = np.concatenate([rvb, alpha[..., None]], -1)
+    ecrire_png(os.path.join(DOSSIER, "feuilles.png"), en_octets(image))
+    print("  feuilles      couverture %.2f" % alpha.mean())
+
+
+def crins():
+    """Des crins de cheval, du haut (la racine, v = 0) vers le bas (la pointe).
+    Gris clair : le jeu les teinte de la couleur des crins de chaque cheval.
+    Les crins s'arrêtent à des longueurs différentes : la mèche s'effile."""
+    h = hasard_pour("crins")
+    rvb = np.full((N, N, 3), 0.7)
+    alpha = np.zeros((N, N))
+    lignes = np.arange(N, dtype=np.float64)
+    for _ in range(900):
+        x0 = h.uniform(0, N)
+        longueur = N * h.uniform(0.45, 1.0) ** 0.6
+        largeur = h.uniform(1.6, 3.4)
+        eclat = h.uniform(0.55, 1.0)
+        onde = h.uniform(3, 14) * np.sin(2 * np.pi * (lignes / N * h.uniform(0.6, 1.8)) + h.uniform(0, 6.3))
+        derive = h.normal(0, 18) * (lignes / N) ** 2
+        xc = x0 + onde + derive
+        v = lignes / longueur
+        epais = largeur * np.clip(1.0 - v ** 3, 0, 1)        # le crin s'affine au bout
+        for dx in range(-3, 4):
+            colonne = np.floor(xc).astype(np.int64) + dx
+            couvre = np.clip(epais / 2 + 0.5 - np.abs(colonne + 0.5 - xc), 0, 1) * (v < 1)
+            colonne %= N                                     # l'image se raccorde à gauche et à droite
+            ancien = alpha[lignes.astype(np.int64), colonne]
+            alpha[lignes.astype(np.int64), colonne] = 1 - (1 - ancien) * (1 - couvre)
+            vieux = rvb[lignes.astype(np.int64), colonne]
+            rvb[lignes.astype(np.int64), colonne] = vieux * (1 - couvre[:, None]) + eclat * couvre[:, None]
+    rvb = remplir_le_vide(rvb, alpha, 3.0)
+    image = np.concatenate([rvb, alpha[..., None]], -1)
+    ecrire_png(os.path.join(DOSSIER, "crins.png"), en_octets(image))
+    print("  crins         couverture %.2f" % alpha.mean())
+
+
 # --- On fabrique tout --------------------------------------------------------
 
 os.makedirs(DOSSIER, exist_ok=True)
-for fabrique in (pierre, enduit, bois, bois_planche, tuile, ardoise, pave, terre, herbe, tissu, fer, eau):
+for fabrique in (pierre, enduit, bois, bois_planche, tuile, ardoise, pave, terre, herbe, tissu, fer, eau,
+                 ecorce, feuilles, crins):
+    if SEULEMENT and fabrique.__name__ not in SEULEMENT[0]:
+        continue
     print("Fabrication :", fabrique.__name__)
     fabrique()
 print("Fini.")

@@ -51,9 +51,10 @@ func _process(delta: float) -> void:
 		var ecart: Vector3 = ici - noeud.position
 		noeud.position = ici
 		if ecart.length() > 0.0001:
-			noeud.look_at(noeud.global_position + ecart, Vector3.UP)
+			# Le modèle regarde +Z (comme tous les animaux de la ville).
+			noeud.look_at(noeud.global_position + ecart, Vector3.UP, true)
 			# Elle penche dans les virages.
-			noeud.rotate_object_local(Vector3.FORWARD, -signf(vitesse) * 0.45)
+			noeud.rotate_object_local(Vector3.BACK, -signf(vitesse) * 0.45)
 		var bat: bool = fposmod(_temps * 0.25 + phase, 1.0) < PART_DE_BATTEMENT
 		var battement: float = sin(_temps * TAU * BATTEMENTS_PAR_SECONDE + phase) * AMPLEUR_BATTEMENT if bat else 0.08
 		var ailes: Array = oiseau["ailes"]
