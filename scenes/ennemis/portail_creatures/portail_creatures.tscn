@@ -8,5 +8,5 @@ script = ExtResource("1_script")
 
 [node name="Visuel" parent="." instance=ExtResource("2_portail")]
 rayon = 2.0
-couleur = Color(0.62, 0.2, 0.95, 1)
+couleur = Color(0.607843, 0.301961, 1, 1)
 est_ouvert = false

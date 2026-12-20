@@ -1,27 +1,39 @@
 shader_type spatial;
-// Le tourbillon d'un portail : une matière lumineuse qui tourne et se fait
-// aspirer vers un fond noir, avec un bord de flammes qui bouge.
-// Ce shader est posé sur un simple carré ; il dessine le disque lui-même.
+// La déchirure d'un portail : une fente dans l'air, en forme d'amande, aux bords
+// dentelés comme du verre cassé. Dedans, un tunnel sombre qui aspire vers une
+// lumière pâle, très loin. Autour : un bord brûlant, un halo, de fines fissures
+// lumineuses dans l'air, et l'air qui ondule près du bord.
 //
-// Tout est fabriqué avec du « bruit » : une fonction qui donne des taches
-// floues au hasard, comme des nuages. En le faisant tourner de plus en plus
-// vite vers le centre, les nuages s'étirent en filaments de spirale.
-render_mode unshaded, cull_disabled;
+// Ce shader est posé sur un simple carré tourné vers la caméra ; il dessine
+// tout lui-même. Tout est fabriqué avec du « bruit » : une fonction qui donne
+// des taches floues au hasard, comme des nuages.
+//
+// Le mélange « premul_alpha » : là où ALPHA vaut 1 (l'intérieur), on voit
+// seulement la déchirure ; là où il vaut 0 (autour), sa lumière s'ajoute au décor.
+render_mode unshaded, cull_disabled, depth_draw_never, blend_premul_alpha, shadows_disabled;
 
-uniform vec4 couleur : source_color = vec4(0.55, 0.32, 1.0, 1.0);
-// Tours par seconde, à peu près.
-uniform float vitesse = 1.2;
-// À quel point la matière s'enroule en allant vers le centre.
-uniform float enroulement = 5.0;
-// La taille du fond noir au centre (0 = aucun, 1 = tout le disque).
-uniform float trou : hint_range(0.0, 0.8) = 0.2;
+// C1 : la couleur de la magie (bleu voyage, violet Néant...). C2 : la même, plus sombre.
+// Le calcul se fait avec les couleurs « telles qu'on les voit » (sRGB) ; on ne
+// passe en lumière réelle qu'à la fin, comme dans l'aperçu validé.
+uniform vec4 c1 = vec4(0.373, 0.784, 1.0, 1.0);
+uniform vec4 c2 = vec4(0.05, 0.16, 0.30, 1.0);
+// 0 = fermé, 0,35 = un simple trait de lumière, 1 = grand ouvert (un peu plus = rebond).
+uniform float ouverture = 1.0;
+// L'éclair blanc du moment où la fente s'ouvre (0 à 1).
+uniform float eclair = 0.0;
+// Un sursaut du bord, quand quelque chose passe (0 à 1).
+uniform float sursaut = 0.0;
+// Ce que le carré montre autour de la fente, dans les unités du dessin.
+uniform vec2 etendue = vec2(0.62, 0.5);
+uniform float intensite = 1.3;
+// La force de l'ondulation de l'air près du bord.
+uniform float distorsion = 1.0;
+uniform sampler2D ecran : hint_screen_texture, filter_linear_mipmap;
 
-// Un nombre au hasard (entre 0 et 1) pour chaque case d'une grille.
 float hasard(vec2 c) {
 	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// Le bruit : on mélange en douceur les nombres des quatre coins de la case.
 float bruit(vec2 p) {
 	vec2 c = floor(p);
 	vec2 f = fract(p);
@@ -30,11 +42,11 @@ float bruit(vec2 p) {
 			mix(hasard(c + vec2(0.0, 1.0)), hasard(c + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Des nuages : quatre bruits de plus en plus fins, ajoutés.
-float nuages(vec2 p) {
+// Des nuages : cinq bruits de plus en plus fins, ajoutés.
+float fbm(vec2 p) {
 	float total = 0.0;
 	float force = 0.5;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
 		total += bruit(p) * force;
 		p = p * 2.03 + vec2(7.3, 1.7);
 		force *= 0.5;
@@ -42,44 +54,89 @@ float nuages(vec2 p) {
 	return total;
 }
 
-// Fait tourner un point autour du centre.
-vec2 tourner(vec2 p, float angle) {
-	return vec2(p.x * cos(angle) - p.y * sin(angle), p.x * sin(angle) + p.y * cos(angle));
+// Des crêtes : 1 sur les lignes où le bruit passe par le milieu. Cela fait
+// des fissures quand on les affine (avec pow).
+float crete(vec2 p) {
+	return 1.0 - abs(2.0 * fbm(p) - 1.0);
 }
 
 void fragment() {
-	// Le carré est un peu plus grand que le disque (pour laisser dépasser les
-	// flammes du bord) : p vaut 1 au bord du disque.
-	vec2 p = (UV * 2.0 - 1.0) * 1.25;
-	float rayon = length(p);
-	float temps = TIME * vitesse;
+	float T = TIME;
+	// q : la position dans le carré (le centre de la fente est en 0, 0).
+	vec2 q = (UV * 2.0 - 1.0) * etendue;
+	q.y = -q.y;
+	float O = ouverture;
 
-	// Deux couches de nuages qui tournent, plus vite près du centre.
-	float torsion = enroulement * (1.0 - rayon);
-	float fond = nuages(tourner(p, torsion + temps * 1.6) * 2.6);
-	float filaments = nuages(tourner(p, torsion * 1.5 + temps * 2.6) * 5.0 + 3.0);
-	// On ne garde que les crêtes des nuages : cela fait des fils de lumière.
-	float fils = pow(smoothstep(0.42, 0.75, filaments), 1.5);
+	// La taille de la fente : elle grandit d'abord en hauteur (le trait),
+	// puis s'écarte (et respire un peu).
+	float hh = max(0.31 * smoothstep(0.0, 0.35, O), 0.0005);
+	float ecart = smoothstep(0.3, 1.0, min(O, 1.0)) + max(O - 1.0, 0.0) * 1.5;
+	float ww = 0.004 + 0.15 * ecart * (1.0 + 0.08 * sin(T * 1.3));
+	vec2 e = q / vec2(ww, hh);
+	// r = 1 sur le bord d'une amande (pointue en haut et en bas).
+	float r = abs(e.x) + pow(abs(e.y), 1.7);
+	float a = atan(e.y, e.x);
+	vec2 dv = vec2(cos(a), sin(a));
+	// Le bord dentelé, comme du verre cassé.
+	float jag = 0.22 * (fbm(dv * 1.6 + vec2(T * 0.2, 0.0)) - 0.5)
+			+ 0.3 * pow(fbm(dv * 5.0 + vec2(1.3, T * 0.05)), 3.0);
+	// d : la distance au bord (négative dedans).
+	float d = (r - 1.0 - jag) * min(ww, hh);
 
-	// La couleur : sombre au fond, la teinte du portail, presque blanc sur les fils.
-	vec3 sombre = couleur.rgb * 0.06;
-	vec3 claire = mix(couleur.rgb, vec3(1.0), 0.6);
-	vec3 teinte = mix(sombre, couleur.rgb * 0.9, smoothstep(0.3, 0.7, fond));
-	teinte += claire * fils * 2.2;
+	vec3 c1r = c1.rgb;
+	vec3 c2r = c2.rgb;
+	float ouvert = smoothstep(0.3, 1.0, min(O, 1.0));
 
-	// Le fond noir du centre : tout s'y éteint peu à peu, sauf un liseré.
-	float profondeur = smoothstep(trou * 0.5, trou + 0.35, rayon);
-	teinte *= profondeur;
-	float lisere = exp(-pow((rayon - trou - 0.06) * 14.0, 2.0));
-	teinte += claire * lisere * 0.9;
+	// Le halo autour de la fente.
+	vec3 col = c1r * exp(-max(d, 0.0) * 9.0) * 0.35 * smoothstep(0.0, 0.35, O);
 
-	// Le bord : un anneau de lumière dont la limite ondule comme des flammes.
-	float ondule = nuages(vec2(atan(p.y, p.x) * 2.5 + temps * 2.0, temps * 1.2)) - 0.45;
-	float limite = 1.0 + ondule * 0.22;
-	float anneau = exp(-pow((rayon - 0.95) * 9.0, 2.0));
-	teinte += claire * anneau * 2.4;
+	float dedans = 1.0 - smoothstep(-0.004, 0.0, d);
+	if (d > 0.0) {
+		// Les fissures dans l'air, qui s'effacent avec la distance.
+		float fissures = pow(crete(q * 7.0 + vec2(0.0, T * 0.05)), 14.0) * exp(-max(d, 0.0) * 9.0);
+		col += mix(c1r, vec3(1.0), 0.5) * fissures * 0.55 * ouvert;
+	} else {
+		// Le tunnel : des nuages en coordonnées « log-polaires », qui défilent.
+		float lr = log(max(r, 0.02));
+		float s = fbm(dv * 1.8 + vec2(lr * 0.6, lr * 3.0 - T * 0.9));
+		float s2 = fbm(dv * 3.5 + vec2(-lr, lr * 6.0 - T * 1.6));
+		vec3 v = vec3(0.01)
+				+ c2r * pow(s, 3.0) * 1.4 * smoothstep(0.0, 0.9, r)
+				+ c1r * pow(s2, 5.0) * 1.2 * r
+				+ mix(c1r, vec3(1.0), 0.6) * exp(-r * 5.0) * 0.9;
+		// De petites étoiles qui filent vers le fond.
+		vec2 g = vec2(a * 3.0, lr * 5.0 + T * 1.4);
+		vec2 f = fract(g) - 0.5;
+		float etoile = step(0.9, hasard(floor(g))) * exp(-dot(f, f) * 90.0);
+		v += vec3(0.85, 0.9, 1.0) * etoile * smoothstep(0.05, 0.6, r) * 0.8;
+		col = mix(col, v, dedans);
+	}
 
-	ALBEDO = teinte;
-	// Hors du disque (et de ses flammes), on ne dessine rien.
-	ALPHA = 1.0 - smoothstep(limite - 0.1, limite + 0.03, rayon);
+	// Le bord brûlant, presque blanc, qui scintille.
+	float scintille = 0.75 + 0.25 * bruit(dv * 8.0 + vec2(T * 3.0, -T * 2.0));
+	col += mix(c1r, vec3(1.0), 0.55)
+			* (exp(-abs(d) * 160.0) + 0.5 * exp(-abs(d) * 45.0)) * 1.6 * scintille
+			* (1.0 + sursaut * 1.5) * smoothstep(0.0, 0.05, O);
+
+	// L'éclair de l'ouverture.
+	col += vec3(1.0) * eclair * (exp(-abs(q.x) * 60.0) * smoothstep(hh + 0.12, 0.0, abs(q.y))
+			+ 0.35 * exp(-length(q) * 5.0));
+
+	// On adoucit les couleurs trop fortes (comme une pellicule).
+	col = vec3(1.0) - exp(-col * 1.25);
+	// Des couleurs « vues » à la lumière réelle (sinon tout paraît délavé).
+	col = pow(col, vec3(2.2)) * intensite;
+
+	// Rien ne doit toucher les bords du carré.
+	vec2 bord_du_carre = abs(UV * 2.0 - 1.0);
+	float fondu = (1.0 - smoothstep(0.75, 1.0, bord_du_carre.x)) * (1.0 - smoothstep(0.75, 1.0, bord_du_carre.y));
+	col *= mix(fondu, 1.0, dedans);
+
+	// L'air qui ondule juste autour du bord : on montre le décor un peu décalé.
+	float ondule = exp(-max(d, 0.0) * 22.0) * (1.0 - dedans) * ouvert * distorsion * fondu;
+	vec2 decalage = (vec2(bruit(q * 18.0 + T * 1.5), bruit(q * 18.0 - T * 1.3)) - 0.5) * 0.03 * ondule;
+	vec3 decor = textureLod(ecran, SCREEN_UV + decalage, 0.0).rgb;
+
+	ALBEDO = col + decor * ondule;
+	ALPHA = clamp(max(dedans, ondule), 0.0, 1.0);
 }

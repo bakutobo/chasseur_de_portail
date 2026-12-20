@@ -12,7 +12,7 @@ script = ExtResource("1_script")
 
 [node name="Visuel" parent="." instance=ExtResource("2_portail")]
 rayon = 1.5
-couleur = Color(0.25, 0.6, 1, 1)
+couleur = Color(0.372549, 0.784314, 1, 1)
 
 [node name="Detection" type="Area3D" parent="."]
 collision_layer = 64
@@ -23,7 +23,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 shape = SubResource("Cylindre_detection")
 
 [node name="Etiquette" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 0)
 pixel_size = 0.005
 billboard = 1
 text = "Portail"
