@@ -91,6 +91,10 @@ func _ready() -> void:
 	# (poussière, onde) : Godot prépare ses dessins à l'avance, et la
 	# cinématique ne saccade pas quand ils apparaissent.
 	_chateau = get_parent() as Chateau
+	_prechauffer.call_deferred()
+
+
+func _prechauffer() -> void:
 	_souffle_de_poussiere(Vector3(0, -60, 0))
 	OndeAuSol.lancer(_chateau, Vector3(0, -60, 0), COULEUR_NEANT, 1.0, 0.2)
 

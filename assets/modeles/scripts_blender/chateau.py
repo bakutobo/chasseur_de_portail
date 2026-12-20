@@ -870,6 +870,7 @@ def la_porte():
         torche_murale(cote * 3.6, -4.15, 3.6, (0, -1))
     # Le passage sous la porte : un plafond, la herse levée.
     plafond(-3, 3, -4, 0, 7.5, "PierreSombre")
+    sol(-3.2, 3.2, -4.2, 0.2, 0.0, "Dalles")
     herse(0, -3.2, 6.0, 6.0, 1.6)
     # Les tours d'angle, rondes, aux toits effondrés.
     for cote in (-1, 1):
@@ -951,7 +952,7 @@ def la_cour():
 
 def le_hall():
     lieu("Hall")
-    sol(-13, 13, 32, 62, 0.0, "Dalles")
+    sol(-13, 13, 30.5, 62, 0.0, "Dalles")
     # Les murs du donjon, épais, avec de hautes fenêtres.
     fenetres = [(y - 32, 2.0, 5.5, True) for y in (40, 48, 56)]
     for cote in (-1, 1):
@@ -1019,7 +1020,7 @@ def le_hall():
 
 def la_galerie():
     lieu("Galerie")
-    sol(-7, 7, 68, 94, 6.4, "Dalles", 1.0)
+    sol(-7, 7, 66.5, 95.8, 6.4, "Dalles", 1.0)
     plafond(-8.5, 8.5, 66, 95, 16.0, "PierreMur")
     for y in range(70, 95, 6):
         boite((0, y, 15.7), (14, 0.6, 0.7), "PierreSombre", biseau=0.04)   # les arcs du plafond
@@ -1084,7 +1085,7 @@ def la_tour():
         rz = math.degrees(a) + 90
         largeur = math.tau * (r_ext + 0.9) / segments + 0.05
         trous = []
-        if abs(math.degrees(a) + 90) < 10:          # la porte du haut, au sud
+        if abs(math.degrees(a) - 270) < 10:         # la porte du haut, au sud
             trous.append((z_haut, z_haut + 4.2))
         if abs(math.degrees(a) - 90) < 10:          # la porte du bas, au nord
             trous.append((z_bas, z_bas + 4.0))
@@ -1148,7 +1149,7 @@ def _helice_solide(cx, cy, r1, r2, a1, a2, z1, z2, pas=64):
 def la_crypte():
     lieu("Crypte")
     z = -3.0
-    sol(-10, 10, 104.6, 128, z, "Dalles", 1.0)
+    sol(-10, 10, 104.6, 128.8, z, "Dalles", 1.0)
     plafond(-10, 10, 104, 128.5, 2.6, "PierreSombre")
     for y in range(106, 128, 4):
         boite((0, y, 2.2), (18, 0.8, 0.9), "PierreMur", biseau=0.05)   # les arcs doubleaux
