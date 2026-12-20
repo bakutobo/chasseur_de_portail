@@ -20,3 +20,4 @@ func _ready() -> void:
 		add_child(objet)
 		objet.global_transform = (modele as Node3D).global_transform
 	modeles.queue_free()
+	ObjetPhysique.prechauffer(self)

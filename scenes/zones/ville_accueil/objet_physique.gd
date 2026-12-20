@@ -37,6 +37,11 @@ const COULEUR_POUSSIERE: Color = Color(0.62, 0.55, 0.45, 0.4)
 
 var sorte: String = "pot"
 var _morceaux: Array[MeshInstance3D] = []
+# La forme de chaque morceau, calculée au chargement (la calculer au moment du
+# coup figeait le jeu près d'une demi-seconde).
+var _formes_des_morceaux: Array[Shape3D] = []
+# La poussière : une seule matière, partagée et préparée au chargement.
+static var _poussiere: Array = []
 var _est_casse: bool = false
 
 
@@ -68,6 +73,7 @@ static func depuis(modele: Node3D) -> ObjetPhysique:
 		morceau.get_parent().remove_child(morceau)
 		morceau.visible = false
 		objet.add_child(morceau)
+		objet._formes_des_morceaux.append(morceau.mesh.create_convex_shape(true, true))
 	var evite: NavigationObstacle3D = NavigationObstacle3D.new()
 	evite.radius = dessin.get_aabb().size.length() * 0.35
 	evite.avoidance_enabled = true
@@ -89,13 +95,14 @@ func casser(direction: Vector3) -> void:
 	if fiche.get("son", "") != "":
 		Sons.jouer(fiche["son"], global_position)
 	_souffle_de_poussiere()
-	for morceau: MeshInstance3D in _morceaux:
+	for numero: int in _morceaux.size():
+		var morceau: MeshInstance3D = _morceaux[numero]
 		var corps: RigidBody3D = RigidBody3D.new()
 		corps.mass = maxf(0.5, mass / _morceaux.size())
 		corps.collision_layer = COUCHE
 		corps.collision_mask = 1 | (1 << 11)
 		var forme: CollisionShape3D = CollisionShape3D.new()
-		forme.shape = morceau.mesh.create_convex_shape(true, true)
+		forme.shape = _formes_des_morceaux[numero]
 		corps.add_child(forme)
 		var dessin: MeshInstance3D = MeshInstance3D.new()
 		dessin.mesh = morceau.mesh
@@ -121,13 +128,42 @@ func _faire_disparaitre(corps: RigidBody3D) -> void:
 	fin.tween_callback(corps.queue_free)
 
 
+## Prépare la poussière une fois (au chargement de la ville), et la montre
+## une fois sous le sol : Godot compile ses dessins à ce moment-là, et pas au
+## premier objet cassé.
+static func prechauffer(parent: Node3D) -> void:
+	if _poussiere.is_empty():
+		_poussiere = _fabriquer_la_poussiere()
+	var essai: GPUParticles3D = _nuage()
+	parent.add_child(essai)
+	essai.position = Vector3(0.0, -50.0, 0.0)
+	essai.emitting = true
+	essai.finished.connect(essai.queue_free)
+
+
 # Un petit nuage de poussière qui retombe vite (pas d'effet de dessin animé).
 func _souffle_de_poussiere() -> void:
+	var nuage: GPUParticles3D = _nuage()
+	get_parent().add_child(nuage)
+	nuage.global_position = global_position + Vector3.UP * 0.4
+	nuage.emitting = true
+	nuage.finished.connect(nuage.queue_free)
+
+
+static func _nuage() -> GPUParticles3D:
+	if _poussiere.is_empty():
+		_poussiere = _fabriquer_la_poussiere()
 	var nuage: GPUParticles3D = GPUParticles3D.new()
 	nuage.amount = 24
 	nuage.lifetime = 1.0
 	nuage.one_shot = true
 	nuage.explosiveness = 0.9
+	nuage.process_material = _poussiere[0]
+	nuage.draw_pass_1 = _poussiere[1]
+	return nuage
+
+
+static func _fabriquer_la_poussiere() -> Array:
 	var processus: ParticleProcessMaterial = ParticleProcessMaterial.new()
 	processus.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	processus.emission_sphere_radius = 0.25
@@ -145,7 +181,6 @@ func _souffle_de_poussiere() -> void:
 	rampe.gradient.set_color(0, COULEUR_POUSSIERE)
 	rampe.gradient.set_color(1, Color(COULEUR_POUSSIERE, 0.0))
 	processus.color_ramp = rampe
-	nuage.process_material = processus
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE * 0.35
 	var matiere: StandardMaterial3D = StandardMaterial3D.new()
@@ -154,8 +189,4 @@ func _souffle_de_poussiere() -> void:
 	matiere.vertex_color_use_as_albedo = true
 	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	quad.material = matiere
-	nuage.draw_pass_1 = quad
-	get_parent().add_child(nuage)
-	nuage.global_position = global_position + Vector3.UP * 0.4
-	nuage.emitting = true
-	nuage.finished.connect(nuage.queue_free)
+	return [processus, quad]
