@@ -1,0 +1,12 @@
+Textures du château, téléchargées le 20 décembre 2026 sur Poly Haven (https://polyhaven.com),
+en 2K, format JPG (couleur, relief OpenGL « nor_gl », rugosité).
+Licence : CC0 (domaine public), utilisables librement, même dans un jeu vendu, sans citer l'auteur.
+https://polyhaven.com/license
+
+pierre_mur_*.jpg : « castle_wall_slates », https://polyhaven.com/a/castle_wall_slates
+dalles_sol_*.jpg : « monastery_stone_floor », https://polyhaven.com/a/monastery_stone_floor
+pierre_brute_*.jpg : « dark_rock », https://polyhaven.com/a/dark_rock
+bois_*.jpg : « medieval_wood », https://polyhaven.com/a/medieval_wood
+fer_*.jpg : « rusty_metal_04 », https://polyhaven.com/a/rusty_metal_04
+tissu_*.jpg : « rough_linen », https://polyhaven.com/a/rough_linen
+terre_herbe_*.jpg : « brown_mud_leaves_01 », https://polyhaven.com/a/brown_mud_leaves_01
