@@ -1,7 +1,7 @@
 shader_type spatial;
 // L'onde qui court sur le sol quand un portail surgit : un anneau de lumière
 // qui s'agrandit et s'éteint. Posé sur un carré à plat ; `progres` va de 0 à 1.
-render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled, fog_disabled;
 
 uniform vec4 couleur : source_color = vec4(0.373, 0.784, 1.0, 1.0);
 uniform float progres = 0.0;
