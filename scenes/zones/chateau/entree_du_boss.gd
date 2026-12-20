@@ -1,28 +1,33 @@
 extends Node3D
 class_name EntreeDuBoss
-## EntreeDuBoss : la cinématique de la salle du trône (environ 15 secondes).
+## EntreeDuBoss : la cinématique de la salle du trône (environ 17 secondes).
 ##
-## Elle part quand le héros entre dans la salle (`Chateau` appelle `lancer`).
-## La caméra du jeu est remplacée par une caméra de cinéma, les bandes
-## noires entrent, et tout se déroule tout seul, plan par plan :
+## Le Chevalier du Néant est DÉJÀ là quand on entre : assis sur son trône,
+## dans l'ombre, la pointe de son épée plantée entre ses pieds, les mains sur
+## le pommeau (`installer_le_boss`, dès le chargement du château). Pas de
+## portail : c'est le maître des lieux.
+##
+## Quand le héros passe la porte (`Chateau` appelle `lancer`), il s'arrête net,
+## la caméra de cinéma prend la main, les bandes noires entrent, et tout se
+## déroule plan par plan :
 ##
 ##   1. LES PORTES     les deux battants claquent derrière le héros ;
 ##   2. L'ALLÉE        la caméra glisse vers le trône ; les torches
 ##                     s'éteignent une à une, puis les braseros : le noir ;
-##   3. LE TRÔNE       le trône est vide ; l'air se déchire au-dessus de lui
-##                     (un portail violet du Néant) ;
-##   4. LA DESCENTE    le Chevalier du Néant descend lentement de la faille,
-##                     sa cape flotte ;
-##   5. L'ÉPÉE         il plante son épée : une onde de choc court sur les
-##                     dalles et rallume les braseros, en violet ;
+##   3. LES YEUX       gros plan sur le heaume : ses yeux s'allument, violets ;
+##   4. IL SE LÈVE     lentement ; il arrache son épée du sol : une onde de
+##                     choc court sur les dalles et rallume les braseros en
+##                     violet ;
+##   5. IL DESCEND     les marches de l'estrade, droit, sans se presser ;
 ##   6. LA PHRASE      gros plan, il parle (sous-titre, et sa voix si le
 ##                     fichier existe) ;
 ##   7. LE NOM         il rugit, son nom s'affiche en grand ; la musique du
 ##                     boss démarre et le combat commence.
 ##
 ## Le déroulé est une RECETTE, dans `_jouer_la_recette()` : chaque ligne
-## attend, puis fait quelque chose. On peut changer l'ordre ou les durées sans
-## toucher au reste. Les plans de caméra sont dans PLANS.
+## attend, puis fait quelque chose. Les plans de caméra sont dans PLANS.
+## Les gestes du boss (`assis`, `se_lever`, `marche_lente`) viennent de
+## `assets/modeles/scripts_blender/tenue_du_boss.py`.
 ##
 ## On peut passer la cinématique (Espace, ou Échap) dès la deuxième fois.
 ## La voix : `assets/sons/voix/boss_entree.mp3` (ou .ogg, .wav), jouée si le
@@ -32,7 +37,6 @@ class_name EntreeDuBoss
 signal boss_vaincu
 
 const BOSS: PackedScene = preload("res://scenes/ennemis/chevalier_neant/chevalier_neant.tscn")
-const PORTAIL: PackedScene = preload("res://scenes/effets/portail/portail.tscn")
 
 const NOM_DU_BOSS: String = "Le Chevalier du Néant"
 const TITRE_DU_BOSS: String = "Seigneur du château abandonné"
@@ -42,30 +46,44 @@ const COULEUR_NEANT: Color = Color("9b4dff")
 
 ## Où est le héros pendant la scène, et vers où il regarde.
 const PLACE_DU_HEROS: Vector3 = Vector3(0.0, 0.0, -148.5)
-## La porte (pour la collision qui la ferme) et la faille au-dessus du trône.
+## La porte (pour la collision qui la ferme).
 const CENTRE_DE_LA_PORTE: Vector3 = Vector3(0.0, 4.3, -143.3)
 const TAILLE_DE_LA_PORTE: Vector3 = Vector3(7.6, 8.6, 0.6)
-const RAYON_DE_LA_FAILLE: float = 2.6
 const DUREE_CLAQUEMENT: float = 0.3
-## Le boss descend de la faille jusqu'au sol en tant de secondes.
-const DUREE_DESCENTE: float = 2.4
-const HAUTEUR_DU_BOSS_SOUS_LA_FAILLE: float = 2.2
-## L'onde de choc quand il plante son épée.
+## Le boss assis : son bassin est posé sur le siège du trône (repère `Trone`,
+## au pied du trône ; le siège est à 1 m au-dessus).
+const HAUTEUR_DU_SIEGE: float = 1.0
+const BASSIN_AU_DESSUS_DU_SIEGE: float = 0.3
+const BASSIN_DEVANT_LE_DOSSIER: float = 0.15
+## Les yeux : par rapport à l'os de la tête, vers l'avant et vers le haut (m).
+const YEUX_DEVANT: float = 0.27
+const YEUX_AU_DESSUS: float = 0.1
+## Là où il s'arrête, au pied de l'estrade, et le temps qu'il met à y aller.
+const BOSS_EN_BAS: Vector3 = Vector3(0.0, 0.0, -173.5)
+const DUREE_SE_LEVER: float = 2.4
+const MOMENT_ARRACHE: float = 1.5        # dans `se_lever`, l'épée quitte le sol
+const DUREE_DESCENTE: float = 3.4
+## Les yeux qui s'allument.
+const FORCE_DES_YEUX: float = 3.0
+## Une lumière froide tombe sur le trône : on devine sa silhouette dans l'ombre.
+const COULEUR_DU_TRONE: Color = Color(0.55, 0.65, 1.0)
+const FORCE_DU_TRONE: float = 7.0
+## L'onde de choc quand il arrache son épée du sol.
 const RAYON_ONDE: float = 30.0
 const DUREE_ONDE: float = 1.4
 const VITESSE_DU_RALLUMAGE: float = 0.035   # secondes par mètre depuis le boss
-const LUMIERE_AMBIANTE_DANS_LE_NOIR: float = 0.18
+const LUMIERE_AMBIANTE_DANS_LE_NOIR: float = 0.22
 
 ## Les plans : [départ caméra, arrivée caméra, regard au départ, regard à l'arrivée].
 ## Un regard `null` : la caméra suit le boss.
 var PLANS: Dictionary = {
 	"portes": [Vector3(3.2, 1.5, -152.0), Vector3(2.5, 1.7, -150.6), Vector3(0, 3.4, -143.5), Vector3(0, 3.4, -143.5)],
-	"allee": [Vector3(0, 0.6, -147.5), Vector3(0, 2.1, -158.5), Vector3(0, 3.2, -183), Vector3(0, 3.8, -183)],
-	"trone": [Vector3(-6.5, 1.4, -161.0), Vector3(-5.0, 2.2, -164.5), Vector3(0, 3.6, -182), Vector3(0, 5.8, -182)],
-	"descente": [Vector3(3.0, 0.4, -159.5), Vector3(2.4, 0.5, -160.5), null, null],
-	"epee": [Vector3(0.2, 2.2, -162.0), Vector3(0.0, 2.0, -163.0), Vector3(0, 1.8, -170), Vector3(0, 1.6, -170)],
-	"phrase": [Vector3(1.6, 2.9, -165.0), Vector3(1.3, 3.0, -165.6), Vector3(-0.3, 2.6, -170), Vector3(-0.3, 2.7, -170)],
-	"nom": [Vector3(0.0, 2.8, -163.0), Vector3(0.0, 4.6, -154.0), Vector3(0, 2.8, -170), Vector3(0, 2.6, -170)],
+	"allee": [Vector3(0, 0.7, -147.5), Vector3(0, 2.0, -160.0), Vector3(0, 3.0, -183), Vector3(0, 3.3, -183)],
+	"yeux": [Vector3(1.1, 3.9, -178.6), Vector3(0.85, 4.0, -179.3), Vector3(0, 4.1, -183.0), Vector3(0, 4.15, -183.0)],
+	"lever": [Vector3(-3.6, 1.7, -175.2), Vector3(-3.0, 2.0, -176.6), null, null],
+	"descente": [Vector3(2.4, 0.7, -169.8), Vector3(2.0, 0.8, -170.6), null, null],
+	"phrase": [Vector3(1.9, 2.9, -167.6), Vector3(1.6, 3.0, -168.3), Vector3(-0.2, 2.8, -173.5), Vector3(-0.2, 2.85, -173.5)],
+	"nom": [Vector3(0.0, 2.6, -166.5), Vector3(0.0, 4.4, -157.5), Vector3(0, 2.7, -173.5), Vector3(0, 2.5, -173.5)],
 }
 
 var est_en_cours: bool = false
@@ -73,10 +91,10 @@ var est_en_cours: bool = false
 var _chateau: Chateau = null
 var _heros: Heros = null
 var _boss: Boss = null
+var _yeux: OmniLight3D = null
+var _lueur_des_yeux: MeshInstance3D = null
 var _camera: Camera3D = null
 var _cinematique: Cinematique = null
-var _faille: Portail = null
-var _lueur_faille: OmniLight3D = null
 var _recette: Tween = null
 var _plan_en_cours: Tween = null
 var _porte_fermee: StaticBody3D = null
@@ -85,26 +103,53 @@ var _peut_passer: bool = false
 var _interface: Node = null
 
 
-## Lance la cinématique. `chateau` : la zone (elle connaît les feux).
 func _ready() -> void:
-	# On fabrique une fois, tout de suite, ce qui servira pendant la scène
-	# (poussière, onde) : Godot prépare ses dessins à l'avance, et la
-	# cinématique ne saccade pas quand ils apparaissent.
 	_chateau = get_parent() as Chateau
 	_prechauffer.call_deferred()
+	installer_le_boss.call_deferred()
 
 
+# On fabrique une fois, tout de suite, ce qui servira pendant la scène
+# (poussière, onde) : Godot prépare ses dessins à l'avance, et la cinématique
+# ne saccade pas quand ils apparaissent.
 func _prechauffer() -> void:
 	_souffle_de_poussiere(Vector3(0, -60, 0))
 	OndeAuSol.lancer(_chateau, Vector3(0, -60, 0), COULEUR_NEANT, 1.0, 0.2)
 
 
+## Le boss attend sur son trône, immobile, intouchable, les yeux éteints.
+func installer_le_boss() -> void:
+	var trone: Node3D = _repere("Trone")
+	_boss = BOSS.instantiate() as Boss
+	_chateau.add_child(_boss)
+	_boss.global_position = trone.global_position
+	_boss.rotation.y = PI            # il regarde vers la porte (+Z)
+	_boss.attendre_en_coulisse()
+	_boss.set_physics_process(false) # pas de gravité : il est assis
+	(_boss.get_node("Collision") as CollisionShape3D).disabled = true
+	_boss.jouer_un_geste(&"assis")
+	_boss.mort.connect(_on_boss_mort)
+	# On attend que le geste « assis » soit posé, puis on cale son bassin sur
+	# le siège et on place ses yeux dans la fente du heaume.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var squelette: Skeleton3D = _boss.find_children("*", "Skeleton3D", true, false)[0]
+	var bassin: Vector3 = squelette.global_transform * squelette.get_bone_global_pose(
+			squelette.find_bone("DEF-hips")).origin
+	var voulu: Vector3 = trone.global_position + Vector3(0.0, HAUTEUR_DU_SIEGE + BASSIN_AU_DESSUS_DU_SIEGE,
+			BASSIN_DEVANT_LE_DOSSIER)
+	_boss.global_position += voulu - bassin
+	_fabriquer_les_yeux(squelette)
+	_eclairer_le_trone(trone)
+
+
+## Lance la cinématique. `chateau` : la zone (elle connaît les feux).
 func lancer(heros: Heros, chateau: Chateau) -> void:
 	_heros = heros
 	_chateau = chateau
 	est_en_cours = true
 	_peut_passer = Partie.cinematique_du_boss_vue
-	_heros.commencer_cinematique()
+	_heros.commencer_cinematique()        # il s'arrête net
 	_heros.teleporter(PLACE_DU_HEROS, Vector3.FORWARD)
 	_cacher_l_interface(true)
 	Sons.jouer_musique("")
@@ -135,7 +180,7 @@ func _process(_delta: float) -> void:
 	if not est_en_cours or _camera == null:
 		return
 	if _regard == null and is_instance_valid(_boss):
-		_viser(_boss.global_position + Vector3.UP * 2.2)
+		_viser(_boss.global_position + Vector3.UP * 2.4)
 	if _peut_passer and (Input.is_action_just_pressed(&"sauter") or Input.is_action_just_pressed(&"ui_cancel")):
 		_passer()
 
@@ -150,24 +195,24 @@ func _jouer_la_recette() -> void:
 	r.tween_interval(0.25)
 	r.tween_callback(_claquer_les_portes)
 	r.tween_interval(1.15)
-	# 2. L'allée : les feux meurent un à un.
-	r.tween_callback(_filmer.bind("allee", 3.0))
+	# 2. L'allée : les feux meurent un à un ; au fond, une silhouette assise.
+	r.tween_callback(_filmer.bind("allee", 3.2))
 	r.tween_interval(0.2)
 	r.tween_callback(_eteindre_les_feux)
-	r.tween_interval(2.8)
-	# 3. Le trône vide ; l'air se déchire au-dessus.
-	r.tween_callback(_filmer.bind("trone", 2.2))
-	r.tween_interval(0.25)
-	r.tween_callback(_ouvrir_la_faille)
-	r.tween_interval(1.95)
-	# 4. Il descend.
-	r.tween_callback(_filmer.bind("descente", 2.6))
-	r.tween_callback(_faire_descendre_le_boss)
-	r.tween_interval(2.6)
-	# 5. Il plante son épée : l'onde, les braseros violets.
-	r.tween_callback(_filmer.bind("epee", 1.4))
-	r.tween_callback(_planter_l_epee)
-	r.tween_interval(1.4)
+	r.tween_interval(3.0)
+	# 3. Ses yeux s'allument.
+	r.tween_callback(_filmer.bind("yeux", 2.0))
+	r.tween_interval(0.7)
+	r.tween_callback(_allumer_les_yeux)
+	r.tween_interval(1.3)
+	# 4. Il se lève et arrache son épée du sol.
+	r.tween_callback(_filmer.bind("lever", DUREE_SE_LEVER + 0.4))
+	r.tween_callback(_se_lever)
+	r.tween_interval(DUREE_SE_LEVER + 0.4)
+	# 5. Il descend les marches.
+	r.tween_callback(_filmer.bind("descente", DUREE_DESCENTE))
+	r.tween_callback(_descendre)
+	r.tween_interval(DUREE_DESCENTE)
 	# 6. Il parle.
 	r.tween_callback(_filmer.bind("phrase", 2.6))
 	r.tween_callback(_dire_la_phrase)
@@ -196,10 +241,8 @@ func _claquer_les_portes() -> void:
 
 
 func _eteindre_les_feux() -> void:
-	var feux: Array[Flamme] = []
-	feux.append_array(_chateau.torches_du_trone)
 	var delai: float = 0.0
-	for feu: Flamme in feux:
+	for feu: Flamme in _chateau.torches_du_trone:
 		_plus_tard(delai, func() -> void:
 			feu.eteindre(0.25)
 			Sons.jouer("torche_eteinte", feu.global_position, -3.0))
@@ -218,73 +261,52 @@ func _eteindre_les_feux() -> void:
 		create_tween().tween_property(lueur, "light_energy", 0.4, delai)
 
 
-func _ouvrir_la_faille() -> void:
-	var trone: Node3D = _repere("Faille")
-	_faille = PORTAIL.instantiate() as Portail
-	_faille.est_ouvert = false
-	_faille.couleur = COULEUR_NEANT
-	_faille.rayon = RAYON_DE_LA_FAILLE
-	_faille.force_lumiere = 7.0
-	_faille.portee_lumiere = 6.0
-	_chateau.add_child(_faille)
-	_faille.global_position = trone.global_position - Vector3.UP * RAYON_DE_LA_FAILLE * Portail.HAUTEUR_PAR_RAYON
-	_faille.surgir()
+func _allumer_les_yeux() -> void:
+	Sons.jouer("feu_violet", _boss.global_position + Vector3.UP * 3.0)
 	Sons.jouer("grondement")
-	Rythme.secouer(0.35)
-	_lueur_faille = OmniLight3D.new()
-	_lueur_faille.light_color = COULEUR_NEANT
-	_lueur_faille.omni_range = 22.0
-	_lueur_faille.light_energy = 0.0
-	_lueur_faille.shadow_enabled = true
-	_lueur_faille.light_volumetric_fog_energy = 3.0
-	_chateau.add_child(_lueur_faille)
-	_lueur_faille.global_position = trone.global_position + Vector3(0, 0, 1.5)
-	create_tween().tween_property(_lueur_faille, "light_energy", 5.0, 1.2)
+	var anime: Tween = create_tween().set_parallel()
+	anime.tween_property(_yeux, "light_energy", FORCE_DES_YEUX, 0.35).set_trans(Tween.TRANS_EXPO)
+	anime.tween_property(_lueur_des_yeux, "transparency", 0.0, 0.35)
 
 
-func _faire_descendre_le_boss() -> void:
-	var faille: Node3D = _repere("Faille")
-	var sol: Node3D = _repere("BossSol")
-	_boss = BOSS.instantiate() as Boss
-	_chateau.add_child(_boss)
-	_boss.global_position = faille.global_position - Vector3.UP * HAUTEUR_DU_BOSS_SOUS_LA_FAILLE
-	_boss.rotation.y = PI            # il regarde vers la porte (+Z)
-	_boss.attendre_en_coulisse()
-	_boss.set_physics_process(false) # pas de gravité : c'est nous qui le posons
-	_boss.mort.connect(_on_boss_mort)
-	_faille.pulser()
+func _se_lever() -> void:
+	_boss.jouer_un_geste(&"se_lever", DUREE_SE_LEVER)
+	# Il glisse un peu en avant en quittant le siège.
+	create_tween().tween_property(_boss, "global_position",
+			_boss.global_position + Vector3(0, 0, 0.6), DUREE_SE_LEVER).set_trans(Tween.TRANS_SINE)
+	_plus_tard(MOMENT_ARRACHE, _arracher_l_epee)
+
+
+# L'épée quitte le sol : l'onde rallume les braseros en violet, du plus
+# proche au plus loin, et les cristaux du Néant s'embrasent.
+func _arracher_l_epee() -> void:
+	var sol: Vector3 = _repere("Trone").global_position + Vector3(0, 0, 1.4)
+	OndeAuSol.lancer(_chateau, sol, COULEUR_NEANT, RAYON_ONDE, DUREE_ONDE)
+	Sons.jouer("onde_neant")
+	Sons.jouer("impact_lourd", sol)
+	Rythme.secouer(0.9)
+	_cinematique.eclair(Color(COULEUR_NEANT, 0.3), 0.5)
+	_souffle_de_poussiere(sol)
+	for feu: Flamme in _chateau.braseros_du_trone:
+		var distance: float = feu.global_position.distance_to(sol)
+		_plus_tard(distance * VITESSE_DU_RALLUMAGE, func() -> void:
+			feu.rallumer(COULEUR_NEANT, 0.3)
+			Sons.jouer("feu_violet", feu.global_position))
+	for lueur: OmniLight3D in _chateau.cristaux_du_trone:
+		var flash: Tween = create_tween()
+		flash.tween_property(lueur, "light_energy", 7.0, 0.15)
+		flash.tween_property(lueur, "light_energy", 2.2, 1.2)
+	var environnement: Environment = _environnement()
+	if environnement != null:
+		create_tween().tween_property(environnement, "ambient_light_energy", 0.32, 1.0)
+
+
+# Il descend de l'estrade, droit, d'un pas lent, jusqu'au pied des marches.
+func _descendre() -> void:
+	_boss.jouer_un_geste(&"marche_lente")
 	var descente: Tween = create_tween()
-	descente.tween_property(_boss, "global_position", sol.global_position, DUREE_DESCENTE) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_plus_tard(DUREE_DESCENTE - 0.3, func() -> void:
-		if is_instance_valid(_faille):
-			_faille.fermer()
-		create_tween().tween_property(_lueur_faille, "light_energy", 0.0, 0.8))
-
-
-func _planter_l_epee() -> void:
-	_boss.jouer_un_geste(&"attaque", 1.0)
-	_plus_tard(0.42, func() -> void:
-		var sol: Vector3 = _boss.global_position
-		OndeAuSol.lancer(_chateau, sol, COULEUR_NEANT, RAYON_ONDE, DUREE_ONDE)
-		Sons.jouer("onde_neant")
-		Sons.jouer("impact_lourd", sol)
-		Rythme.secouer(0.9)
-		_cinematique.eclair(Color(COULEUR_NEANT, 0.35), 0.5)
-		_souffle_de_poussiere(sol)
-		# L'onde rallume les braseros en violet, du plus proche au plus loin.
-		for feu: Flamme in _chateau.braseros_du_trone:
-			var distance: float = feu.global_position.distance_to(sol)
-			_plus_tard(distance * VITESSE_DU_RALLUMAGE, func() -> void:
-				feu.rallumer(COULEUR_NEANT, 0.3)
-				Sons.jouer("feu_violet", feu.global_position))
-		for lueur: OmniLight3D in _chateau.cristaux_du_trone:
-			var flash: Tween = create_tween()
-			flash.tween_property(lueur, "light_energy", 7.0, 0.15)
-			flash.tween_property(lueur, "light_energy", 2.2, 1.2)
-		var environnement: Environment = _environnement()
-		if environnement != null:
-			create_tween().tween_property(environnement, "ambient_light_energy", 0.32, 1.0))
+	descente.tween_property(_boss, "global_position", BOSS_EN_BAS, DUREE_DESCENTE)
+	descente.tween_callback(_boss.jouer_un_geste.bind(&"repos"))
 
 
 func _dire_la_phrase() -> void:
@@ -316,6 +338,7 @@ func _finir() -> void:
 	var camera_du_heros: Camera3D = _heros.find_children("*", "Camera3D", true, false)[0]
 	camera_du_heros.make_current()
 	_heros.finir_cinematique()
+	(_boss.get_node("Collision") as CollisionShape3D).disabled = false
 	_boss.set_physics_process(true)
 	_boss.commencer_le_combat()
 
@@ -334,13 +357,10 @@ func _passer() -> void:
 		feu.eteindre(0.05)
 	for feu: Flamme in _chateau.braseros_du_trone:
 		feu.rallumer(COULEUR_NEANT, 0.2)
-	if is_instance_valid(_faille):
-		_faille.queue_free()
-	if is_instance_valid(_lueur_faille):
-		_lueur_faille.queue_free()
-	if not is_instance_valid(_boss):
-		_faire_descendre_le_boss()
-	_boss.global_position = _repere("BossSol").global_position
+	_yeux.light_energy = FORCE_DES_YEUX
+	_lueur_des_yeux.transparency = 0.0
+	_boss.global_position = BOSS_EN_BAS
+	_boss.jouer_un_geste(&"repos")
 	var environnement: Environment = _environnement()
 	if environnement != null:
 		environnement.ambient_light_energy = 0.32
@@ -349,6 +369,57 @@ func _passer() -> void:
 	_recette = create_tween()
 	_recette.tween_interval(1.4)
 	_recette.tween_callback(_finir)
+
+
+# Deux yeux violets dans la fente du heaume : une petite lueur collée à l'os
+# de la tête, et une lumière qui éclaire un peu le heaume. Éteints au départ.
+func _fabriquer_les_yeux(squelette: Skeleton3D) -> void:
+	var attache := BoneAttachment3D.new()
+	attache.bone_name = "DEF-head"
+	squelette.add_child(attache)
+	# La fente du heaume, dans le monde, puis dans le repère de l'os.
+	var tete: Transform3D = squelette.global_transform * squelette.get_bone_global_pose(
+			squelette.find_bone("DEF-head"))
+	var devant: Vector3 = _boss.global_transform.basis.z.normalized()   # il regarde vers +Z
+	var fente: Vector3 = tete.origin + devant * YEUX_DEVANT + Vector3.UP * YEUX_AU_DESSUS
+	var dans_l_os: Vector3 = tete.affine_inverse() * fente
+	_yeux = OmniLight3D.new()
+	_yeux.light_color = COULEUR_NEANT
+	_yeux.light_energy = 0.0
+	_yeux.omni_range = 2.5
+	_yeux.position = dans_l_os
+	attache.add_child(_yeux)
+	_lueur_des_yeux = MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.3, 0.1)
+	var matiere := StandardMaterial3D.new()
+	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matiere.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	matiere.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matiere.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	matiere.albedo_color = COULEUR_NEANT.lightened(0.4)
+	matiere.albedo_texture = Flamme._texture_de_tache()
+	quad.material = matiere
+	_lueur_des_yeux.mesh = quad
+	_lueur_des_yeux.transparency = 1.0
+	_lueur_des_yeux.position = dans_l_os
+	_lueur_des_yeux.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	attache.add_child(_lueur_des_yeux)
+
+
+
+# Un projecteur froid et faible, tombé de la rosace, dessine le trône dans le noir.
+func _eclairer_le_trone(trone: Node3D) -> void:
+	var projecteur := SpotLight3D.new()
+	projecteur.light_color = COULEUR_DU_TRONE
+	projecteur.light_energy = FORCE_DU_TRONE
+	projecteur.spot_range = 16.0
+	projecteur.spot_angle = 16.0
+	projecteur.light_volumetric_fog_energy = 1.5
+	projecteur.shadow_enabled = true
+	_chateau.add_child(projecteur)
+	projecteur.global_position = trone.global_position + Vector3(0.0, 9.0, 4.5)
+	projecteur.look_at(trone.global_position + Vector3(0.0, 2.2, 0.0))
 
 
 # --- Les outils ------------------------------------------------------------

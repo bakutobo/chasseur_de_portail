@@ -106,6 +106,9 @@ def creer_materiaux():
 def ouvrir_le_pack(chemin):
     """Ouvre le pack d'animations et ne garde que le squelette et le mannequin."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # Blender en français traduirait le nom des nœuds (« BSDF guidée ») :
+    # on les veut en anglais.
+    bpy.context.preferences.view.use_translate_new_dataname = False
     bpy.ops.import_scene.gltf(filepath=chemin)
     creer_materiaux()
     squelette = bpy.data.objects["Rig"]

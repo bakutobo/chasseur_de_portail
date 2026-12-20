@@ -321,6 +321,16 @@ func reprendre() -> void:
 	_deplacement_local = Vector3.ZERO
 
 
+## Pour une cinématique : le héros s'arrête net, debout (plus de course).
+func jouer_immobile() -> void:
+	if _joueur == null:
+		return
+	etat = Etat.DEPLACEMENT
+	_deplacement_local = Vector3.ZERO
+	_joueur.play(&"Idle", FONDU_DEPLACEMENT)
+	_joueur.speed_scale = 1.0
+
+
 func jouer_repos() -> void:
 	if _joueur == null or etat == Etat.KO:
 		return

@@ -387,6 +387,8 @@ func commencer_cinematique(emporte: bool = false) -> void:
 	est_intouchable = true
 	if emporte:
 		_animation.jouer_emporte()
+	else:
+		_animation.jouer_immobile()   # il s'arrête net : plus de course sur place
 
 
 ## Pendant la cinématique : il résiste, penché en avant, à ce qui le tire.

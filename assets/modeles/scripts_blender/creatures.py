@@ -723,6 +723,10 @@ GESTES_BOSS = [
     ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
     ("mort", 1, "Death01", 0, 57),
     ("apparition", 1, "Jump_Land", 0, 28),
+    # Pour l'entrée du boss : assis sur son trône, il se lève, il descend les marches.
+    ("assis-loop", 1, "Sitting_Idle_Loop", 0, None),
+    ("se_lever", 1, "Sitting_Exit", 0, None),
+    ("marche_lente-loop", 1, "Walk_Formal_Loop", 0, None),
 ]
 
 
@@ -761,9 +765,16 @@ def principal():
 
     packs = {1: ouvrir_un_modele_de_gestes(PACK_1), 2: ouvrir_un_modele_de_gestes(PACK_2)}
     gestes_des_packs = set(bpy.data.actions)
+    copies = {}
     for nom, pack, geste, debut, fin in gestes:
-        copier_un_geste(squelette, packs[pack], geste, debut, fin, nom,
-                        sur_place=nom != "mort")
+        if fin is None:   # tout le geste du pack
+            fin = int(packs[pack][2][geste].frame_range[1])
+        copies[nom] = copier_un_geste(squelette, packs[pack], geste, debut, fin, nom,
+                                      sur_place=nom not in ("mort", "se_lever"))
+    if NOM == "chevalier_neant":
+        # Son grand espadon ne doit pas lui traverser le corps, et il se tient droit.
+        import tenue_du_boss
+        tenue_du_boss.retoucher(squelette, copies)
     # On ne garde que les gestes de la créature : les packs ont fini de servir.
     for geste in gestes_des_packs:
         bpy.data.actions.remove(geste)
