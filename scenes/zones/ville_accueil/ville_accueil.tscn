@@ -349,7 +349,7 @@ geste_sur_place = &"Idle_Talking"
 taille = 0.96
 
 [node name="Palefrenier" type="Node3D" parent="VieDeLaVille/Habitants"]
-position = Vector3(20.3, 0, -8.5)
+position = Vector3(21.1, 0, -6.1)
 rotation = Vector3(0, -1.5708, 0)
 script = ExtResource("12_habitant")
 modele = ExtResource("25_palefrenier")
