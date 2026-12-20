@@ -15,11 +15,11 @@ chasseur_de_portail/
 │   └── sons.gd            Bruitages et musique
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
-│   ├── zones/             Un sous-dossier par zone (ville_accueil, salle_test, arene_test, donjons) et portail_zone
+│   ├── zones/             Un sous-dossier par zone (ville_accueil, chateau, salle_test, arene_test, donjon_ville) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
-│   └── effets/            Traînées de coup, étincelles, onde de lame, zone de danger, chiffres et mots volants, image du portail
-├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus)
+│   └── effets/            Traînées de coup, étincelles, onde de lame, zone de danger, chiffres et mots volants, image du portail, flammes
+├── ui/                  Tout ce qui s'affiche par-dessus le jeu (barre de vie, compteur de coups, menus, bandes de cinéma)
 ├── scripts/             Les scripts qui n'appartiennent à aucune scène
 │   └── combat/            Les fiches du combat : coups, armes, zones de touche
 ├── assets/              Modèles 3D, textures, sons, musiques
@@ -60,7 +60,7 @@ Pour changer de zone depuis n'importe quel script :
 Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 ```
 
-`ville_accueil` est le bourg fortifié où l'on arrive au lancement (`Partie.ZONE_DE_DEPART`, voir la section 15). On en part par la séquence « le portail surgit », qui mène à `donjon_ville` ; le portail de sortie du donjon (`ZONE_DE_RETOUR` dans `donjon_ville.gd`) y ramène.
+`ville_accueil` est le bourg fortifié où l'on arrive au lancement (`Partie.ZONE_DE_DEPART`, voir la section 15). On en part par la séquence « le portail surgit », qui mène au `chateau` abandonné (section 16) ; le portail du retour, ouvert après le boss, y ramène.
 
 `salle_test` est la salle grise pour essayer le héros. On n'y arrive plus en jouant : pour y aller, remettre son chemin dans `Partie.ZONE_DE_DEPART` le temps d'un essai. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
 
@@ -365,7 +365,7 @@ Pas encore faits : la phase 3 (la nova), l'extraction de l'ombre du boss, la rel
 | `kit_decor.gd` | Charge les pièces `assets/modeles/decor/ville/*.glb`, avec ou sans collision. |
 | `salle_donjon.gd` | Une salle : seuil, deux barrières, deux portails, vague de créatures, soin de 15 % à la fin. |
 
-Pour régler une salle : le tableau `SALLES` en haut de `donjon_ville.gd`. Pour poser un obstacle : une ligne dans `_poser_obstacles`. On y entre par le portail « Donjon 1 » de `salle_test`.
+Pour régler une salle : le tableau `SALLES` en haut de `donjon_ville.gd`. Pour poser un obstacle : une ligne dans `_poser_obstacles`. On y entre par le portail « Donjon 1 » de `salle_test`. Depuis le 20 décembre 2026, ce n'est plus le donjon du jeu : c'est le `chateau` (section 16). `donjon_ville` reste pour les essais.
 
 **La salle du boss.** Quand le héros franchit son seuil, une barrière se ferme derrière lui, un portail s'ouvre à `EmplacementBoss` (un `Marker3D`) et le Chevalier du Néant en sort. Le boss annonce `Evenements.boss_apparu`, `boss_vie_changee` et `boss_vaincu` : la barre du boss les écoute. Trois secondes après sa mort, la barrière tombe et le portail de sortie s'ouvre (plus tard : après l'extraction de son ombre). Voir « Les boss » dans la section 10.
 
@@ -436,4 +436,63 @@ Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/s
 
 **Les sons** de la séquence (`vent`, `grondement`, `fissure`, `aspiration`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_de_la_ville`).
 
-**La ville est la zone de départ** (`Partie.ZONE_DE_DEPART`). La séquence ne se joue qu'une fois par partie : elle met `Partie.portail_de_la_ville_a_surgi` à vrai. Quand on revient du donjon, pas de tempête : `_laisser_un_portail_calme()` pose dans l'arche un `PortailZone` bleu (« Château en ruine ») vers `donjon_ville`, pour repartir quand on veut.
+**La ville est la zone de départ** (`Partie.ZONE_DE_DEPART`). La séquence ne se joue qu'une fois par partie : elle met `Partie.portail_de_la_ville_a_surgi` à vrai. Elle mène au château (`ZONE_D_ARRIVEE`). Quand on revient du château, pas de tempête : `_laisser_un_portail_calme()` pose dans l'arche un `PortailZone` bleu (« Château abandonné ») vers le château, pour repartir quand on veut.
+
+## 16. Le château abandonné et l'entrée du boss
+
+### Le déroulé
+
+`scenes/zones/chateau/` : on arrive au crépuscule au pied du château, on passe le pont-levis et la porte, puis on nettoie quatre salles avant la salle du trône. Ambiance : crépuscule froid, pierre grise, ombres bleutées, feux orange ; la seule couleur vive est le violet du Néant (`#9b4dff`).
+
+| Lieu (Godot, l'avant est −Z) | Où | Combat |
+| --- | --- | --- |
+| L'approche, le gouffre, le pont-levis | z 90 → 4 | `DepartHeros` en (0, 0, 40) |
+| La porte fortifiée | z 4 → 0 | |
+| La cour intérieure envahie (lierre, arbre mort, puits) | z 0 → −31, sol à 0 | Salle 1 |
+| Le grand hall, ses balcons, l'escalier monumental | z −31 → −66, sol à 0, palier à 6,4 | Salle 2 |
+| La galerie à l'étage (armures, fenêtres, rayons de lune) | z −66 → −95, sol à 6,4 | Salle 3 |
+| La tour et son escalier en colimaçon | autour de (0, z −100), de 6,4 à −3 | |
+| La crypte (sarcophages, crânes, premiers cristaux) | z −105 → −129, sol à −3 | Salle 4 |
+| L'escalier qui remonte, l'antichambre, la grande porte | z −129 → −142 | |
+| La salle du trône (colonnes, rosace, braseros, trône) | z −142 → −187 | Le boss |
+
+### Les fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `assets/modeles/scripts_blender/chateau.py` | Fabrique tout le décor dans Blender avec un **kit** de pièces : `mur` (avec ouvertures en arc et fenêtres), `colonne`, `pilier`, `escalier_droit`, la tour en colimaçon (`la_tour`), `balustrade`, `battant` de porte, `herse`, `creneaux_sur`, `tour_ronde`, et les objets (torches, braseros, lustres, bannières, armures, sarcophages, cristaux, lierre, toiles...). La commande est en haut du fichier. |
+| `assets/modeles/decor/chateau/chateau.glb` | Ce qui en sort : un objet `Decor_<Lieu>` par lieu, `Collisions-colonly` (sols, murs, rampes), les battants `PorteTroneG/D`, et des **repères vides** (`Torche_01`, `Brasero_03`, `Lustre_02`, `Bougies_01`, `Rayon_04`, `Cristal_05`, `Trone`, `Faille`, `BossSol`). |
+| `assets/textures/chateau/` | Les textures Poly Haven (CC0, voir `LICENCE.txt`) : couleur, relief, rugosité. |
+| `scenes/zones/chateau/chateau_matieres.gd` | `ChateauMatieres` : remplace les matières de Blender, par leur **nom** (`PierreMur`, `Dalles`, `Bois`...), par les vraies textures, posées en triplanaire à leur taille réelle (pas besoin de déplier les modèles). |
+| `scenes/zones/chateau/chateau.gd` / `.tscn` | La zone : allume les feux sur les repères, pose les rayons de lune et la poussière, fabrique les salles (tableau `SALLES`), calcule le navmesh, ouvre le portail du retour après le boss. Le ciel, la lune, le brouillard volumétrique et les nappes de brume (`FogVolume`) sont dans la scène. |
+| `scenes/zones/chateau/salle_chateau.gd` | `SalleChateau` : une salle à nettoyer. Le héros passe le seuil, les **herses** tombent, deux portails font sortir les créatures, les herses remontent à la fin et le héros récupère 15 % de ses PV. |
+| `scenes/zones/chateau/entree_du_boss.gd` | `EntreeDuBoss` : la cinématique de la salle du trône (voir plus bas). |
+| `scenes/effets/flamme/flamme.gd` | `Flamme` : un feu (torche, brasero, bougies, lustre) avec ses braises et une lumière qui vacille. `eteindre(duree)` et `rallumer(couleur, duree)`. |
+| `ui/cinematique/cinematique.gd` | `Cinematique` : les bandes noires, le sous-titre, le grand carton du nom, l'éclair de couleur. |
+
+**Ajouter une salle de combat :** une ligne dans `SALLES` (`chateau.gd`) : son nom, le seuil, les herses (centre au sol, largeur, hauteur), les deux portails, les créatures.
+
+**Ajouter des feux :** dans `chateau.py`, `torche_murale(...)`, `brasero(...)`, `lustre(...)`, `bougies(...)`. Le repère vide part avec le fichier, et `chateau.gd` allume le feu tout seul. Seuls quelques braseros font des ombres (`FEUX_AVEC_OMBRES`, et ceux de la salle du trône) : c'est coûteux.
+
+**Le navmesh** se calcule au chargement à partir de `Collisions-colonly`. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le chemin des créatures passe dans toutes les salles ; dans la tour en colimaçon il est incomplet, mais aucune créature n'y va (le héros, lui, y marche normalement).
+
+**Chiffres :** environ 110 000 triangles pour tout le château ; entre 130 et 230 images par seconde en 1280 × 720 sur la machine de développement (RTX 5070 portable).
+
+### L'entrée du boss
+
+Quand le héros entre dans la salle du trône (`SEUIL_DU_TRONE`), `EntreeDuBoss.lancer()` prend la main pendant environ 15 secondes. Une caméra de cinéma remplace celle du héros, l'interface est cachée, et la scène se déroule comme une recette (`_jouer_la_recette`) :
+
+1. **Les portes** claquent derrière le héros (les battants `PorteTroneG/D` tournent ; une collision ferme la porte).
+2. **L'allée** : les torches s'éteignent une à une, de la porte vers le trône, puis les braseros ; la lumière ambiante baisse.
+3. **Le trône** vide ; une faille violette (`Portail.surgir()`) s'ouvre au-dessus (`Faille`).
+4. **La descente** : le Chevalier du Néant descend lentement jusqu'à `BossSol`, cape au vent.
+5. **L'épée** : il la plante ; une onde de choc (`OndeAuSol`) court sur les dalles et rallume les braseros en violet, du plus proche au plus loin.
+6. **La phrase**, en gros plan : « Chaque flamme ici m'appartient. Même la tienne. » (sous-titre ; voix `assets/sons/voix/boss_entree.mp3` si le fichier existe).
+7. **Le nom** en grand (« LE CHEVALIER DU NÉANT », « Seigneur du château abandonné ») ; les bandes sortent, la musique du boss démarre, le combat commence (`Boss.commencer_le_combat()`).
+
+Les plans de caméra sont dans `PLANS` : un départ, une arrivée, un regard (`null` = la caméra suit le boss). Dès la deuxième fois (`Partie.cinematique_du_boss_vue`), on peut passer la scène avec Espace ou Échap.
+
+`boss.gd` a trois fonctions pour les cinématiques : `attendre_en_coulisse()` (intouchable, immobile), `jouer_un_geste(nom, duree)`, `commencer_le_combat()`.
+
+**La musique du boss :** `Sons.MUSIQUES_DE_BOSS` donne à chaque boss sa musique (`boss_chevalier`), jouée si le fichier `assets/musique/boss_chevalier.ogg` (ou `.mp3`) existe ; sinon, c'est la musique de combat. Les sons de la scène (`porte_claque`, `torche_eteinte`, `onde_neant`, `feu_violet`, `herse`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_du_chateau`).
+
