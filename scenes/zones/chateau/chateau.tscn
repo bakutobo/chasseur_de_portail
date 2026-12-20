@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scenes/zones/chateau/chateau.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/modeles/decor/chateau/chateau.glb" id="2_decor"]
 [ext_resource type="Script" path="res://scenes/zones/chateau/entree_du_boss.gd" id="3_boss"]
+[ext_resource type="Shader" path="res://scenes/zones/chateau/ciel_chateau.gdshader" id="4_ciel"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciel/crepuscule_qwantani_4k.hdr" id="5_hdr"]
+[ext_resource type="Script" path="res://scenes/zones/chateau/ciel_chateau.gd" id="6_ciel"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
@@ -15,25 +18,36 @@ agent_radius = 0.5
 agent_max_climb = 0.5
 agent_max_slope = 42.0
 
-[sub_resource type="ProceduralSkyMaterial" id="Ciel_crepuscule"]
-sky_top_color = Color(0.035, 0.05, 0.11, 1)
-sky_horizon_color = Color(0.24, 0.22, 0.32, 1)
-sky_curve = 0.12
-sky_energy_multiplier = 1.0
-ground_bottom_color = Color(0.02, 0.022, 0.03, 1)
-ground_horizon_color = Color(0.2, 0.19, 0.27, 1)
-sun_angle_max = 8.0
-sun_curve = 0.2
+[sub_resource type="FastNoiseLite" id="Bruit_nuages"]
+noise_type = 1
+frequency = 0.006
+fractal_octaves = 6
+fractal_lacunarity = 2.1
+fractal_gain = 0.52
+
+[sub_resource type="NoiseTexture2D" id="Texture_nuages"]
+width = 1024
+height = 1024
+seamless = true
+seamless_blend_skirt = 0.2
+generate_mipmaps = true
+noise = SubResource("Bruit_nuages")
+
+[sub_resource type="ShaderMaterial" id="Ciel_crepuscule"]
+shader = ExtResource("4_ciel")
+shader_parameter/ciel_hdr = ExtResource("5_hdr")
+shader_parameter/bruit_nuages = SubResource("Texture_nuages")
 
 [sub_resource type="Sky" id="Ciel"]
 sky_material = SubResource("Ciel_crepuscule")
+process_mode = 3
 
 [sub_resource type="Environment" id="Environnement_chateau"]
 background_mode = 2
 sky = SubResource("Ciel")
 ambient_light_source = 3
 ambient_light_color = Color(0.42, 0.46, 0.62, 1)
-ambient_light_sky_contribution = 0.55
+ambient_light_sky_contribution = 0.4
 ambient_light_energy = 0.7
 reflected_light_source = 2
 tonemap_mode = 4
@@ -85,10 +99,10 @@ navigation_mesh = SubResource("Carte_chemins")
 
 [node name="Decor" parent="Navigation" instance=ExtResource("2_decor")]
 
-[node name="Lune" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.8544, 0.2598, -0.45, 0, 0.866, 0.5, 0.5196, -0.4272, 0.74, 0, 40, 0)
-light_color = Color(0.6, 0.68, 0.95, 1)
-light_energy = 1.0
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, 0.0954, -0.4908, 0, 0.9816, 0.1908, 0.5, -0.1652, 0.8501, 0, 40, 0)
+light_color = Color(0.86, 0.78, 0.82, 1)
+light_energy = 0.8
 light_volumetric_fog_energy = 0.6
 shadow_enabled = true
 shadow_bias = 0.06
@@ -96,6 +110,11 @@ directional_shadow_max_distance = 90.0
 
 [node name="Environnement" type="WorldEnvironment" parent="."]
 environment = SubResource("Environnement_chateau")
+
+[node name="Ciel" type="Node3D" parent="." node_paths=PackedStringArray("soleil", "environnement")]
+script = ExtResource("6_ciel")
+soleil = NodePath("../Soleil")
+environnement = NodePath("../Environnement")
 
 [node name="DepartHeros" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 40)
