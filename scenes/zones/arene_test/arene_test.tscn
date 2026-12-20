@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/zones/arene_test/arene_test.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/ennemis/portail_creatures/portail_creatures.tscn" id="2_portail"]
 [ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="3_retour"]
+[ext_resource type="PackedScene" path="res://assets/modeles/decor/cour/arene.glb" id="4_arene"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
@@ -13,55 +14,44 @@ agent_radius = 0.75
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(46, 1, 46)
 
-[sub_resource type="BoxMesh" id="Mesh_sol"]
-size = Vector3(46, 1, 46)
-
-[sub_resource type="StandardMaterial3D" id="Material_sol"]
-albedo_color = Color(0.3, 0.29, 0.36, 1)
-roughness = 0.9
-
 [sub_resource type="BoxShape3D" id="Forme_mur_long"]
-size = Vector3(46, 6, 1)
-
-[sub_resource type="BoxMesh" id="Mesh_mur_long"]
 size = Vector3(46, 6, 1)
 
 [sub_resource type="BoxShape3D" id="Forme_mur_large"]
 size = Vector3(1, 6, 46)
 
-[sub_resource type="BoxMesh" id="Mesh_mur_large"]
-size = Vector3(1, 6, 46)
-
-[sub_resource type="StandardMaterial3D" id="Material_mur"]
-albedo_color = Color(0.16, 0.15, 0.22, 1)
-roughness = 0.9
-
 [sub_resource type="BoxShape3D" id="Forme_bloc"]
-size = Vector3(6, 3, 1.5)
-
-[sub_resource type="BoxMesh" id="Mesh_bloc"]
 size = Vector3(6, 3, 1.5)
 
 [sub_resource type="CylinderShape3D" id="Forme_pilier"]
 radius = 1.2
 height = 5.0
 
-[sub_resource type="CylinderMesh" id="Mesh_pilier"]
-top_radius = 1.2
-bottom_radius = 1.2
-height = 5.0
+[sub_resource type="ProceduralSkyMaterial" id="Material_ciel"]
+sky_top_color = Color(0.04, 0.04, 0.1, 1)
+sky_horizon_color = Color(0.3, 0.2, 0.36, 1)
+ground_bottom_color = Color(0.05, 0.04, 0.07, 1)
+ground_horizon_color = Color(0.3, 0.2, 0.36, 1)
 
-[sub_resource type="StandardMaterial3D" id="Material_obstacle"]
-albedo_color = Color(0.24, 0.2, 0.34, 1)
-roughness = 0.85
+[sub_resource type="Sky" id="Sky_ciel"]
+sky_material = SubResource("Material_ciel")
 
 [sub_resource type="Environment" id="Environment_arene"]
-background_mode = 1
-background_color = Color(0.05, 0.04, 0.1, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.5, 0.47, 0.68, 1)
-ambient_light_energy = 0.9
+background_mode = 2
+sky = SubResource("Sky_ciel")
+ambient_light_source = 3
+ambient_light_color = Color(0.5, 0.5, 0.7, 1)
+ambient_light_sky_contribution = 0.3
+ambient_light_energy = 0.6
+tonemap_mode = 2
+ssao_enabled = true
 glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.05
+fog_enabled = true
+fog_light_color = Color(0.22, 0.17, 0.28, 1)
+fog_density = 0.006
+fog_sky_affect = 0.3
 
 [node name="AreneTest" type="Node3D"]
 script = ExtResource("1_script")
@@ -72,19 +62,11 @@ navigation_mesh = SubResource("Carte_chemins")
 [node name="Sol" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/Sol"]
-mesh = SubResource("Mesh_sol")
-surface_material_override/0 = SubResource("Material_sol")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/Sol"]
 shape = SubResource("Forme_sol")
 
 [node name="MurNord" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -22.5)
-
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/MurNord"]
-mesh = SubResource("Mesh_mur_long")
-surface_material_override/0 = SubResource("Material_mur")
 
 [node name="Collision" type="CollisionShape3D" parent="Navigation/MurNord"]
 shape = SubResource("Forme_mur_long")
@@ -92,19 +74,11 @@ shape = SubResource("Forme_mur_long")
 [node name="MurSud" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 22.5)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/MurSud"]
-mesh = SubResource("Mesh_mur_long")
-surface_material_override/0 = SubResource("Material_mur")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/MurSud"]
 shape = SubResource("Forme_mur_long")
 
 [node name="MurOuest" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.5, 3, 0)
-
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/MurOuest"]
-mesh = SubResource("Mesh_mur_large")
-surface_material_override/0 = SubResource("Material_mur")
 
 [node name="Collision" type="CollisionShape3D" parent="Navigation/MurOuest"]
 shape = SubResource("Forme_mur_large")
@@ -112,19 +86,11 @@ shape = SubResource("Forme_mur_large")
 [node name="MurEst" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.5, 3, 0)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/MurEst"]
-mesh = SubResource("Mesh_mur_large")
-surface_material_override/0 = SubResource("Material_mur")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/MurEst"]
 shape = SubResource("Forme_mur_large")
 
 [node name="BlocGauche" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.5, -3)
-
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/BlocGauche"]
-mesh = SubResource("Mesh_bloc")
-surface_material_override/0 = SubResource("Material_obstacle")
 
 [node name="Collision" type="CollisionShape3D" parent="Navigation/BlocGauche"]
 shape = SubResource("Forme_bloc")
@@ -132,19 +98,11 @@ shape = SubResource("Forme_bloc")
 [node name="BlocDroit" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.5, -3)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/BlocDroit"]
-mesh = SubResource("Mesh_bloc")
-surface_material_override/0 = SubResource("Material_obstacle")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/BlocDroit"]
 shape = SubResource("Forme_bloc")
 
 [node name="PilierNordOuest" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 2.5, -11)
-
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/PilierNordOuest"]
-mesh = SubResource("Mesh_pilier")
-surface_material_override/0 = SubResource("Material_obstacle")
 
 [node name="Collision" type="CollisionShape3D" parent="Navigation/PilierNordOuest"]
 shape = SubResource("Forme_pilier")
@@ -152,19 +110,11 @@ shape = SubResource("Forme_pilier")
 [node name="PilierNordEst" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 2.5, -11)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/PilierNordEst"]
-mesh = SubResource("Mesh_pilier")
-surface_material_override/0 = SubResource("Material_obstacle")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/PilierNordEst"]
 shape = SubResource("Forme_pilier")
 
 [node name="PilierSudOuest" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 2.5, 7)
-
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/PilierSudOuest"]
-mesh = SubResource("Mesh_pilier")
-surface_material_override/0 = SubResource("Material_obstacle")
 
 [node name="Collision" type="CollisionShape3D" parent="Navigation/PilierSudOuest"]
 shape = SubResource("Forme_pilier")
@@ -172,12 +122,48 @@ shape = SubResource("Forme_pilier")
 [node name="PilierSudEst" type="StaticBody3D" parent="Navigation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 2.5, 7)
 
-[node name="Maillage" type="MeshInstance3D" parent="Navigation/PilierSudEst"]
-mesh = SubResource("Mesh_pilier")
-surface_material_override/0 = SubResource("Material_obstacle")
-
 [node name="Collision" type="CollisionShape3D" parent="Navigation/PilierSudEst"]
 shape = SubResource("Forme_pilier")
+
+[node name="Decor" parent="." instance=ExtResource("4_arene")]
+
+[node name="Feux" type="Node3D" parent="."]
+
+[node name="Feu1" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 1.9, -20.5)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
+
+[node name="Feu2" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 1.9, -20.5)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
+
+[node name="Feu3" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 1.9, 20.5)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
+
+[node name="Feu4" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.5, 1.9, 20.5)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
+
+[node name="Feu5" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.9, -20)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
+
+[node name="Feu6" type="OmniLight3D" parent="Feux"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.9, -20)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 3.5
+omni_range = 11.0
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)

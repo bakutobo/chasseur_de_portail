@@ -8,13 +8,31 @@ geometry_collision_mask = 1
 agent_height = 2.0
 agent_radius = 0.75
 
+[sub_resource type="ProceduralSkyMaterial" id="Material_ciel"]
+sky_top_color = Color(0.05, 0.05, 0.11, 1)
+sky_horizon_color = Color(0.26, 0.22, 0.34, 1)
+ground_bottom_color = Color(0.05, 0.04, 0.07, 1)
+ground_horizon_color = Color(0.26, 0.22, 0.34, 1)
+
+[sub_resource type="Sky" id="Sky_ciel"]
+sky_material = SubResource("Material_ciel")
+
 [sub_resource type="Environment" id="Environment_donjon"]
-background_mode = 1
-background_color = Color(0.07, 0.06, 0.13, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.5, 0.47, 0.68, 1)
-ambient_light_energy = 0.8
+background_mode = 2
+sky = SubResource("Sky_ciel")
+ambient_light_source = 3
+ambient_light_color = Color(0.5, 0.5, 0.7, 1)
+ambient_light_sky_contribution = 0.3
+ambient_light_energy = 0.6
+tonemap_mode = 2
+ssao_enabled = true
 glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.05
+fog_enabled = true
+fog_light_color = Color(0.2, 0.17, 0.27, 1)
+fog_density = 0.008
+fog_sky_affect = 0.3
 
 [node name="DonjonVille" type="Node3D"]
 script = ExtResource("1_script")
