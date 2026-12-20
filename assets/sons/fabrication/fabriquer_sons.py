@@ -424,12 +424,68 @@ def fabriquer_les_sons_de_la_ville():
     ecrire("aspiration_1", son, 0.8)
 
 
+def fabriquer_les_sons_du_chateau():
+    """Le château abandonné : les herses, et l'entrée du boss."""
+    # La grande porte qui claque : un choc de bois énorme, l'écho de la salle,
+    # les ferrures qui vibrent.
+    duree = 2.6
+    son = np.zeros(int(duree * F))
+    poser(son, glisse(0.6, 90, 38) * chute(0.6, 7), 0.0, 1.0)
+    poser(son, souffle(0.5, 60, 900) * chute(0.5, 12), 0.0, 1.2)
+    poser(son, souffle(0.08, 900, 5000) * chute(0.08, 60), 0.0, 0.5)
+    for k in range(4):
+        poser(son, metal(0.9, hasard.uniform(180, 420), 4.0) * 0.12, 0.01 + k * 0.03)
+    for k in range(1, 6):   # l'écho de la grande salle
+        poser(son, souffle(0.5, 50, 500) * chute(0.5, 10), k * 0.32, 0.45 * 0.62 ** k)
+    ecrire("porte_claque_1", son, 0.95)
+    # Une torche qui s'éteint : un « pfff » court, la flamme étouffée.
+    for i in range(2):
+        duree = 0.55
+        t = temps(duree)
+        son = souffle(duree, 250, 2200) * bosse(duree, 0.25, 0.22)
+        son += souffle(duree, 60, 300) * chute(duree, 9) * 0.6
+        son *= 1.0 - 0.4 * np.exp(-t * 30)
+        ecrire("torche_eteinte_%d" % (i + 1), son, 0.55)
+    # L'onde du Néant : un coup sourd gigantesque, un souffle qui s'étale, un
+    # tintement de cristal qui reste en l'air.
+    duree = 3.2
+    t = temps(duree)
+    son = glisse(duree, 70, 24) * chute(duree, 1.6) * 1.2
+    son += souffle(duree, 30, 260) * chute(duree, 2.2) * 1.4
+    son += souffle(duree, 600, 4000) * bosse(duree, 0.12, 0.08) * 0.6
+    for note in (523.25, 659.25, 783.99, 1046.5):
+        son += np.sin(2 * np.pi * note * 0.5 * t) * np.exp(-t * 1.2) * np.minimum(1, t / 0.3) * 0.06
+    ecrire("onde_neant_1", son, 0.95)
+    # Un feu qui se rallume d'un coup (violet) : un « vouf » qui gonfle.
+    for i in range(2):
+        duree = 0.9
+        son = souffle(duree, 80, 1200) * bosse(duree, 0.25, 0.18)
+        son += souffle(duree, 1500, 5000) * bosse(duree, 0.3, 0.1) * 0.3
+        son += glisse(duree, 120, 220) * bosse(duree, 0.3, 0.2) * 0.2
+        ecrire("feu_violet_%d" % (i + 1), son, 0.6)
+    # La herse qui tombe : des chaînes qui filent, un choc de fer contre la pierre.
+    for i in range(2):
+        duree = 1.2
+        son = np.zeros(int(duree * F))
+        moment = 0.0
+        while moment < 0.35:
+            poser(son, metal(0.15, hasard.uniform(1500, 3000), 25) * 0.15, moment)
+            moment += hasard.uniform(0.015, 0.04)
+        poser(son, souffle(0.4, 80, 1200) * chute(0.4, 12), 0.36, 1.0)
+        for k in range(5):
+            poser(son, metal(0.8, hasard.uniform(220, 700), 4.5) * 0.25, 0.36 + k * 0.004)
+        ecrire("herse_%d" % (i + 1), son, 0.8)
+
+
 if "--seulement-la-ville" in sys.argv:
     fabriquer_les_sons_de_la_ville()
+elif "--seulement-le-chateau" in sys.argv:
+    fabriquer_les_sons_du_chateau()
 else:
     fabriquer_les_bruitages()
     musique_de_la_cour()
     musique_de_combat()
     musique_du_donjon()
     fabriquer_les_sons_de_la_ville()
+    fabriquer_les_sons_du_chateau()
 print("SONS FAITS")
