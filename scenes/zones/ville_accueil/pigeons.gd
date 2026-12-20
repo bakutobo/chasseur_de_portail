@@ -7,10 +7,17 @@ class_name Pigeons
 ## tous d'un coup (bruit d'ailes), montent en tournant au-dessus des toits,
 ## puis reviennent se poser un peu plus tard, quand le héros est parti.
 ##
-## Le modèle (`assets/modeles/animaux/pigeon.glb`) : `Corps`, `Corps/Tete`,
-## `Corps/AileGauche`, `Corps/AileDroite`. Au repos, les ailes sont repliées
-## par leur rotation de départ (gardée telle quelle) ; en vol, on les ouvre
+## Le modèle (`assets/modeles/animaux/pigeon.glb`) regarde +Z : `Corps`, `Corps/Tete`,
+## et deux ailes articulées : le bras (`Corps/AileGauche`, qui tourne à
+## l'épaule) et la main (`Corps/AileGauche/MainGauche`, qui tourne au
+## poignet), de même à droite. Au repos, les ailes sont repliées par la
+## rotation de départ du bras (gardée telle quelle) ; en vol, on les ouvre
 ## (`rotation = (0, 0, ±battement)`) et on passe de l'une à l'autre en douceur.
+##
+## Le battement est celui d'un vrai oiseau : l'aile s'abaisse grande ouverte
+## (elle pousse l'air), puis remonte le poignet plié, la main ramenée en
+## arrière et traînant un peu sous le bras (elle glisse dans l'air). Quand
+## l'aile s'ouvre ou se replie, le poignet se plie au milieu du geste.
 
 enum Etat { AU_SOL, ENVOL, EN_VOL, POSE }
 
@@ -23,9 +30,25 @@ const DUREE_DE_VOL_MIN: float = 9.0
 const HAUTEUR_DE_VOL: float = 14.0
 const RAYON_DE_VOL: float = 13.0
 const VITESSE_DE_VOL: float = 7.0
-const BATTEMENTS_PAR_SECONDE: float = 9.0
-const AMPLEUR_BATTEMENT: float = 1.0
+const BATTEMENTS_PAR_SECONDE: float = 7.0
+## L'épaule monte et descend de ce nombre de radians, autour d'un milieu un
+## peu relevé (l'aile monte plus haut qu'elle ne descend).
+const AMPLEUR_BATTEMENT: float = 0.95
+const MILIEU_DU_BATTEMENT: float = 0.2
+## Le poignet : la main se replie vers l'arrière (radians) quand l'aile
+## remonte, et traîne derrière le bras (en haut quand l'aile descend, en
+## bas quand elle remonte).
+const REPLI_DE_LA_MAIN: float = 1.0
+const RETARD_DE_LA_MAIN: float = 0.45
+## La main un peu repliée quand l'aile est fermée, et beaucoup au milieu
+## de l'ouverture.
+const MAIN_FERMEE: float = 0.12
+const MAIN_PENDANT_L_OUVERTURE: float = 1.1
+## En planant (pour se poser), l'aile reste ouverte et bat à peine.
+const AMPLEUR_EN_PLANANT: float = 0.12
 const VITESSE_AU_SOL: float = 0.35
+## Le dessus des pavés de la place (ils dépassent un peu du sol).
+const HAUTEUR_DU_SOL: float = 0.055
 const VOLUME_ENVOL: float = -2.0
 const VOLUME_ROUCOULEMENT: float = -14.0
 
@@ -48,6 +71,8 @@ func _ready() -> void:
 			"corps": modele.find_child("Corps", true, false),
 			"tete": modele.find_child("Tete", true, false),
 			"ailes": [modele.find_child("AileGauche", true, false), modele.find_child("AileDroite", true, false)],
+			"mains": [modele.find_child("MainGauche", true, false), modele.find_child("MainDroite", true, false)],
+			"plane": false,
 			"but": _point_au_sol(),
 			"pause": randf_range(0.0, 3.0),
 			"phase": randf() * TAU,
@@ -110,10 +135,10 @@ func _animer(oiseau: Dictionary, delta: float) -> bool:
 	var phase: float = oiseau["phase"]
 	var au_sol: bool = false
 	var ouverture_voulue: float = 0.0
-	if _etat == Etat.AU_SOL or (_etat == Etat.POSE and noeud.position.y < 0.05 and
+	if _etat == Etat.AU_SOL or (_etat == Etat.POSE and noeud.position.y < HAUTEUR_DU_SOL + 0.05 and
 			noeud.position.distance_to(oiseau["but"]) < 0.05):
 		au_sol = true
-		noeud.position.y = 0.0
+		noeud.position.y = HAUTEUR_DU_SOL
 		# Au sol : quelques pas, un coup de bec, un tour de tête.
 		oiseau["pause"] = (oiseau["pause"] as float) - delta
 		if oiseau["pause"] > 0.0:
@@ -132,7 +157,7 @@ func _animer(oiseau: Dictionary, delta: float) -> bool:
 				if randf() < 0.15:
 					Sons.jouer("pigeon_roucoule", global_position + noeud.position, VOLUME_ROUCOULEMENT)
 			else:
-				noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(-ecart.x, -ecart.z), delta * 8.0)
+				noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(ecart.x, ecart.z), delta * 8.0)
 				noeud.position += ecart.normalized() * minf(VITESSE_AU_SOL * delta, ecart.length())
 				# La tête qui avance et recule, comme les vrais pigeons.
 				tete.position.z = sin(_temps * 14.0 + phase) * 0.012
@@ -145,7 +170,7 @@ func _animer(oiseau: Dictionary, delta: float) -> bool:
 		noeud.position += ecart.normalized() * minf(vitesse * delta, ecart.length())
 		var plat: Vector3 = Vector3(ecart.x, 0.0, ecart.z)
 		if plat.length() > 0.05:
-			noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(-plat.x, -plat.z), delta * 5.0)
+			noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(plat.x, plat.z), delta * 5.0)
 		ouverture_voulue = 1.0 if ecart.length() > 0.1 else 0.0
 		corps.rotation.x = lerp_angle(corps.rotation.x, -0.25, delta * 5.0)
 	else:
@@ -158,22 +183,38 @@ func _animer(oiseau: Dictionary, delta: float) -> bool:
 		var vitesse: float = VITESSE_DE_VOL * (0.6 if _temps_en_vol < 1.0 else 1.0)
 		noeud.position += ecart.normalized() * minf(vitesse * delta, ecart.length())
 		if Vector2(ecart.x, ecart.z).length() > 0.05:
-			noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(-ecart.x, -ecart.z), delta * 4.0)
+			noeud.rotation.y = lerp_angle(noeud.rotation.y, atan2(ecart.x, ecart.z), delta * 4.0)
 		corps.rotation.x = lerp_angle(corps.rotation.x, -0.15, delta * 5.0)
 		ouverture_voulue = 1.0
 	# Les ailes : repliées au sol, ouvertes et battantes en vol.
-	oiseau["ouverture"] = move_toward(oiseau["ouverture"], ouverture_voulue, delta * 6.0)
-	var ouverture: float = oiseau["ouverture"]
-	var battement: float = sin(_temps * TAU * BATTEMENTS_PAR_SECONDE + phase) * AMPLEUR_BATTEMENT
+	oiseau["ouverture"] = move_toward(oiseau["ouverture"], ouverture_voulue, delta * 3.5)
+	_battre_des_ailes(oiseau)
+	return au_sol
+
+
+# Place le bras et la main de chaque aile (voir le commentaire en haut).
+func _battre_des_ailes(oiseau: Dictionary) -> void:
+	var ouverture: float = smoothstep(0.0, 1.0, oiseau["ouverture"])
+	var phase: float = _temps * TAU * BATTEMENTS_PAR_SECONDE + (oiseau["phase"] as float)
+	var ampleur: float = AMPLEUR_EN_PLANANT if oiseau["plane"] else AMPLEUR_BATTEMENT
+	# sin monte et descend ; cos > 0 quand l'aile remonte.
+	var battement: float = (MILIEU_DU_BATTEMENT + sin(phase) * ampleur) * ouverture
+	var remonte: float = cos(phase) * ampleur / AMPLEUR_BATTEMENT
+	var repli_main: float = REPLI_DE_LA_MAIN * maxf(remonte, 0.0) * ouverture
+	repli_main += lerpf(MAIN_FERMEE, 0.0, ouverture) + MAIN_PENDANT_L_OUVERTURE * sin(PI * ouverture)
+	var retard: float = -RETARD_DE_LA_MAIN * remonte * ouverture
 	var ailes: Array = oiseau["ailes"]
+	var mains: Array = oiseau["mains"]
 	var repli: Array = oiseau["repli"]
 	for k: int in 2:
 		var signe: float = 1.0 if k == 0 else -1.0
 		var ouverte: Quaternion = Quaternion.from_euler(Vector3(0.0, 0.0, signe * battement))
 		(ailes[k] as Node3D).quaternion = (repli[k] as Quaternion).slerp(ouverte, ouverture)
-	return au_sol
+		# La main tourne autour du haut de l'aile (vers l'arrière) et de
+		# l'axe avant (elle traîne derrière le bras).
+		(mains[k] as Node3D).rotation = Vector3(0.0, signe * repli_main, signe * retard)
 
 
 func _point_au_sol() -> Vector3:
 	var angle: float = randf() * TAU
-	return Vector3(cos(angle), 0.0, sin(angle)) * sqrt(randf()) * rayon_au_sol
+	return Vector3(cos(angle), 0.0, sin(angle)) * sqrt(randf()) * rayon_au_sol + Vector3.UP * HAUTEUR_DU_SOL

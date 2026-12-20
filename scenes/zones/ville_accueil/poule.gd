@@ -115,7 +115,7 @@ func _avancer_vers(but: Vector3, vitesse: float, delta: float) -> bool:
 	ecart.y = 0.0
 	if ecart.length() < 0.1:
 		return true
-	var angle: float = atan2(-ecart.x, -ecart.z)
+	var angle: float = atan2(ecart.x, ecart.z)
 	rotation.y = lerp_angle(rotation.y, angle, minf(1.0, delta * 8.0))
 	global_position += ecart.normalized() * minf(vitesse * delta, ecart.length())
 	return false
