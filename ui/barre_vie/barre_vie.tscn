@@ -2,26 +2,6 @@
 
 [ext_resource type="Script" path="res://ui/barre_vie/barre_vie.gd" id="1_script"]
 
-[sub_resource type="StyleBoxFlat" id="Style_fond"]
-bg_color = Color(0, 0, 0, 0.6)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(1, 1, 1, 0.85)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="Style_remplissage"]
-resource_local_to_scene = true
-bg_color = Color(0.267, 0.8, 0.4, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
 [node name="BarreVie" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -32,25 +12,31 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_script")
 
+[node name="Trace" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 44.0
+offset_right = 508.0
+offset_bottom = 66.0
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
 [node name="Barre" type="ProgressBar" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 40.0
-offset_right = 640.0
-offset_bottom = 84.0
-theme_override_styles/background = SubResource("Style_fond")
-theme_override_styles/fill = SubResource("Style_remplissage")
+offset_left = 48.0
+offset_top = 44.0
+offset_right = 508.0
+offset_bottom = 66.0
 max_value = 100.0
 value = 100.0
 show_percentage = false
 
 [node name="Texte" type="Label" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 90.0
-offset_right = 640.0
-offset_bottom = 134.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 32
-text = "PV  100 / 100"
+offset_left = 520.0
+offset_top = 40.0
+offset_right = 760.0
+offset_bottom = 70.0
+text = "100 / 100"
+vertical_alignment = 1

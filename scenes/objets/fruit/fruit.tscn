@@ -39,7 +39,7 @@ shape = SubResource("Forme_detection")
 
 [node name="Etiquette" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
-pixel_size = 0.005
+pixel_size = 0.0028
 billboard = 1
 text = "Fruit"
 font_size = 64

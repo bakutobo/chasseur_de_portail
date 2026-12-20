@@ -31,6 +31,10 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+theme/custom_font="res://ui/police_jeu.tres"
+
 [input]
 
 bouger_gauche={

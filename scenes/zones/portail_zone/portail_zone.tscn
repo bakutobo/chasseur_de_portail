@@ -24,7 +24,7 @@ shape = SubResource("Cylindre_detection")
 
 [node name="Etiquette" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
-pixel_size = 0.008
+pixel_size = 0.005
 billboard = 1
 text = "Portail"
 font_size = 64

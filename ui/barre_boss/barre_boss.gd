@@ -20,6 +20,9 @@ var _animation: Tween = null
 
 func _ready() -> void:
 	visible = false
+	StyleJeu.habiller_barre(_barre, StyleJeu.SANG)
+	StyleJeu.habiller_texte(_nom, 30, StyleJeu.LAITON_CLAIR)
+	StyleJeu.habiller_texte(_phase, 20, StyleJeu.TEXTE_DISCRET)
 	Evenements.boss_apparu.connect(_on_boss_apparu)
 	Evenements.boss_vie_changee.connect(_on_boss_vie_changee)
 	Evenements.boss_vaincu.connect(_on_boss_vaincu)

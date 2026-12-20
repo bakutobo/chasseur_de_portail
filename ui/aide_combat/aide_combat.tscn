@@ -13,30 +13,64 @@ mouse_filter = 2
 script = ExtResource("1_script")
 
 [node name="Arme" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 0
-offset_left = 40.0
-offset_top = 150.0
-offset_right = 900.0
-offset_bottom = 210.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 10
-theme_override_font_sizes/font_size = 40
-text = "Arme : Poings"
+layout_mode = 0
+offset_left = 48.0
+offset_top = 74.0
+offset_right = 508.0
+offset_bottom = 106.0
+text = "Poings"
 
-[node name="Aide" type="Label" parent="."]
+[node name="Rappel" type="Label" parent="."]
 layout_mode = 1
-anchors_preset = 0
-offset_left = 40.0
-offset_top = 210.0
-offset_right = 1300.0
-offset_bottom = 330.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 26
-text = "Clic gauche : frapper (un clic = un coup, 3 clics = combo)      Clic droit ou F : contrer (maintenu : sortir le bouclier)
-X : sortir ou ranger l'épée      Maj : esquiver      Espace : sauter
-Manette : A frapper, X contrer, B esquiver, croix gauche/droite changer d'arme"
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -92.0
+offset_right = 400.0
+offset_bottom = -64.0
+grow_vertical = 0
+text = "F1 : les touches"
+
+[node name="Touches" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -480.0
+offset_right = 700.0
+offset_bottom = -104.0
+grow_vertical = 0
+
+[node name="Colonnes" type="HBoxContainer" parent="Touches"]
+layout_mode = 2
+theme_override_constants/separation = 36
+
+[node name="Noms" type="Label" parent="Touches/Colonnes"]
+layout_mode = 2
+text = "Clic gauche
+Clic droit ou F
+X
+C
+Maj
+Espace
+Tab
+E
+R"
+
+[node name="Actions" type="Label" parent="Touches/Colonnes"]
+layout_mode = 2
+text = "frapper (3 clics : enchaînement)
+parer, bouclier levé si maintenu
+sortir ou ranger l'épée
+sortir ou ranger le bouclier
+esquiver
+sauter
+viser un ennemi
+changer d'ennemi visé
+pouvoir du fruit"
 
 [node name="Message" type="Label" parent="."]
 layout_mode = 1
@@ -44,12 +78,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -700.0
-offset_top = 230.0
+offset_top = 250.0
 offset_right = 700.0
 offset_bottom = 330.0
 grow_horizontal = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 16
-theme_override_font_sizes/font_size = 76
-text = "CONTRE !"
+text = "PARÉ"
 horizontal_alignment = 1

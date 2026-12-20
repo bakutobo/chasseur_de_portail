@@ -31,7 +31,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 
 [node name="Etiquette" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
-pixel_size = 0.006
+pixel_size = 0.004
 billboard = 1
 no_depth_test = true
 text = "20 / 20"
@@ -40,7 +40,7 @@ outline_size = 14
 
 [node name="Statistiques" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
-pixel_size = 0.005
+pixel_size = 0.003
 billboard = 1
 no_depth_test = true
 modulate = Color(0.8, 1, 0.8, 1)

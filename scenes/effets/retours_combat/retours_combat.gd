@@ -23,17 +23,21 @@ const ECART_CHIFFRE: float = 0.3
 const ECART_MOT: float = 0.9
 
 ## Tailles de police (64 = normal).
-const TAILLE_CHIFFRE: int = 64
-const TAILLE_CRITIQUE: int = 96
-const TAILLE_MORT: int = 112
+const TAILLE_CHIFFRE: int = 44
+const TAILLE_CRITIQUE: int = 60
+const TAILLE_MORT: int = 68
 const TAILLE_MOT: int = 44
 const TAILLE_MOT_FORT: int = 72
 
-const COULEUR_CHIFFRE: Color = Color("ffffff")
-const COULEUR_CRITIQUE: Color = Color("ffdd33")
-const COULEUR_CONTRE: Color = Color("66ffff")
-const COULEUR_MORT: Color = Color("ff8844")
-const COULEUR_HEROS_BLESSE: Color = Color("ff4433")
+## Mettre `true` pour revoir les mots de bande dessinée (« POW ! », « AÏE ! »)
+## à chaque coup. Ils sont éteints : le jeu se veut plus réaliste.
+const MOTS_VISIBLES: bool = false
+
+const COULEUR_CHIFFRE: Color = StyleJeu.TEXTE
+const COULEUR_CRITIQUE: Color = StyleJeu.LAITON_CLAIR
+const COULEUR_CONTRE: Color = StyleJeu.LAITON_CLAIR
+const COULEUR_MORT: Color = StyleJeu.LAITON_CLAIR
+const COULEUR_HEROS_BLESSE: Color = StyleJeu.SANG_VIF
 
 const MOT_CRITIQUE: Array[String] = ["CRAAC !", "KRAK !", "BOUM !"]
 const MOT_CONTRE: String = "BLAM !"
@@ -109,6 +113,9 @@ func _choisir_mot(coup: Coup, est_mort: bool) -> String:
 # Pose un texte volant près de `position_monde`, avec un petit décalage au hasard.
 func _creer_texte(texte: String, position_monde: Vector3, hauteur: float, ecart: float,
 		couleur: Color, taille: int) -> void:
+	# Les mots sont ceux qui ne commencent ni par un chiffre ni par « - ».
+	if not MOTS_VISIBLES and not (texte[0].is_valid_int() or texte[0] == "-"):
+		return
 	var volant: TexteVolant = SCENE_TEXTE.instantiate()
 	add_child(volant)
 	volant.global_position = position_monde + Vector3(

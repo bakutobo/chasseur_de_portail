@@ -2,17 +2,6 @@
 
 [ext_resource type="Script" path="res://ui/barre_xp/barre_xp.gd" id="1_script"]
 
-[sub_resource type="StyleBoxFlat" id="Style_fond"]
-bg_color = Color(0, 0, 0, 0.6)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.7)
-
-[sub_resource type="StyleBoxFlat" id="Style_remplissage"]
-bg_color = Color(0.4, 0.55, 1, 1)
-
 [node name="BarreXp" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -29,14 +18,12 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 40.0
+offset_left = 48.0
 offset_top = -44.0
-offset_right = -40.0
-offset_bottom = -20.0
+offset_right = -48.0
+offset_bottom = -38.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/background = SubResource("Style_fond")
-theme_override_styles/fill = SubResource("Style_remplissage")
 max_value = 9.0
 show_percentage = false
 
@@ -46,13 +33,10 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 40.0
-offset_top = -84.0
-offset_right = -40.0
-offset_bottom = -46.0
+offset_left = 48.0
+offset_top = -36.0
+offset_right = -48.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 26
 text = "Niv. 1"

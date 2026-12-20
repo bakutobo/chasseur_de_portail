@@ -19,12 +19,12 @@ const DUREE_RETOUR_TAILLE: float = 0.18
 
 ## Les paliers, du plus haut au plus bas : [nombre de coups, mot, couleur].
 const PALIERS: Array = [
-	[50, "LÉGENDAIRE", Color("ff55ff")],
-	[30, "INCROYABLE", Color("ff8833")],
-	[15, "SUPER", Color("ffdd33")],
-	[5, "BIEN", Color("66ddff")],
+	[50, "LÉGENDAIRE", Color(1.0, 0.86, 0.5)],
+	[30, "INCROYABLE", Color(0.95, 0.8, 0.5)],
+	[15, "SUPER", StyleJeu.LAITON_CLAIR],
+	[5, "BIEN", StyleJeu.TEXTE],
 ]
-const COULEUR_SANS_PALIER: Color = Color("ffffff")
+const COULEUR_SANS_PALIER: Color = StyleJeu.TEXTE
 
 var nombre_de_coups: int = 0
 
@@ -40,6 +40,10 @@ var _animation_disparition: Tween = null
 
 func _ready() -> void:
 	_contenu.modulate.a = 0.0
+	StyleJeu.habiller_texte(_nombre, 84)
+	StyleJeu.habiller_texte(_palier, 30)
+	StyleJeu.habiller_texte($Contenu/Legende, 20, StyleJeu.TEXTE_DISCRET)
+	StyleJeu.habiller_barre(_chrono, StyleJeu.LAITON, 0)
 	_chrono.max_value = DELAI_REMISE_A_ZERO
 	Evenements.coup_porte.connect(_on_coup_porte)
 	Evenements.heros_blesse.connect(_on_heros_blesse)

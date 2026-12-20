@@ -16,7 +16,7 @@ const NOM_DEPART_HEROS: String = "DepartHeros"
 ## décor (PV des créatures, « BAM ! », noms des portails...).
 ## Elle est cachée pour l'instant : on travaille d'abord l'aspect des
 ## personnages et les combats.
-const INTERFACE_VISIBLE: bool = false
+const INTERFACE_VISIBLE: bool = true
 ## Les textes posés dans le décor sont rangés sur ce calque d'affichage, que
 ## la caméra du héros ne regarde pas quand l'interface est cachée.
 const CALQUE_DES_TEXTES: int = 2
