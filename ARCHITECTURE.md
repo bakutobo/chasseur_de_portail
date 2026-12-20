@@ -208,6 +208,8 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
 | `assets/sons/fabrication/fabriquer_sons.py` | Fabrique tous les sons et les musiques par le calcul (voir le LISEZMOI à côté) |
+| `scenes/heros/pouvoirs_heros.gd` | Le pouvoir du fruit mangé (touche R) : Pas du seuil, Écho, Cercle de ronces |
+| `scenes/objets/fruit/fruit.gd` | Un fruit de pouvoir sur son autel : le héros s'approche et le mange |
 | `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 

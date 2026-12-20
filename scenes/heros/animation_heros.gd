@@ -272,6 +272,17 @@ func jouer_choc_sur_le_bouclier() -> void:
 	_temps_depuis_le_combat = 0.0
 
 
+## Il porte un fruit à sa bouche.
+func jouer_manger() -> void:
+	_lancer_geste(&"ual2/Consume", 1.6, 0.5)
+
+
+## Il lance un pouvoir d'un geste de la main.
+func jouer_sort() -> void:
+	_temps_depuis_le_combat = 0.0
+	_lancer_geste(&"Spell_Simple_Shoot", 1.0, 0.3)
+
+
 func jouer_ko() -> void:
 	etat = Etat.KO
 	_finir_le_fourreau()

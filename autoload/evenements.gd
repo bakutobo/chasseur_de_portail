@@ -84,6 +84,10 @@ signal niveau_gagne(niveau: int)
 @warning_ignore("unused_signal")
 signal competence_utilisee(emplacement: int, recharge: float)
 
+## Le héros vient de manger un fruit de pouvoir ("seuil", "echo", "ronce").
+## Voir `scenes/heros/pouvoirs_heros.gd`.
+signal pouvoir_change(fruit: String)
+
 ## Un boss entre en scène : la barre du boss s'affiche.
 @warning_ignore("unused_signal")
 signal boss_apparu(nom: String, titre: String, points_max: int)

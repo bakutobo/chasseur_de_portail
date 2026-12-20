@@ -65,12 +65,20 @@ COULEURS = {
     "Mousse":     ((0.085, 0.140, 0.060), 1.00, 0.0),
     "Paille":     ((0.520, 0.400, 0.180), 0.95, 0.0),
     "Toile":      ((0.300, 0.250, 0.170), 0.98, 0.0),
+    # Les fruits de pouvoir : la peau de chacun.
+    "PeauSeuil":  ((0.060, 0.110, 0.260), 0.45, 0.0),
+    "PeauEcho":   ((0.330, 0.300, 0.400), 0.35, 0.0),
+    "PeauRonce":  ((0.200, 0.035, 0.060), 0.50, 0.0),
+    "Feuille":    ((0.070, 0.160, 0.060), 0.80, 0.0),
 }
 # Les couleurs qui brillent toutes seules : (rouge, vert, bleu), force.
 LUEURS = {
     "Braise":     ((0.75, 0.25, 1.00), 6.0),
     "CristalVif": ((0.38, 0.08, 0.95), 1.5),
     "Feu":        ((1.00, 0.42, 0.08), 5.0),
+    "SeveSeuil":  ((0.25, 0.60, 1.00), 3.0),
+    "SeveEcho":   ((0.85, 0.75, 1.00), 2.5),
+    "SeveRonce":  ((0.55, 1.00, 0.25), 2.5),
 }
 MATERIAUX = {}
 PIECES = []        # Les pièces d'équipement, avant de les réunir.

@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ennemis/mannequin/mannequin.tscn" id="1_mannequin"]
 [ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
 [ext_resource type="PackedScene" path="res://assets/modeles/decor/cour/cour.glb" id="3_cour"]
+[ext_resource type="PackedScene" path="res://scenes/objets/fruit/fruit.tscn" id="4_fruit"]
 
 [sub_resource type="BoxShape3D" id="BoxShape_sol"]
 size = Vector3(60, 1, 60)
@@ -246,3 +247,17 @@ titre = "Arène des créatures"
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0, -1)
 zone = "res://scenes/zones/donjon_ville/donjon_ville.tscn"
 titre = "Donjon 1 : Ville en ruine"
+
+[node name="Fruits" type="Node3D" parent="."]
+
+[node name="FruitSeuil" parent="Fruits" instance=ExtResource("4_fruit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 4.5)
+pouvoir = "seuil"
+
+[node name="FruitEcho" parent="Fruits" instance=ExtResource("4_fruit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.5)
+pouvoir = "echo"
+
+[node name="FruitRonce" parent="Fruits" instance=ExtResource("4_fruit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 4.5)
+pouvoir = "ronce"

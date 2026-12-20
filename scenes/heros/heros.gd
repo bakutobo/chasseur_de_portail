@@ -97,6 +97,7 @@ const POINTS_DE_VIE_DEPART: int = 100
 const DELAI_RENAISSANCE: float = 2.5
 const RALENTI_MORT: float = 0.8
 const INTOUCHABLE_APRES_RENAISSANCE: float = 1.5
+const INTOUCHABLE_APRES_TELEPORTATION: float = 0.35
 ## Le héros n'avance pas pendant un coup si une créature est à moins de ça.
 const DISTANCE_SANS_AVANCER: float = 0.9
 ## Le recul d'un coup reçu s'éteint à cette vitesse.
@@ -164,6 +165,7 @@ var _distance_depuis_le_pas: float = 0.0
 @onready var _visuel: Node3D = $Modele/Visuel
 @onready var _combat: CombatHeros = $Modele/Combat
 @onready var _ciblage: Ciblage = $Ciblage
+@onready var _pouvoirs: PouvoirsHeros = $Pouvoirs
 @onready var _animation: AnimationHeros = $Modele/Animation
 @onready var _bouclier: MeshInstance3D = $Bouclier
 @onready var _pivot_camera: Node3D = $PivotCamera
@@ -285,6 +287,54 @@ func _faire_le_bruit_des_pas(delta: float) -> void:
 ## La direction dans laquelle le héros regarde (vers l'avant du modèle).
 func direction_regard() -> Vector3:
 	return -_modele.global_basis.z
+
+
+## Vrai si le héros peut lancer quelque chose (ni tombé, ni sonné, ni en esquive).
+func peut_agir() -> bool:
+	return not est_mort and not est_en_esquive and _temps_sonne <= 0.0
+
+
+## L'ennemi que le héros cible, ou `null`.
+func cible_verrouillee() -> Ennemi:
+	return _ciblage.cible
+
+
+## Le nœud qui donne les coups du héros (c'est lui, « l'attaquant » des fiches de coup).
+func combat() -> CombatHeros:
+	return _combat
+
+
+## Le nœud qui garde le pouvoir du fruit mangé.
+func pouvoirs() -> PouvoirsHeros:
+	return _pouvoirs
+
+
+## Le héros mange un fruit de pouvoir.
+func manger_un_fruit(nom: String) -> void:
+	_pouvoirs.manger(nom)
+	_combat.annuler_attaque()
+	_animation.jouer_manger()
+
+
+## Le geste de la main quand il lance un pouvoir.
+func jouer_le_geste_du_sort() -> void:
+	_combat.annuler_attaque()
+	_animation.jouer_sort()
+
+
+## Pose le héros ailleurs d'un seul coup (Pas du seuil), tourné vers `regard`.
+## Rien ne peut le toucher pendant un court instant.
+func teleporter(position_d_arrivee: Vector3, regard: Vector3) -> void:
+	global_position = position_d_arrivee
+	velocity = Vector3.ZERO
+	_recul = Vector3.ZERO
+	if not regard.is_zero_approx():
+		_angle_modele = atan2(-regard.x, -regard.z)
+		_modele.rotation.y = _angle_modele
+		if _ciblage.cible == null:
+			_angle_horizontal = _angle_modele
+	est_intouchable = true
+	_temps_intouchable = maxf(_temps_intouchable, INTOUCHABLE_APRES_TELEPORTATION)
 
 
 ## Un coup arrive sur le héros. Trois cas, dans cet ordre :

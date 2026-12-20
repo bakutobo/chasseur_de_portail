@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/heros/heros.gd" id="1_script"]
 [ext_resource type="Script" path="res://scenes/heros/ciblage.gd" id="90_ciblage"]
+[ext_resource type="Script" path="res://scenes/heros/pouvoirs_heros.gd" id="91_pouvoirs"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/chevalier.glb" id="2_modele"]
 [ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
 [ext_resource type="Script" path="res://scenes/heros/animation_heros.gd" id="8_animation"]
@@ -105,6 +106,9 @@ surface_material_override/0 = SubResource("Material_bouclier")
 
 [node name="Ciblage" type="Node3D" parent="."]
 script = ExtResource("90_ciblage")
+
+[node name="Pouvoirs" type="Node" parent="."]
+script = ExtResource("91_pouvoirs")
 
 [node name="PivotCamera" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
