@@ -5,19 +5,54 @@
 [sub_resource type="SphereShape3D" id="Sphere_touche"]
 radius = 0.4
 
-[sub_resource type="SphereMesh" id="Mesh_boule"]
-radius = 0.28
-height = 0.56
+[sub_resource type="SphereMesh" id="Mesh_coeur"]
+radius = 0.15
+height = 0.3
 radial_segments = 16
 rings = 8
 
+[sub_resource type="StandardMaterial3D" id="Material_coeur"]
+shading_mode = 0
+albedo_color = Color(0.03, 0.0, 0.08, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_boule"]
+radius = 0.27
+height = 0.54
+radial_segments = 20
+rings = 10
+
 [sub_resource type="StandardMaterial3D" id="Material_boule"]
 resource_local_to_scene = true
+transparency = 1
+blend_mode = 1
 shading_mode = 0
-albedo_color = Color(0.75, 0.55, 1, 1)
+albedo_color = Color(0.5, 0.2, 1, 0.7)
 emission_enabled = true
-emission = Color(0.62, 0.42, 1, 1)
-emission_energy_multiplier = 3.0
+emission = Color(0.5, 0.2, 1, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="PrismMesh" id="Mesh_eclat"]
+size = Vector3(0.07, 0.24, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="Material_eclat"]
+shading_mode = 0
+albedo_color = Color(0.8, 0.6, 1, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_trainee"]
+radius = 0.13
+height = 0.26
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Material_trainee"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.45, 0.15, 0.95, 0.55)
+
+[sub_resource type="Curve" id="Courbe_trainee"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
 
 [node name="BouleNeant" type="Area3D"]
 collision_layer = 32
@@ -27,12 +62,51 @@ script = ExtResource("1_script")
 [node name="Collision" type="CollisionShape3D" parent="."]
 shape = SubResource("Sphere_touche")
 
+[node name="Coeur" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Mesh_coeur")
+surface_material_override/0 = SubResource("Material_coeur")
+
 [node name="Boule" type="MeshInstance3D" parent="."]
 cast_shadow = 0
 mesh = SubResource("Mesh_boule")
 surface_material_override/0 = SubResource("Material_boule")
 
+[node name="Eclats" type="Node3D" parent="."]
+
+[node name="Eclat1" type="MeshInstance3D" parent="Eclats"]
+transform = Transform3D(1, 0, 0, 0, 0.7, -0.7, 0, 0.7, 0.7, 0.34, 0, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_eclat")
+surface_material_override/0 = SubResource("Material_eclat")
+
+[node name="Eclat2" type="MeshInstance3D" parent="Eclats"]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0.7, 0, -0.7, 0.7, -0.17, 0.29, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_eclat")
+surface_material_override/0 = SubResource("Material_eclat")
+
+[node name="Eclat3" type="MeshInstance3D" parent="Eclats"]
+transform = Transform3D(0.7, -0.7, 0, 0.7, 0.7, 0, 0, 0, 1, -0.17, -0.29, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_eclat")
+surface_material_override/0 = SubResource("Material_eclat")
+
+[node name="Trainee" type="CPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 36
+lifetime = 0.4
+mesh = SubResource("Mesh_trainee")
+material_override = SubResource("Material_trainee")
+spread = 180.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.2
+initial_velocity_max = 0.6
+scale_amount_min = 0.5
+scale_amount_max = 1.0
+scale_amount_curve = SubResource("Courbe_trainee")
+
 [node name="Lumiere" type="OmniLight3D" parent="."]
-light_color = Color(0.62, 0.42, 1, 1)
-light_energy = 2.0
-omni_range = 4.0
+light_color = Color(0.55, 0.3, 1, 1)
+light_energy = 2.5
+omni_range = 5.0

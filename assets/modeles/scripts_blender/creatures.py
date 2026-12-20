@@ -557,9 +557,10 @@ def faire_le_mage(corps, squelette):
 GESTES_MAGE = [
     ("repos-loop", 1, "Idle_Loop", 0, 60),
     ("marche-loop", 1, "Walk_Loop", 0, 32),
-    # Il lève la main pour préparer son sort, puis il le lance.
-    ("preparation", 1, "Spell_Simple_Enter", 0, 13),
-    ("attaque", 1, "Spell_Simple_Shoot", 0, 12),
+    # Il arme son bâton derrière lui, puis il le projette vers sa cible :
+    # la boule de néant part du cristal.
+    ("preparation", 2, "OverhandThrow", 0, 9),
+    ("attaque", 2, "OverhandThrow", 9, 32),
     ("touche", 1, "Hit_Chest", 0, 8),
     ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
     ("mort", 1, "Death01", 0, 57),

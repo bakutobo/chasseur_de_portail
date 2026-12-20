@@ -70,12 +70,14 @@ const SEUIL_DOS: float = -0.15
 ## (Le cahier des charges disait 45 % pendant un coup. Réglage après essai :
 ## 30 %, pour que le héros soit bien campé quand il frappe.)
 const VITESSE_EN_ATTAQUE: float = 0.0
-const VITESSE_EN_GARDE: float = 0.3
+## (En garde, il garde toute sa vitesse : lever le bouclier en courant ne
+## le ralentit pas. Mettre moins de 1.0 pour le ralentir de nouveau.)
+const VITESSE_EN_GARDE: float = 1.0
 ## Le héros s'arrête de marcher vers une créature à cette distance d'elle :
 ## c'est la bonne distance pour un coup de poing.
 const DISTANCE_DE_FRAPPE: float = 1.0
-## Bouclier levé, le héros avance à 45 % de sa vitesse.
-const VITESSE_BOUCLIER_LEVE: float = 0.45
+## Bouclier levé, pareil : il avance à sa vitesse normale.
+const VITESSE_BOUCLIER_LEVE: float = 1.0
 
 ## Contre (« Le contre »).
 const DUREE_GARDE: float = 0.3

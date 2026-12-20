@@ -13,6 +13,10 @@ class_name BouleNeant
 ## `Evenements.contre_reussi(attaquant)`. Si cet attaquant, c'est elle, elle
 ## fait demi-tour. Le héros n'a donc rien de spécial à savoir sur les boules.
 ##
+## À quoi elle ressemble : un coeur noir dans un halo violet, trois éclats de
+## cristal qui tournent autour, et une traînée derrière elle. Quand elle
+## touche quelque chose, elle éclate en étincelles (`_eclater`).
+##
 ## Couches (ARCHITECTURE.md, section 7) : elle est sur `coups_ennemis` et
 ## regarde `monde` + `heros`. Une fois renvoyée, elle regarde `monde` + `ennemis`.
 
@@ -26,6 +30,13 @@ const ETOURDISSEMENT_RENVOI: float = 1.0
 const ARRET_IMAGE_RENVOI: float = 0.07
 const COULEUR_RENVOI: Color = Color("66ffff")
 const MASQUE_MONDE: int = 1
+## Les éclats de cristal font ce nombre de tours par seconde autour du coeur.
+const TOURS_PAR_SECONDE: float = 1.6
+## Elle rejoint sa hauteur de vol à cette vitesse (mètres par seconde).
+const VITESSE_DE_DESCENTE: float = 5.0
+## Les étincelles quand elle éclate.
+const NOMBRE_D_ETINCELLES: int = 18
+const DUREE_DES_ETINCELLES: float = 0.35
 
 var _direction: Vector3 = Vector3.FORWARD
 var _degats: int = 1
@@ -33,9 +44,12 @@ var _recul: float = 0.0
 var _lanceur: Node3D = null
 var _temps_restant: float = DUREE_DE_VIE
 var _est_renvoyee: bool = false
+var _hauteur_de_vol: float = INF   # INF = elle garde sa hauteur de départ.
+var _age: float = 0.0
 
 @onready var _boule: MeshInstance3D = $Boule
 @onready var _lumiere: OmniLight3D = $Lumiere
+@onready var _eclats: Node3D = $Eclats
 
 
 func _ready() -> void:
@@ -46,9 +60,48 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	global_position += _direction * VITESSE * delta \
 			* (MULTIPLICATEUR_VITESSE_RENVOI if _est_renvoyee else 1.0)
+	# Partie du bâton, elle descend (ou monte) jusqu'à sa hauteur de vol.
+	if _hauteur_de_vol != INF:
+		global_position.y = move_toward(global_position.y, _hauteur_de_vol,
+				VITESSE_DE_DESCENTE * delta)
 	_temps_restant -= delta
 	if _temps_restant <= 0.0:
 		queue_free()
+
+
+func _process(delta: float) -> void:
+	# Pour la vue seulement : les éclats tournent, le halo bat comme un coeur.
+	_age += delta
+	_eclats.rotate(_direction, TAU * TOURS_PAR_SECONDE * delta)
+	_boule.scale = Vector3.ONE * (1.0 + sin(_age * 18.0) * 0.1)
+
+
+## Donne la hauteur à laquelle elle doit voler (celle de la poitrine du héros).
+func viser_la_hauteur(hauteur: float) -> void:
+	_hauteur_de_vol = hauteur
+
+
+# Elle disparaît dans une gerbe d'étincelles. Les étincelles sont posées dans
+# la zone, pas dans la boule : elles lui survivent un instant.
+func _eclater() -> void:
+	var gerbe := CPUParticles3D.new()
+	gerbe.one_shot = true
+	gerbe.explosiveness = 1.0
+	gerbe.amount = NOMBRE_D_ETINCELLES
+	gerbe.lifetime = DUREE_DES_ETINCELLES
+	gerbe.spread = 180.0
+	gerbe.gravity = Vector3.ZERO
+	gerbe.initial_velocity_min = 3.0
+	gerbe.initial_velocity_max = 6.0
+	gerbe.scale_amount_min = 0.3
+	gerbe.scale_amount_max = 0.7
+	gerbe.mesh = $Trainee.mesh
+	gerbe.material_override = _boule.get_surface_override_material(0)
+	get_parent().add_child(gerbe)
+	gerbe.global_position = global_position
+	gerbe.emitting = true
+	get_tree().create_timer(DUREE_DES_ETINCELLES + 0.2).timeout.connect(gerbe.queue_free)
+	queue_free()
 
 
 ## Lance la boule vers `direction`. À appeler une fois la boule posée au départ.
@@ -61,7 +114,7 @@ func lancer(direction: Vector3, degats: int, recul: float, lanceur: Node3D) -> v
 
 func _on_body_entered(corps: Node3D) -> void:
 	if not corps.has_method("recevoir_coup"):
-		queue_free()  # Un mur, un pilier.
+		_eclater()  # Un mur, un pilier.
 		return
 
 	var coup: Coup = Coup.new()
@@ -77,7 +130,7 @@ func _on_body_entered(corps: Node3D) -> void:
 		corps.recevoir_coup(coup)
 		Rythme.figer(ARRET_IMAGE_RENVOI)
 		Evenements.coup_porte.emit(coup, corps)  # Chiffre de dégâts, compteur de coups.
-		queue_free()
+		_eclater()
 		return
 
 	coup.degats = _degats
@@ -85,7 +138,7 @@ func _on_body_entered(corps: Node3D) -> void:
 	corps.recevoir_coup(coup)
 	# Si le héros était en garde, `_on_contre_reussi` vient de la renvoyer.
 	if not _est_renvoyee:
-		queue_free()
+		_eclater()
 
 
 func _on_contre_reussi(attaquant: Node3D) -> void:

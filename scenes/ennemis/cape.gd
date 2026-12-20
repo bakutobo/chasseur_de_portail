@@ -16,14 +16,15 @@ extends Node
 ## Pour s'en servir : poser ce noeud dans la scène d'une créature dont le
 ## modèle a des os de cape. Rien d'autre à brancher.
 
-## Plus c'est grand, plus la cape revient vite à sa place (tissu raide).
-@export var raideur: float = 0.25
+## Plus c'est grand, plus la cape revient vite à sa place, dans le dos
+## (tissu raide). Trop petit, elle part dans tous les sens.
+@export var raideur: float = 1.6
 ## Plus c'est grand, plus la cape est freinée par l'air (elle se balance moins).
-@export var frein: float = 0.55
+@export var frein: float = 0.75
 ## Le poids du tissu : il tire la cape vers le bas.
-@export var poids: float = 1.6
+@export var poids: float = 1.0
 ## La force du vent qui fait onduler la cape, même à l'arrêt.
-@export var vent: float = 0.35
+@export var vent: float = 0.12
 
 const NOM_DES_OS: String = "Cape"
 ## L'épaisseur de la cape pour les contacts avec le corps (mètres).
