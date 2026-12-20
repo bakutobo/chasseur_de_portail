@@ -32,6 +32,12 @@ const DELAI_CHEMIN: float = 0.25
 var _habitant: Node3D = null
 var _agent: NavigationAgent3D = null
 var _vitesse_sure: Vector3 = Vector3.ZERO
+# La vitesse vraiment prise, lissée : l'évitement donne une nouvelle vitesse
+# à chaque image de physique, un peu différente à chaque fois ; suivie telle
+# quelle, l'habitant tremblait en marchant. On la suit donc en douceur.
+var _vitesse_lissee: Vector3 = Vector3.ZERO
+## Plus grand = l'habitant suit plus vite les changements de l'évitement.
+const LISSAGE: float = 5.0
 var _avant_chemin: float = 0.0
 
 
@@ -97,7 +103,8 @@ func avancer_vers(point: Vector3, vitesse: float, delta: float) -> Vector3:
 	# L'évitement corrige cette vitesse ; la réponse arrive par `velocity_computed`.
 	_agent.max_speed = vitesse
 	_agent.velocity = voulue
-	var pas: Vector3 = _vitesse_sure * delta
+	_vitesse_lissee = _vitesse_lissee.lerp(_vitesse_sure, 1.0 - exp(-LISSAGE * delta))
+	var pas: Vector3 = _vitesse_lissee * delta
 	pas.y = 0.0
 	var position: Vector3 = _habitant.global_position + pas
 	# La hauteur est celle de son chemin (la carte de Godot flotte un peu
@@ -126,6 +133,7 @@ func s_arreter() -> void:
 	if _agent != null and _carte_prete():
 		_agent.velocity = Vector3.ZERO
 	_vitesse_sure = Vector3.ZERO
+	_vitesse_lissee = Vector3.ZERO
 
 
 func _carte_prete() -> bool:
