@@ -416,12 +416,45 @@ Le jeu garde un rendu 3D normal (les matières des modèles `.glb` telles qu'ell
 | La porte et `DepartHeros` | (0, 0, 25), tourné vers la place | Deux tours rondes, battants ouverts, herse levée |
 | La place des portails | (0, 0, 0) | Cercle de dalles gravées, huit pierres levées, une arche vide au milieu |
 | L'armurier (`Armurier`) | (−17,5, 0, 1) | Étal sous toile rouge, râteliers, boucliers, enclume, forge à braise |
-| L'écurie (`Ecurie`) | (17,5, 0, −4) | Quatre stalles, foin, abreuvoir, enclos, selles (pas encore de chevaux) |
-| La fontaine | (−8, 0, 16) | Sur la grand-rue, avec deux bancs |
+| L'écurie (`Ecurie`) | (17,5, 0, −4) | Quatre stalles et trois chevaux, foin, abreuvoir, enclos et poules, selles |
+| La fontaine | (−8, 0, 16) | Sur la grand-rue : deux vasques, quatre becs, deux bancs, deux bacs fleuris |
 
 Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/scripts_blender/ville_accueil.py` → `assets/modeles/decor/ville_accueil/ville_accueil.glb`. Le script fabrique aussi les murs invisibles : un objet nommé `Collisions-colonly`. Godot lit ce suffixe `-colonly` et en fait un corps solide sans rien dessiner. Si on déplace une maison dans le script, sa collision suit toute seule. Le sol, lui, est une grande boîte dans la scène (`Sol`).
 
+Le décor n'est plus un seul gros objet : `finir()` le découpe en carreaux de 16 m (`Batiments_i_j`, `Details_i_j` pour les pièces de moins de 0,9 m, `Lointain_i_j` hors des murs, plus `Sol`, `Paves`, `Tissus` et l'eau `EauBassin`, `EauVasque`, `EauVasqueHaute`). Godot ne dessine ainsi que les carreaux que la caméra voit. Le script pose aussi des **marqueurs** (des points vides, des `Node3D` dans Godot) : `Cheminee_00` à `Cheminee_15`, `ForgeCheminee`, `ForgeFeu`, `Enclume`, `Forgeron`, `MarchandArmurier`, `MarchandMarche`, `Stalle_0` à `Stalle_3`, `Palefrenier`, `Poulailler`, `Fontaine`, `FontaineBec_0` à `_3`, `FontaineSommet`. Un marqueur regarde « devant » par son +Z. Les tissus (bannières, auvents, linge, fanions) sont des grilles souples : la couleur rouge de chaque sommet dit combien il bouge au vent (0 tenu, 1 libre).
+
 `ville_accueil.gd` s'occupe du temps qu'il fait : le beau temps est réglé dans la scène (`Soleil`, `Environnement`), la tempête dans ses constantes. La musique est celle de la cour (`MUSIQUES` dans `sons.gd`).
+
+### La ville vivante
+
+Tout ce qui bouge est sous le nœud `VieDeLaVille` de `ville_accueil.tscn` :
+
+| Fichier | Rôle |
+| --- | --- |
+| `vie_de_la_ville.gd` | Habille le décor, allume la fumée d'une cheminée sur deux et de la forge, pose les chevaux (`ROBES_DES_STALLES`) et les poules, fait tomber des feuilles des `ARBRES`, sonne la cloche lointaine. `calmer_tout()` arrête la vie quand la tempête se lève. |
+| `matieres_ville.gd` | Remplace chaque couleur unie de Blender par une matière texturée (tableau `TEXTURES` : début du nom de la matière → texture et taille en mètres). Projection triplanaire, sans UV. Coupe les ombres des petites pièces et les cache au-delà de 48 m. |
+| `fontaine_vivante.gd` + `eau.gdshader` | Nœud `Fontaine` : l'eau qui bouge et reflète, des ronds là où l'eau tombe, le bouillon, le rideau de la vasque, les quatre jets, les éclaboussures, le bruit de l'eau. Les mesures en haut du script sont celles de `fontaine()` dans Blender. |
+| `habitant.gd` | Un habitant (modèles de `assets/modeles/villageois/`, faits par `scripts_blender/villageois.py` sur le squelette des packs Quaternius). Trois façons de vivre : `PROMENADE` (suit un chemin), `SUR_PLACE` (marchand), `FORGE` (frappe l'enclume : étincelles et son). Pas de corps solide : il ne gêne pas le héros et ne prend pas les coups ; il s'arrête quand le héros est devant lui. |
+| `cheval.gd`, `poule.gd`, `pigeons.gd`, `oiseaux_du_ciel.gd` | Les animaux (`assets/modeles/animaux/`, faits par `scripts_blender/animaux.py`), animés par script : on tourne leurs morceaux (`Encolure`, `Tete`, `Queue`, `AileGauche`...). Les pigeons s'envolent quand le héros approche et reviennent quand il est loin. |
+| `tissu_au_vent.gdshader`, `fumee.gdshader` | Le vent dans les tissus ; la fumée en bouffées douces. |
+| `Ambiance` (nœuds de la scène) | La foule et les oiseaux (partout, très bas), le feu de la forge (en 3D). Les autres bruits partent avec `Sons.jouer(nom, position)`. |
+
+**Ajouter un habitant :** dans `VieDeLaVille/Habitants`, dupliquer un nœud (par exemple `PaysanGrandRue`), choisir son `modele`, sa façon de vivre, son chemin et son `depart` (0 à 1 sur le chemin), sa `vitesse` et sa `taille`. Pour un marchand : `SUR_PLACE`, le poser à sa place et le tourner vers ses clients (il regarde −Z).
+
+**Ajouter un chemin :** dans `VieDeLaVille/Chemins`, ajouter un `Path3D` et poser ses points au sol, en évitant les murs, les bancs, les lampadaires. L'habitant fait l'aller-retour et peut s'arrêter à chaque point du milieu. Les chemins actuels : `GrandRue`, `FontaineMarche`, `Ecurie`, `Nord`.
+
+**Les textures** sont dans `assets/textures/ville/` : albédo, relief (normal) et rugosité pour pierre, enduit, bois, bois_planche, tuile, ardoise, pave, terre, herbe, tissu, fer, plus `eau_normal.png`. Elles sont fabriquées par `fabriquer_textures.py` (commande en tête du fichier), rien n'est téléchargé (`LICENCE.txt`). **Les sons** de la ville (`eau_fontaine_boucle`, `foule_boucle`, `oiseaux_boucle`, `forge_feu_boucle`, `marteau_enclume`, `cheval_*`, `poule`, `pigeons_envol`, `pigeon_roucoule`, `cloche_lointaine`) sont fabriqués par `fabriquer_les_sons_de_la_vie_en_ville()` dans `fabriquer_sons.py`.
+
+**Performances** (mesurées le 20 décembre 2026, 1920 × 1080, RTX 5070 portable, quatre vues : porte, place, fontaine, vue haute) :
+
+| | Avant | Après |
+| --- | --- | --- |
+| Triangles du décor (Blender) | 520 000 | 542 000 (un seul objet → 58 morceaux) |
+| Triangles dessinés par image (ombres comprises) | 2,7 à 2,8 millions | 0,74 à 1,55 million |
+| Appels de dessin par image | 340 à 460 | 1 000 à 2 100 |
+| Images par seconde (moyenne) | 151 | 139, avec 12 habitants, 3 chevaux, 6 poules, 9 pigeons, 7 hirondelles, l'eau, la fumée et les matières texturées |
+
+Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par carreau) et les matières triplanaires. Si on manque d'images : agrandir `CARREAU` dans `ville_accueil.py`, réduire `DISTANCE_DETAILS`, ou fusionner des matières proches (les quatre teintes de pierre, par exemple).
 
 ### La séquence « le portail surgit »
 

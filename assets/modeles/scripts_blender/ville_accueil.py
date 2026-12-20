@@ -106,8 +106,20 @@ HAUT_REMPART = 7.2
 LARGEUR_PORTE = 4.4
 
 PIECES = []        # Ce qu'on voit.
+PAVES_POSES = []   # Les pavés : des milliers de petites pièces, à part (pas d'ombre).
+TISSUS = []        # Ce qui flotte au vent (bannières, auvents, linge).
+EAUX = []          # L'eau des fontaines : des objets à part, pour l'eau qui bouge.
+MARQUEURS = []     # Des points nommés, sans rien à dessiner, pour Godot.
 COLLISIONS = []    # Ce qui arrête le héros (boîtes invisibles).
 REPERE = Matrix.Identity(4)   # Le repère du bâtiment en cours de construction.
+
+# Le découpage de la ville pour Godot : un seul gros objet serait dessiné en
+# entier même quand on n'en voit qu'un coin. On range donc les pièces par
+# carreaux de CARREAU mètres : Godot ne dessine que les carreaux devant la
+# caméra. Les petites pièces (plus petites que PETITE_PIECE) vont dans des
+# objets « Details » à part, que Godot dessine sans ombre et cache de loin.
+CARREAU = 16.0
+PETITE_PIECE = 0.9
 
 
 # --- Les outils -------------------------------------------------------------
@@ -167,6 +179,75 @@ def secteur(r1, r2, a1, a2, z0, z1, materiau, segments=4, cx=0.0, cy=0.0):
     bm.faces.new((ib[-1], it[-1], ot[-1], ob[-1]))
     bm.transform(REPERE)
     return atelier._finir(bm, "decor", materiau, False, PIECES)
+
+
+def tour_de_potier(profil_rz, materiau, cotes=24, cx=0.0, cy=0.0, lisse=True, liste=None):
+    """Une forme ronde tournée, comme sur un tour de potier : `profil_rz` est
+    une liste de (rayon, hauteur), de bas en haut. Sert aux vasques, aux
+    colonnes moulurées, aux pots."""
+    bm = bmesh.new()
+    anneaux = []
+    for r, z in profil_rz:
+        anneau = []
+        for i in range(cotes):
+            a = math.tau * i / cotes
+            anneau.append(bm.verts.new((cx + r * math.cos(a), cy + r * math.sin(a), z)))
+        anneaux.append(anneau)
+    for bas, haut in zip(anneaux, anneaux[1:]):
+        for i in range(cotes):
+            j = (i + 1) % cotes
+            bm.faces.new((bas[i], bas[j], haut[j], haut[i]))
+    if profil_rz[0][0] > 0.001:
+        bm.faces.new(list(reversed(anneaux[0])))
+    if profil_rz[-1][0] > 0.001:
+        bm.faces.new(anneaux[-1])
+    bm.transform(REPERE)
+    return atelier._finir(bm, "decor", materiau, lisse, PIECES if liste is None else liste)
+
+
+def marqueur(nom, x, y, z=0.0, angle=0.0):
+    """Un point nommé (un « empty » de Blender) : Godot en fait un Node3D
+    vide. Les scripts de la ville s'en servent pour savoir où poser la fumée
+    des cheminées, les chevaux, le forgeron... Il est posé dans le repère en cours."""
+    objet = bpy.data.objects.new(nom, None)
+    bpy.context.scene.collection.objects.link(objet)
+    objet.matrix_world = REPERE @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(angle), 4, 'Z')
+    MARQUEURS.append(objet)
+    return objet
+
+
+def toile(coins, materiau, poids, colonnes=6, lignes=10, liste=None):
+    """Un morceau de tissu souple : une grille de points entre quatre coins
+    (haut-gauche, haut-droite, bas-droite, bas-gauche), dans le repère en
+    cours. Chaque point reçoit un « poids » de vent, rangé dans la couleur
+    des sommets (rouge) : 0 = tenu (il ne bouge pas), 1 = libre (il flotte).
+    `poids(u, v, p)` le donne : u de 0 à 1 de gauche à droite, v de 0 (haut)
+    à 1 (bas), p le point lui-même (dans le repère en cours).
+    Dans Godot, le shader `tissu_au_vent.gdshader` fait onduler la grille."""
+    hg, hd, bd, bg = (Vector(c) for c in coins)
+    bm = bmesh.new()
+    couleurs = []
+    grille = []
+    for j in range(lignes + 1):
+        v = j / lignes
+        rangee = []
+        for i in range(colonnes + 1):
+            u = i / colonnes
+            haut = hg.lerp(hd, u)
+            bas = bg.lerp(bd, u)
+            point = haut.lerp(bas, v)
+            rangee.append(bm.verts.new(point))
+            couleurs.append(max(0.0, min(1.0, poids(u, v, point))))
+        grille.append(rangee)
+    for j in range(lignes):
+        for i in range(colonnes):
+            bm.faces.new((grille[j][i], grille[j + 1][i], grille[j + 1][i + 1], grille[j][i + 1]))
+    bm.transform(REPERE)
+    objet = atelier._finir(bm, "decor", materiau, True, TISSUS if liste is None else liste)
+    attribut = objet.data.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
+    for k, valeur in enumerate(couleurs):
+        attribut.data[k].color = (valeur, 0.0, 0.0, 1.0)
+    return objet
 
 
 def piece_de_bois(depart, arrivee, epaisseur, materiau="BoisBrut", plan="x"):
@@ -233,10 +314,10 @@ def paves():
             longueur = random.uniform(0.38, 0.78)
             cx, cy = x + longueur / 2, y + profondeur / 2
             if est_pave(cx, cy) and math.hypot(cx, cy) > 7.3:
-                b((cx, cy, 0.005 + random.uniform(-0.012, 0.012)),
-                  (longueur - 0.05, profondeur - 0.05, 0.10), random.choice(PAVES),
-                  tourne=(random.uniform(-1.5, 1.5), random.uniform(-1.5, 1.5), random.uniform(-3, 3)),
-                  biseau=0.035)
+                boite("decor", (cx, cy, 0.005 + random.uniform(-0.012, 0.012)),
+                      (longueur - 0.05, profondeur - 0.05, 0.10), random.choice(PAVES),
+                      tourne=(random.uniform(-1.5, 1.5), random.uniform(-1.5, 1.5), random.uniform(-3, 3)),
+                      biseau=0.035, repere=REPERE, liste=PAVES_POSES)
             x += longueur
         y += profondeur
 
@@ -278,8 +359,10 @@ def tour(x, y, rayon, hauteur, avec_banniere=None):
           cotes=20)
     t((x, y, sommet), (x, y, sommet + 1.3), 0.03, 0.02, "Fer", cotes=6)
     if avec_banniere is not None:
-        # Un fanion au bout de la flèche.
-        b((x + 0.45, y, sommet + 1.05), (0.85, 0.02, 0.4), avec_banniere, biseau=0.0)
+        # Un fanion au bout de la flèche : il claque au vent.
+        haut, bas = sommet + 1.25, sommet + 0.85
+        toile(((x + 0.03, y, haut), (x + 1.0, y, haut - 0.12), (x + 1.0, y, bas + 0.12), (x + 0.03, y, bas)),
+              avec_banniere, lambda u, v, p: u ** 1.3, colonnes=8, lignes=3)
     solide((x, y, hauteur / 2), (rayon * 1.8, rayon * 1.8, hauteur))
 
 
@@ -388,22 +471,32 @@ def porte():
 
 def banniere(x, y, angle, couleur, hauteur_haut=6.6, longueur=3.4, motif="TissuOcre"):
     """Une longue bannière de tissu pendue au mur, avec un motif au milieu.
-    Elle fait quelques plis (des bandes un peu décalées)."""
+    Le bas est en pointe. C'est une vraie toile souple : elle ondule au vent
+    (plus elle descend, plus elle bouge)."""
     placer(x, y, angle)
     b((0, -0.15, hauteur_haut + 0.05), (1.6, 0.08, 0.08), "BoisBrut", biseau=0.01)
     for bout in (-0.85, 0.85):
         boule((bout, -0.15, hauteur_haut + 0.05), (0.06, 0.06, 0.06), "Laiton", finesse=1)
-    bandes = 6
-    for i in range(bandes):
-        cx = -0.7 + (i + 0.5) * 1.4 / bandes
-        pli = 0.05 * math.sin(i * 1.9)
-        long_ = longueur - (0.35 if i in (0, bandes - 1) else 0.0) * 0  # Le bas est en pointe.
-        long_ = longueur - abs(cx) * 0.6
-        b((cx, -0.2 + pli, hauteur_haut - long_ / 2), (1.4 / bandes + 0.01, 0.02, long_), couleur, biseau=0.0)
-    # Le motif : une bande et un losange.
-    b((0, -0.235, hauteur_haut - 0.5), (1.42, 0.02, 0.14), motif, biseau=0.0)
-    b((0, -0.235, hauteur_haut - 1.45), (0.55, 0.02, 0.55), motif, tourne=(0, 45, 0), biseau=0.0)
-    b((0, -0.245, hauteur_haut - 1.45), (0.25, 0.02, 0.25), couleur, tourne=(0, 45, 0), biseau=0.0)
+    hh = hauteur_haut
+
+    def pend(u, v, p):
+        return max(0.0, (hh - p.z) / longueur) ** 1.2
+
+    for sx in (-1, 1):            # Deux moitiés : le bas descend en pointe vers le milieu.
+        bord, milieu = sx * 0.7, 0.0
+        coins = ((bord, -0.2, hh), (milieu, -0.2, hh), (milieu, -0.2, hh - longueur),
+                 (bord, -0.2, hh - longueur + 0.42))
+        if sx > 0:
+            coins = (coins[1], coins[0], coins[3], coins[2])
+        toile(coins, couleur, pend, colonnes=4, lignes=14)
+    # Le motif : une bande et un losange, cousus sur la toile.
+    zb = hh - 0.5
+    toile(((-0.69, -0.21, zb + 0.07), (0.69, -0.21, zb + 0.07), (0.69, -0.21, zb - 0.07), (-0.69, -0.21, zb - 0.07)),
+          motif, pend, colonnes=8, lignes=1)
+    for demi, mat, ecart in ((0.39, motif, -0.215), (0.18, couleur, -0.22)):
+        zl = hh - 1.45
+        toile(((0, ecart, zl + demi), (demi, ecart, zl), (0, ecart, zl - demi), (-demi, ecart, zl)),
+              mat, pend, colonnes=3, lignes=3)
 
 
 # --- Les maisons ------------------------------------------------------------
@@ -613,23 +706,29 @@ def maison(x, y, angle, L=7.0, P=6.0, etages=1, toit="Tuile", enduit="Enduit", v
         b((cx, cy, haut / 2 + z0 / 2), (0.8, 0.8, haut - z0), "PierreChaude", biseau=0.03)
         b((cx, cy, haut + 0.05), (1.0, 1.0, 0.16), "PierreChaudeSombre", biseau=0.02)
         b((cx, cy, haut + 0.2), (0.5, 0.5, 0.2), "TerreCuite", biseau=0.02)
+        marqueur("Cheminee_%02d" % len([m for m in MARQUEURS if m.name.startswith("Cheminee")]), cx, cy, haut + 0.32)
     solide((0, 0, 3.0), (L + 0.1, P + 0.1, 6.0))
 
 
 def auvent(x, y_face, z_haut, largeur, avancee, couleur):
     """Un auvent de toile rayée sur sa barre, qui penche vers la rue (-Y).
-    Il est posé dans le repère en cours (celui d'une maison)."""
+    Il est posé dans le repère en cours (celui d'une maison). La toile
+    frémit un peu, et le lambrequin (la bande qui pend au bord) se balance."""
     a = math.radians(22)
     longueur = avancee / math.cos(a)
     bandes = max(3, int(largeur / 0.42))
+    z_bord = z_haut - math.sin(a) * longueur
+    y_bord = y_face - avancee
     for i in range(bandes):
-        cx = x - largeur / 2 + (i + 0.5) * largeur / bandes
+        x0 = x - largeur / 2 + i * largeur / bandes
+        x1 = x0 + largeur / bandes + 0.005
         mat = couleur if i % 2 == 0 else "TissuCreme"
-        b((cx, y_face - avancee / 2, z_haut - math.sin(a) * longueur / 2), (largeur / bandes + 0.005, longueur, 0.03),
-          mat, tourne=(-math.degrees(a), 0, 0), biseau=0.0)
-        # Le lambrequin : la bande qui pend au bord, en festons.
-        b((cx, y_face - avancee, z_haut - math.sin(a) * longueur - 0.12), (largeur / bandes - 0.02, 0.02, 0.24),
-          mat, biseau=0.0)
+        toile(((x0, y_face, z_haut), (x1, y_face, z_haut), (x1, y_bord, z_bord), (x0, y_bord, z_bord)),
+              mat, lambda u, v, p: 0.12 * v, colonnes=2, lignes=4)
+        # Le lambrequin, en festons.
+        toile(((x0 + 0.01, y_bord, z_bord), (x1 - 0.015, y_bord, z_bord),
+               (x1 - 0.015, y_bord, z_bord - 0.26), (x0 + 0.01, y_bord, z_bord - 0.26)),
+              mat, lambda u, v, p: 0.12 + 0.5 * v, colonnes=2, lignes=2)
     for dx in (-1, 1):
         b((x + dx * largeur / 2, y_face - avancee / 2, z_haut - math.sin(a) * longueur / 2 - 0.05),
           (0.04, longueur, 0.04), "Fer", tourne=(-math.degrees(a), 0, 0), biseau=0.0)
@@ -736,27 +835,65 @@ def arche_des_voyages():
 # --- La fontaine --------------------------------------------------------------
 
 def fontaine(x, y):
+    """La fontaine de la grand-rue : un bassin à huit pans sur une marche,
+    une colonne moulurée, deux vasques l'une sur l'autre et une pomme de pin
+    au sommet. L'eau déborde de la vasque du haut, coule par quatre becs dans
+    le bassin. L'eau elle-même (les surfaces) est rangée à part (`EAUX`) :
+    dans Godot, un shader la fait bouger, et des particules font les jets."""
     placer(x, y, 0)
-    # Le bassin à huit pans, son eau, et son rebord.
+    huit = [i * math.tau / 8 + math.pi / 8 for i in range(9)]
     for i in range(8):
-        a1, a2 = i * math.tau / 8 + math.pi / 8, (i + 1) * math.tau / 8 + math.pi / 8
-        secteur(2.0, 2.35, a1, a2, 0.0, 0.62, random.choice(("PierreChaudeClaire", "PierreChaude")), segments=1)
-        secteur(1.98, 2.45, a1, a2, 0.62, 0.74, "PierreChaudeClaire", segments=1)
-    t((0, 0, 0.0), (0, 0, 0.5), 2.02, 2.02, "Eau", cotes=8, lisse=False)
-    # La colonne, la vasque du haut, et le pommeau.
-    t((0, 0, 0.0), (0, 0, 1.7), 0.32, 0.26, "PierreChaudeClaire", cotes=12)
-    t((0, 0, 1.6), (0, 0, 1.85), 0.3, 0.95, "PierreChaudeClaire", cotes=16)
-    t((0, 0, 1.85), (0, 0, 1.95), 0.95, 0.95, "PierreChaudeClaire", cotes=16)
-    t((0, 0, 1.88), (0, 0, 1.92), 0.86, 0.86, "Eau", cotes=16)
-    t((0, 0, 1.9), (0, 0, 2.5), 0.16, 0.12, "PierreChaude", cotes=10)
-    boule((0, 0, 2.6), (0.17, 0.17, 0.17), "PierreChaudeClaire", finesse=2)
-    # Quatre filets d'eau qui tombent de la vasque.
-    for i in range(4):
-        a = i * math.tau / 4 + math.pi / 4
-        x1, y1 = math.cos(a) * 0.92, math.sin(a) * 0.92
-        x2, y2 = math.cos(a) * 1.15, math.sin(a) * 1.15
-        t((x1, y1, 1.9), (x2, y2, 1.4), 0.03, 0.025, "Eau", cotes=6)
-        t((x2, y2, 1.4), (math.cos(a) * 1.22, math.sin(a) * 1.22, 0.5), 0.025, 0.035, "Eau", cotes=6)
+        a1, a2 = huit[i], huit[i + 1]
+        # La marche autour, puis la paroi du bassin et ses moulures.
+        secteur(2.3, 2.95, a1 + 0.004, a2 - 0.004, -0.05, 0.08, "PierreChaudeSombre", segments=1)
+        secteur(2.0, 2.35, a1, a2, 0.08, 0.62, random.choice(("PierreChaudeClaire", "PierreChaude")), segments=1)
+        secteur(2.33, 2.43, a1, a2, 0.08, 0.2, "PierreChaudeClaire", segments=1)          # Le socle.
+        secteur(2.33, 2.4, a1, a2, 0.46, 0.52, "PierreChaudeClaire", segments=1)          # Le cordon.
+        secteur(1.96, 2.47, a1, a2, 0.62, 0.71, "PierreChaudeClaire", segments=1)         # La margelle,
+        secteur(2.0, 2.43, a1, a2, 0.71, 0.75, "PierreChaudeClaire", segments=1)          # et son arrondi.
+        # Un panneau creusé sur chaque face : un cadre de quatre baguettes.
+        milieu = (a1 + a2) / 2
+        rx, ry = math.cos(milieu), math.sin(milieu)
+        r_face = 2.35 * math.cos(math.pi / 8) + 0.012
+        for dz, haut in ((0.235, 0.025), (0.43, 0.025)):
+            b((rx * r_face, ry * r_face, dz), (1.1, 0.025, haut), "PierreChaudeSombre",
+              tourne=(0, 0, math.degrees(milieu) + 90), biseau=0.0)
+        for dl in (-0.54, 0.54):
+            b((rx * r_face - ry * dl, ry * r_face + rx * dl, 0.333), (0.025, 0.025, 0.2), "PierreChaudeSombre",
+              tourne=(0, 0, math.degrees(milieu) + 90), biseau=0.0)
+    # La colonne et la vasque du bas (tournées).
+    tour_de_potier([(0.56, 0.0), (0.56, 0.22), (0.47, 0.3), (0.4, 0.34), (0.33, 0.44), (0.28, 0.6), (0.26, 1.25),
+                    (0.31, 1.3), (0.31, 1.37), (0.26, 1.42), (0.24, 1.56)], "PierreChaudeClaire", cotes=28)
+    tour_de_potier([(0.2, 1.52), (0.36, 1.6), (0.72, 1.75), (0.98, 1.89), (1.09, 1.96), (1.1, 2.03), (1.04, 2.06),
+                    (0.99, 2.0), (0.62, 1.95), (0.3, 1.94)], "PierreChaudeClaire", cotes=32)
+    # Quatre becs sous la vasque : une petite tête ronde, une gargouille.
+    for k in range(4):
+        a = k * math.tau / 4 + math.pi / 4
+        ca, sa = math.cos(a), math.sin(a)
+        boule((ca * 1.04, sa * 1.04, 1.86), (0.12, 0.12, 0.11), "PierreChaude", finesse=2)
+        t((ca * 1.1, sa * 1.1, 1.85), (ca * 1.27, sa * 1.27, 1.83), 0.045, 0.035, "PierreChaudeClaire", cotes=8)
+        marqueur("FontaineBec_%d" % k, ca * 1.27, sa * 1.27, 1.83, math.degrees(a))
+    # La colonne du haut, la petite vasque, la pomme de pin.
+    tour_de_potier([(0.16, 1.93), (0.14, 2.1), (0.11, 2.42), (0.15, 2.47), (0.15, 2.52), (0.12, 2.57)],
+                   "PierreChaude", cotes=20)
+    tour_de_potier([(0.1, 2.54), (0.26, 2.6), (0.45, 2.7), (0.56, 2.78), (0.57, 2.84), (0.52, 2.86), (0.48, 2.81),
+                    (0.2, 2.77)], "PierreChaudeClaire", cotes=28)
+    tour_de_potier([(0.07, 2.77), (0.11, 2.86), (0.13, 2.96), (0.115, 3.05), (0.075, 3.14), (0.03, 3.2), (0.0, 3.22)],
+                   "PierreChaude", cotes=14)
+    marqueur("FontaineSommet", 0, 0, 3.22)
+    # L'eau : le bassin, la vasque du bas, la vasque du haut.
+    for nom, rayon, z, cotes in (("EauBassin", 2.04, 0.52, 8), ("EauVasque", 1.0, 1.995, 32),
+                                 ("EauVasqueHaute", 0.5, 2.82, 28)):
+        bm = bmesh.new()
+        decalage = math.pi / 8 if cotes == 8 else 0.0
+        bord = [bm.verts.new((rayon * math.cos(decalage + math.tau * i / cotes),
+                              rayon * math.sin(decalage + math.tau * i / cotes), z)) for i in range(cotes)]
+        bm.faces.new(bord)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bm.transform(REPERE)
+        eau = atelier._finir(bm, "decor", "Eau", True, EAUX)
+        eau.name = nom
+    marqueur("Fontaine", 0, 0, 0)
     solide((0, 0, 0.6), (4.6, 4.6, 1.2))
     # Deux bancs de pierre.
     for sx in (-1, 1):
@@ -765,6 +902,20 @@ def fontaine(x, y):
         for dx in (-0.65, 0.65):
             b((dx, 0, 0.2), (0.25, 0.4, 0.4), "PierreChaude", biseau=0.03)
         solide((0, 0, 0.3), (1.8, 0.5, 0.6))
+    # Deux bacs de pierre fleuris, devant et derrière.
+    for sy in (-1, 1):
+        placer(x, y + sy * 3.7, 0)
+        b((0, 0, 0.28), (1.7, 0.6, 0.56), "PierreChaudeClaire", biseau=0.04)
+        b((0, 0, 0.58), (1.8, 0.7, 0.06), "PierreChaude", biseau=0.02)
+        b((0, 0, 0.6), (1.6, 0.5, 0.04), "TerreBattue", biseau=0.0)
+        for k in range(7):
+            fx = -0.68 + k * 0.227
+            boule((fx, random.uniform(-0.08, 0.08), 0.72), (0.15, 0.15, 0.14), "Feuillage", finesse=1, bosses=0.25)
+            couleur = random.choice(("FleurRouge", "FleurJaune", "FleurMauve", "TissuCreme"))
+            for _ in range(3):
+                boule((fx + random.uniform(-0.1, 0.1), random.uniform(-0.15, 0.15), 0.84 + random.uniform(0, 0.06)),
+                      (0.04, 0.04, 0.035), couleur, finesse=1)
+        solide((0, 0, 0.4), (1.8, 0.7, 0.8))
 
 
 # --- Les objets de la vie ---------------------------------------------------
@@ -781,12 +932,14 @@ def tonneau(x, y, z=0.0, couche=False, angle=0.0):
             r = 0.385 if s == 0.0 else 0.34
             t(c + d * (s - 0.03), c + d * (s + 0.03), r, r, "Fer", cotes=12)
         return
-    t((x, y, z), (x, y, z + 0.45), 0.3, 0.37, "BoisClair", cotes=12)
-    t((x, y, z + 0.45), (x, y, z + 0.9), 0.37, 0.3, "BoisClair", cotes=12)
-    for zz in (0.1, 0.45, 0.8):
-        r = 0.385 if zz == 0.45 else 0.335
-        t((x, y, z + zz - 0.03), (x, y, z + zz + 0.03), r, r, "Fer", cotes=12)
-    t((x, y, z + 0.88), (x, y, z + 0.9), 0.28, 0.28, "BoisBrut", cotes=12)
+    # Le ventre du tonneau, en douelles (planches courbes) un peu inégales.
+    profil_ventre = [(0.3, 0.0), (0.335, 0.15), (0.362, 0.3), (0.372, 0.45), (0.362, 0.6), (0.335, 0.75), (0.3, 0.9)]
+    profil = [(r, z + zz) for r, zz in profil_ventre]
+    tour_de_potier(profil, random.choice(("BoisClair", "BoisClair", "BoisBrut")), cotes=16, cx=x, cy=y, lisse=False)
+    for zz, r in ((0.1, 0.338), (0.2, 0.355), (0.7, 0.355), (0.8, 0.338)):
+        tour_de_potier([(r - 0.01, z + zz - 0.025), (r + 0.006, z + zz - 0.02), (r + 0.006, z + zz + 0.02),
+                        (r - 0.01, z + zz + 0.025)], "Fer", cotes=24, cx=x, cy=y)
+    t((x, y, z + 0.86), (x, y, z + 0.885), 0.29, 0.29, "BoisBrut", cotes=20)
 
 
 def caisse(x, y, z, taille, angle, contenu=None):
@@ -917,11 +1070,14 @@ def armurier():
         b((px, yf - 1.6, 2.65), (0.12, 3.4, 0.14), "BoisBrut", tourne=(-9, 0, 0), biseau=0.01)
     a = math.radians(10)
     for i in range(9):
-        cx = -3.9 + (i + 0.5) * 7.8 / 9
-        b((cx, yf - 1.65, 2.82 - 0.1), (7.8 / 9 + 0.01, 3.5, 0.03), "TissuRouge" if i % 2 == 0 else "TissuOcre",
-          tourne=(-math.degrees(a), 0, 0), biseau=0.0)
-        b((cx, yf - 3.38, 2.42), (7.8 / 9 - 0.03, 0.02, 0.3), "TissuRouge" if i % 2 == 0 else "TissuOcre",
-          biseau=0.0)
+        x0 = -3.9 + i * 7.8 / 9
+        x1 = x0 + 7.8 / 9 + 0.01
+        mat = "TissuRouge" if i % 2 == 0 else "TissuOcre"
+        za, zb = 2.5, 3.08          # La toile remonte vers la rue, posée sur les pannes.
+        toile(((x0, yf + 0.1, za), (x1, yf + 0.1, za), (x1, yf - 3.4, zb), (x0, yf - 3.4, zb)),
+              mat, lambda u, v, p: 0.1 * math.sin(math.pi * v), colonnes=2, lignes=6)
+        toile(((x0 + 0.015, yf - 3.4, zb), (x1 - 0.025, yf - 3.4, zb), (x1 - 0.025, yf - 3.4, zb - 0.32),
+               (x0 + 0.015, yf - 3.4, zb - 0.32)), mat, lambda u, v, p: 0.1 + 0.5 * v, colonnes=2, lignes=2)
     # Le comptoir, et ce qu'il y a dessus.
     b((-0.8, yf - 3.0, 0.92), (4.2, 0.9, 0.08), "BoisClair", biseau=0.01)
     b((-0.8, yf - 3.4, 0.46), (4.2, 0.06, 0.86), "BoisBrut", biseau=0.01)
@@ -951,6 +1107,8 @@ def armurier():
         boule((fx + random.uniform(-0.45, 0.45), fy + random.uniform(-0.35, 0.35), 0.97),
               (0.09, 0.09, 0.06), random.choice(("Charbon", "Charbon", "Feu")), finesse=1, bosses=0.3)
     boule((fx, fy, 0.96), (0.42, 0.32, 0.07), "Feu", finesse=2)          # Le cœur de braise.
+    marqueur("ForgeFeu", fx, fy, 1.0)
+    marqueur("ForgeCheminee", fx, fy + 0.3, 6.3)
     b((fx, fy + 0.1, 2.6), (1.9, 1.6, 1.5), "PierreChaude", effile=(0.45, 0.45), biseau=0.03)   # La hotte.
     b((fx, fy + 0.3, 4.6), (0.75, 0.75, 3.0), "PierreChaude", biseau=0.03)
     b((fx, fy + 0.3, 6.15), (0.95, 0.95, 0.15), "PierreChaudeSombre", biseau=0.02)
@@ -970,6 +1128,9 @@ def armurier():
     t((ex - 0.12, ey + 0.02, 0.92), (ex + 0.1, ey + 0.05, 0.92), 0.018, 0.018, "BoisClair", cotes=6)
     b((ex - 0.12, ey + 0.02, 0.93), (0.05, 0.1, 0.05), "Fer", biseau=0.005)
     solide((ex, ey, 0.5), (0.7, 0.7, 1.0))
+    marqueur("Enclume", ex + 0.1, ey, 0.92)
+    marqueur("Forgeron", ex - 0.05, ey + 0.66, 0.0)                  # Il regarde la rue, l'enclume devant lui.
+    marqueur("MarchandArmurier", -1.2, yf - 2.35, 0.0)               # Derrière son comptoir.
     tonneau(fx + 0.4, fy - 1.3)
     t((fx + 0.4, fy - 1.3, 0.8), (fx + 0.4, fy - 1.3, 0.84), 0.3, 0.3, "Eau", cotes=12)
     solide((fx + 0.4, fy - 1.3, 0.5), (0.8, 0.8, 1.0))
@@ -989,6 +1150,55 @@ def armurier():
     sac(3.5, yf - 2.3)
     sac(3.95, yf - 2.6, couche=True)
     solide((3.75, yf - 1.4, 0.5), (1.1, 2.6, 1.0))
+
+
+def nappe(point, materiau, epaisseur, nu=12, nv=8, lisse=True):
+    """Une surface courbe et épaisse (cuir, toile raide) : `point(u, v)`
+    donne sa forme, u et v allant de -1 à 1. Sert à la selle."""
+    bm = bmesh.new()
+    grille = [[bm.verts.new(point(-1 + 2 * i / nu, -1 + 2 * j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+    for j in range(nv):
+        for i in range(nu):
+            bm.faces.new((grille[j][i], grille[j][i + 1], grille[j + 1][i + 1], grille[j + 1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=epaisseur)
+    bm.transform(REPERE)
+    return atelier._finir(bm, "decor", materiau, lisse, PIECES)
+
+
+def selle(x, y, z):
+    """Une selle de cuir posée sur son chevalet (le long de X) : un siège
+    creusé qui remonte en troussequin derrière et en pommeau devant, deux
+    quartiers qui tombent sur les flancs, un tapis de laine dessous, les
+    étrivières et les étriers de fer, la sangle qui pend."""
+    def siege(u, v):
+        hauteur = 0.035 * u * u - 0.05 * v * v
+        if u < -0.6:
+            hauteur += 0.16 * ((-u - 0.6) / 0.4) ** 2 * (1 - 0.5 * v * v)      # Le troussequin.
+        if u > 0.65:
+            hauteur += 0.09 * ((u - 0.65) / 0.35) ** 1.5 * (1 - 0.8 * v * v)  # Le pommeau.
+        return (x + u * 0.34, y + v * 0.2 * (1 - 0.18 * u), z + 0.1 + hauteur)
+
+    nappe(siege, "Cuir", 0.025, nu=16, nv=8)
+    for cote in (-1, 1):
+        def quartier(u, v, c=cote):
+            w = (v + 1) / 2                                     # 0 en haut, 1 en bas.
+            return (x + u * 0.22 * (1 - 0.25 * w) + 0.04, y + c * (0.19 + 0.06 * w), z + 0.09 - 0.36 * w)
+        nappe(quartier, "CuirSombre", 0.014, nu=6, nv=6)
+        # L'étrivière (la courroie) et l'étrier.
+        b((x + 0.08, y + cote * 0.262, z - 0.08), (0.035, 0.008, 0.42), "Cuir", biseau=0.002)
+        ey, ez = y + cote * 0.27, z - 0.34
+        for k in range(10):                                    # L'étrier : un arc de fer en D.
+            a1, a2 = math.pi * k / 10, math.pi * (k + 1) / 10
+            t((x + 0.08 + math.cos(a1) * 0.06, ey, ez - math.sin(a1) * 0.1),
+              (x + 0.08 + math.cos(a2) * 0.06, ey, ez - math.sin(a2) * 0.1), 0.008, 0.008, "Fer", cotes=6)
+        b((x + 0.08, ey, ez - 0.1), (0.13, 0.05, 0.012), "Fer", biseau=0.003)
+    def tapis(u, v):
+        return (x + u * 0.4, y + v * 0.3, z + 0.06 - 0.22 * max(0.0, abs(v) - 0.45) ** 1.5 + 0.01 * u * u)
+    nappe(tapis, random.choice(("TissuBleu", "TissuRouge")), 0.012, nu=10, nv=10)
+    # La sangle, qui pend d'un côté jusqu'au sol, avec sa boucle.
+    piece_de_bois((x - 0.05, y - 0.3, z - 0.05), (x - 0.1, y - 0.42, z - 0.85), 0.06, "Cuir", plan="y")
+    b((x - 0.1, y - 0.43, z - 0.86), (0.08, 0.02, 0.06), "Fer", biseau=0.004)
 
 
 def ecurie():
@@ -1046,6 +1256,10 @@ def ecurie():
             for k in range(4):
                 b((cx - 1.25, -P / 2 - 0.3 - k * 0.27, 0.75), (0.06, 0.25, 1.3), "BoisClair", biseau=0.008)
             piece_de_bois((cx - 1.22, -P / 2 - 0.15, 0.2), (cx - 1.22, -P / 2 - 1.2, 1.3), 0.1, "BoisBrut", plan="y")
+    for i in range(4):                                                # Un cheval par stalle, tête vers l'allée.
+        marqueur("Stalle_%d" % i, -L / 2 + (i + 0.5) * L / 4, 0.45, 0.0)
+    marqueur("Palefrenier", -4.5, -P / 2 - 1.2, 0.0, 180)
+    marqueur("Poulailler", -3.6, -P / 2 - 2.6, 0.0)
     solide((0, P / 2, 2.0), (L, 0.6, 4.0))
     for sx in (-1, 1):
         solide((sx * L / 2, 0, 2.0), (0.6, P, 4.0))
@@ -1079,15 +1293,7 @@ def ecurie():
             for dy in (-0.25, 0.25):
                 piece_de_bois((sx + dx, cy + dy, 0.0), (sx + dx * 0.8, cy, 0.95), 0.07, "BoisGris")
         b((sx, cy, 0.97), (1.1, 0.1, 0.1), "BoisGris", biseau=0.01)
-        # La selle : un siège de cuir creusé, un pommeau, des quartiers, des étriers.
-        b((sx, cy, 1.08), (0.62, 0.44, 0.12), "Cuir", biseau=0.05, effile=(0.85, 0.9))
-        b((sx + 0.3, cy, 1.16), (0.1, 0.3, 0.16), "Cuir", biseau=0.03)
-        b((sx - 0.32, cy, 1.18), (0.08, 0.42, 0.2), "Cuir", biseau=0.03)
-        for dy in (-1, 1):
-            b((sx, cy + dy * 0.26, 0.85), (0.45, 0.04, 0.45), "CuirSombre", tourne=(dy * 12, 0, 0), biseau=0.02)
-            t((sx, cy + dy * 0.3, 0.75), (sx, cy + dy * 0.3, 0.45), 0.012, 0.012, "Cuir", cotes=4)
-            t((sx - 0.06, cy + dy * 0.3, 0.42), (sx + 0.06, cy + dy * 0.3, 0.42), 0.05, 0.05, "Fer", cotes=8)
-        b((sx, cy, 1.02), (0.7, 0.5, 0.03), random.choice(("TissuBleu", "TissuRouge")), biseau=0.0)   # Le tapis.
+        selle(sx, cy, 1.02)
         solide((sx, cy, 0.6), (1.2, 0.9, 1.2))
     for k in range(3):
         bx = 1.0 + k * 0.6
@@ -1119,9 +1325,14 @@ def marche(x, y):
             b((px, py, 1.25), (0.1, 0.1, 2.5 if py > 0 else 2.2), "BoisBrut", biseau=0.01)
     a = math.radians(12)
     for i in range(7):
-        cx = -1.75 + (i + 0.5) * 3.5 / 7
-        b((cx, 0.2, 2.35), (3.5 / 7 + 0.01, 1.9, 0.03), "TissuOcre" if i % 2 == 0 else "TissuCreme",
-          tourne=(-math.degrees(a), 0, 0), biseau=0.0)
+        x0 = -1.75 + i * 3.5 / 7
+        x1 = x0 + 3.5 / 7 + 0.01
+        mat = "TissuOcre" if i % 2 == 0 else "TissuCreme"
+        za, zb = 2.35 + math.sin(a) * 0.95, 2.35 - math.sin(a) * 0.95
+        toile(((x0, 1.15, za), (x1, 1.15, za), (x1, -0.75, zb), (x0, -0.75, zb)),
+              mat, lambda u, v, p: 0.1 * math.sin(math.pi * v), colonnes=2, lignes=5)
+        toile(((x0 + 0.01, -0.75, zb), (x1 - 0.015, -0.75, zb), (x1 - 0.015, -0.75, zb - 0.22),
+               (x0 + 0.01, -0.75, zb - 0.22)), mat, lambda u, v, p: 0.1 + 0.5 * v, colonnes=2, lignes=2)
     b((0, -0.2, 0.85), (3.3, 1.0, 0.07), "BoisClair", biseau=0.01)
     for px in (-1.5, 1.5):
         for py in (-0.6, 0.2):
@@ -1129,10 +1340,83 @@ def marche(x, y):
     for i, contenu in enumerate(("Pomme", "Legume", "Courge", "Pomme")):
         caisse(-1.2 + i * 0.8, -0.2, 0.89, 0.5, random.uniform(-5, 5), contenu)
     caisse(1.9, -0.9, 0.0, 0.55, 10, "Legume")
+    marqueur("MarchandMarche", 0.0, 0.6, 0.0)
     caisse(1.9, -0.9, 0.55, 0.45, -8, "Pomme")
     sac(-2.1, -0.7)
     sac(-2.4, -0.3, couche=True)
     solide((0, 0, 0.9), (4.0, 2.0, 1.8))
+
+
+def corde_a_linge(x0, x1, y, hauteur=2.35):
+    """Une corde tendue entre deux poteaux, avec du linge qui sèche :
+    draps, chemises, torchons. La corde fait un peu le ventre, et le linge
+    flotte au vent (plus il descend, plus il bouge)."""
+    placer()
+    for px in (x0, x1):
+        t((px, y, -0.05), (px, y, hauteur + 0.15), 0.06, 0.05, "BoisGris", cotes=8)
+        b((px, y, hauteur + 0.05), (0.08, 0.4, 0.06), "BoisGris", biseau=0.01)
+        solide((px, y, 1.2), (0.25, 0.25, 2.4))
+    longueur = x1 - x0
+    ventre = 0.18
+
+    def z_corde(x):
+        u = (x - x0) / longueur
+        return hauteur - ventre * 4 * u * (1 - u)
+
+    n = 12
+    for k in range(n):
+        xa, xb = x0 + longueur * k / n, x0 + longueur * (k + 1) / n
+        t((xa, y, z_corde(xa)), (xb, y, z_corde(xb)), 0.008, 0.008, "Corde", cotes=4, lisse=False)
+    x = x0 + 0.35
+    while x < x1 - 0.6:
+        sorte = random.choice(("drap", "chemise", "chemise", "torchon"))
+        largeur = {"drap": random.uniform(1.0, 1.3), "chemise": 0.55, "torchon": 0.38}[sorte]
+        hauteur_linge = {"drap": random.uniform(0.9, 1.15), "chemise": 0.7, "torchon": 0.45}[sorte]
+        if x + largeur > x1 - 0.3:
+            break
+        couleur = random.choice(("TissuCreme", "TissuCreme", "Toile", "TissuBleu", "TissuOcre"))
+        za, zb = z_corde(x), z_corde(x + largeur)
+
+        def pend(u, v, p, h=hauteur_linge):
+            return v ** 1.1
+        toile(((x, y, za), (x + largeur, y, zb), (x + largeur, y, zb - hauteur_linge), (x, y, za - hauteur_linge)),
+              couleur, pend, colonnes=max(3, int(largeur / 0.12)), lignes=7)
+        if sorte == "chemise":                       # Les manches, qui pendent de chaque côté.
+            for cote, xm in ((-1, x), (1, x + largeur)):
+                zm = z_corde(xm) - 0.05
+                toile(((xm, y, zm), (xm + cote * 0.22, y, zm - 0.04), (xm + cote * 0.17, y, zm - 0.42),
+                       (xm, y, zm - 0.38)), couleur, lambda u, v, p: 0.3 + 0.7 * v, colonnes=2, lignes=4)
+        for xp in (x + 0.04, x + largeur - 0.04):   # Les pinces à linge.
+            b((xp, y, z_corde(xp) - 0.02), (0.015, 0.03, 0.08), "BoisClair", biseau=0.004)
+        x += largeur + random.uniform(0.15, 0.4)
+
+
+def puits(x, y):
+    """Un puits rond en pierre, sa potence de bois, son petit toit de
+    bardeaux, son treuil et son seau pendu à la corde."""
+    placer(x, y, 25)
+    tour_de_potier([(0.95, 0.0), (0.95, 0.78), (0.98, 0.8), (0.98, 0.9), (0.72, 0.9), (0.72, 0.1)],
+                   "PierreChaude", cotes=28, lisse=False)
+    for k in range(14):                              # Les pierres de la margelle, une à une.
+        a = math.tau * k / 14
+        b((math.cos(a) * 0.85, math.sin(a) * 0.85, 0.93), (0.25, 0.36, 0.1), random.choice(PIERRES),
+          tourne=(0, 0, math.degrees(a)), biseau=0.025)
+    t((0, 0, 0.05), (0, 0, 0.12), 0.72, 0.72, "Eau", cotes=20)
+    for sx in (-1, 1):
+        b((sx * 0.85, 0, 1.45), (0.14, 0.14, 1.9), "BoisBrut", biseau=0.02)
+        piece_de_bois((sx * 0.85, 0, 2.0), (sx * 0.55, 0, 2.35), 0.1)
+    b((0, 0, 2.42), (2.0, 0.14, 0.14), "BoisBrut", biseau=0.02)
+    for sy in (-1, 1):                               # Le petit toit à deux pentes.
+        for k in range(5):
+            b((0, sy * (0.12 + k * 0.17), 2.62 - k * 0.12), (2.3, 0.22, 0.04), random.choice(("Bardeau", "BoisGris")),
+              tourne=(sy * 35, 0, 0), biseau=0.008)
+    t((-0.85, 0, 1.75), (0.85, 0, 1.75), 0.07, 0.07, "BoisClair", cotes=10)      # Le treuil.
+    t((0.9, 0, 1.75), (1.05, 0, 1.75), 0.025, 0.025, "Fer", cotes=6)
+    t((1.05, 0, 1.75), (1.05, 0, 1.5), 0.02, 0.02, "Fer", cotes=6)
+    t((0.1, 0, 1.72), (0.1, 0, 1.12), 0.008, 0.008, "Corde", cotes=4)
+    tour_de_potier([(0.13, 0.85), (0.15, 1.1), (0.155, 1.12), (0.14, 1.12)], "BoisClair", cotes=12)
+    t((0.1 - 0.15, 0, 1.12), (0.1 + 0.15, 0, 1.12), 0.012, 0.012, "Fer", cotes=4)
+    solide((0, 0, 0.6), (2.0, 2.0, 1.2))
 
 
 def vie_de_la_ville():
@@ -1160,6 +1444,10 @@ def vie_de_la_ville():
     for (x, y) in ((-3.0, -22.5), (3.0, -22.5), (-9.5, 13.0), (9.8, 12.5), (-12.5, -9.5), (12.0, 10.0),
                    (-18.0, 18.6), (17.5, 18.6), (-21.5, -12.0), (21.0, -12.5)):
         pot_de_fleurs(x, y, random.uniform(0.9, 1.3))
+    # Le linge qui sèche, et le puits.
+    corde_a_linge(-24.0, -18.6, 19.6)
+    corde_a_linge(18.4, 23.8, 19.6)
+    puits(12.5, 14.5)
     # Les arbres de la ville.
     arbre(0.0, 21.0, 1.35)
     arbre(-11.5, 10.5, 1.0)
@@ -1227,11 +1515,67 @@ def les_bannieres():
         banniere(sx * 3.0, -interieur, 180, "TissuOcre", hauteur_haut=6.8, longueur=2.6, motif="TissuRouge")
 
 
+def triangles(objet):
+    return sum(len(p.vertices) - 2 for p in objet.data.polygons)
+
+
+def ranger_par_carreaux(pieces, prefixe):
+    """Range les pièces par carreaux de CARREAU mètres (d'après le milieu de
+    chaque pièce) et fait un objet par carreau : « Batiments_2_1 », etc.
+    Ce qui est hors des remparts va dans quatre grands carreaux « Lointain »."""
+    carreaux = {}
+    for piece in pieces:
+        coins = [v.co for v in piece.data.vertices]
+        milieu = sum(coins, Vector()) / len(coins)
+        if abs(milieu.x) > BORD + 4 or abs(milieu.y) > BORD + 4:
+            cle = ("Lointain", int(milieu.x > 0), int(milieu.y > 0))
+        else:
+            cle = (prefixe, int((milieu.x + BORD + 4) // CARREAU), int((milieu.y + BORD + 4) // CARREAU))
+        carreaux.setdefault(cle, []).append(piece)
+    objets = []
+    for (nom, i, j), liste in sorted(carreaux.items()):
+        objets.append(reunir(liste, "%s_%d_%d" % (nom, i, j)))
+    return objets
+
+
 def finir(nom):
-    objet = reunir(list(PIECES), nom)
+    """Découpe la ville en morceaux pour Godot, puis exporte un seul fichier :
+      - Sol : la prairie et la terre battue (deux immenses plaques) ;
+      - Batiments_i_j : les grosses pièces, par carreau ;
+      - Details_i_j : les petites pièces (sans ombre, cachées de loin) ;
+      - Lointain_i_j : la forêt et les collines hors des murs ;
+      - Paves : tous les pavés (sans ombre) ;
+      - Tissus : ce qui flotte au vent (couleur des sommets = poids du vent) ;
+      - EauBassin, EauVasque, EauVasqueHaute : l'eau de la fontaine ;
+      - des marqueurs (Cheminee_xx, Stalle_x, Forgeron...) ;
+      - Collisions-colonly : les murs invisibles."""
+    sols, grosses, petites = [], [], []
+    for piece in PIECES:
+        coins = [v.co for v in piece.data.vertices]
+        taille = max(max(c[k] for c in coins) - min(c[k] for c in coins) for k in range(3))
+        if taille > 2 * BORD - 4:
+            sols.append(piece)
+        elif taille < PETITE_PIECE:
+            petites.append(piece)
+        else:
+            grosses.append(piece)
+    objets = [reunir(sols, "Sol"), reunir(PAVES_POSES, "Paves"), reunir(TISSUS, "Tissus")]
+    objets += ranger_par_carreaux(grosses, "Batiments")
+    objets += ranger_par_carreaux(petites, "Details")
+    objets += EAUX
+    for objet in objets:
+        print("[ville] %-22s %7d triangles" % (objet.name, triangles(objet)))
+    print("[ville] TOTAL %d triangles, %d objets, %d marqueurs" % (
+        sum(triangles(o) for o in objets), len(objets), len(MARQUEURS)))
     collisions = reunir(list(COLLISIONS), "Collisions-colonly")
-    exporter([objet, collisions], os.path.join(DOSSIER_SORTIE, nom + ".glb"))
-    print("[ville] %s : %d triangles" % (nom, sum(len(p.vertices) - 2 for p in objet.data.polygons)))
+    bpy.ops.object.select_all(action='DESELECT')
+    for objet in objets + MARQUEURS + [collisions]:
+        objet.select_set(True)
+    # La couleur des sommets n'est gardée que si on le demande : c'est le
+    # poids du vent des tissus.
+    bpy.ops.export_scene.gltf(filepath=os.path.join(DOSSIER_SORTIE, nom + ".glb"), export_format='GLB',
+                              use_selection=True, export_animations=False, export_yup=True,
+                              export_vertex_color='ACTIVE')
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

@@ -476,11 +476,644 @@ def fabriquer_les_sons_du_chateau():
             poser(son, metal(0.8, hasard.uniform(220, 700), 4.5) * 0.25, 0.36 + k * 0.004)
         ecrire("herse_%d" % (i + 1), son, 0.8)
 
+# --- La vie en ville ----------------------------------------------------------
+# Ce qui rend la ville vivante : la fontaine, la rumeur des gens, les oiseaux,
+# la forge, les bêtes, la cloche au loin. Ces sons tirent leur hasard à part
+# (`vie`) : ils sortent pareils, qu'on les fabrique seuls ou avec tout le reste.
+
+vie = np.random.default_rng(1356)
+
+
+def souffle_vivant(duree, grave, aigu):
+    return filtrer(vie.standard_normal(max(1, int(duree * F))), grave, aigu)
+
+
+def poser_rond(piste, son, moment, volume=1.0):
+    """Comme `poser_en_boucle` (ce qui dépasse la fin repart au début), en plus rapide."""
+    n = len(piste)
+    debut = int(round(moment * F)) % n
+    fait = 0
+    while fait < len(son):
+        morceau = min(len(son) - fait, n - debut)
+        piste[debut:debut + morceau] += son[fait:fait + morceau] * volume
+        fait += morceau
+        debut = 0
+
+
+def poser_rond_stereo(gauche, droite, son, moment, volume, cote, oreilles=0.0006):
+    """Pose un son à `cote` (-1 : tout à gauche, +1 : tout à droite). L'oreille la
+    plus loin l'entend un rien plus tard (moins d'une milliseconde) : c'est ce qui
+    donne de l'espace. Pour les sons très aigus et purs (les oiseaux), ce retard
+    brouille plus qu'il n'aide : `oreilles=0`."""
+    cote = float(np.clip(cote, -1, 1))
+    angle = (cote + 1) * np.pi / 4
+    retard = abs(cote) * oreilles
+    poser_rond(gauche, son, moment + (retard if cote > 0 else 0.0), volume * np.cos(angle))
+    poser_rond(droite, son, moment + (retard if cote < 0 else 0.0), volume * np.sin(angle))
+
+
+def lent_au_hasard(n, vitesse):
+    """Une courbe qui ondule au hasard (rien au-dessus de `vitesse` hertz), entre -1
+    et 1. Calculée en rond : sa fin rejoint son début."""
+    courbe = filtrer(vie.standard_normal(n), 0.02, vitesse)
+    return np.clip(courbe / (2.5 * np.std(courbe) + 1e-12), -1, 1)
+
+
+def resonances(son, pics):
+    """Fait résonner `son` dans des creux (une gorge, une bouche, un naseau, du bois) :
+    `pics` est une liste de (fréquence, largeur, force)."""
+    spectre = np.fft.rfft(son)
+    frequences = np.fft.rfftfreq(len(son), 1 / F)
+    gain = np.full(len(frequences), 0.015)
+    for centre, largeur, force in pics:
+        gain = gain + force / (1 + ((frequences - centre) / largeur) ** 2)
+    return np.fft.irfft(spectre * gain, len(son))
+
+
+def courbe(duree, valeurs):
+    """Une hauteur qui passe par `valeurs`, régulièrement espacées dans le temps."""
+    t = np.linspace(0, 1, max(2, int(duree * F)))
+    return np.exp(np.interp(t, np.linspace(0, 1, len(valeurs)), np.log(valeurs)))
+
+
+def air_libre(piste, longueur, part, aigu=6000):
+    """L'écho d'une place entourée de maisons : quelques retours nets sur les murs,
+    puis une queue qui s'éteint vite. Calculé en rond, comme `salle`."""
+    longueur = min(longueur, len(piste) / F)
+    t = temps(longueur)
+    echo = filtrer(vie.standard_normal(len(t)) * np.exp(-t * 6.9 / longueur), 150, aigu)
+    energie = np.sqrt(np.sum(echo ** 2))
+    for _ in range(7):                          # Les murs les plus proches.
+        i = int(vie.uniform(0.011, 0.085) * F)
+        if i < len(echo):
+            echo[i] += vie.choice((-1, 1)) * energie * vie.uniform(0.12, 0.3)
+    echo = filtrer(echo, 100, aigu)
+    echo *= np.minimum(1, (longueur - t) / (0.15 * longueur))     # Une queue qui s'éteint, sans coupure.
+    reponse = np.zeros(len(piste))
+    reponse[: len(echo)] = echo / np.sqrt(np.sum(echo ** 2))
+    mouille = np.fft.irfft(np.fft.rfft(piste) * np.fft.rfft(reponse), len(piste))
+    return piste * (1 - part) + mouille * part
+
+
+def avec_de_la_place(son, longueur, part, aigu=6000):
+    """Ajoute l'écho d'une place à un son court (on lui laisse la place pour la queue)."""
+    return air_libre(np.concatenate([son, np.zeros(int(longueur * F))]), longueur, part, aigu)
+
+
+def voix(hauteurs, souffle_part=0.12, brillance=1.1):
+    """La vibration d'une gorge : `hauteurs` donne la note à chaque instant (en Hz).
+    Riche en harmoniques, jamais tout à fait stable (la voix tremble un peu)."""
+    n = len(hauteurs)
+    hauteurs = hauteurs * (1 + 0.012 * lent_au_hasard(n, 25))
+    phase = 2 * np.pi * np.cumsum(hauteurs) / F + vie.uniform(0, 6)
+    son = np.zeros(n)
+    for k in range(1, int(6000 / np.min(hauteurs)) + 1):
+        son += np.sin(k * phase) / k ** brillance * (k * hauteurs < 6000)
+    son *= 1 + 0.1 * lent_au_hasard(n, 35)
+    return son + filtrer(vie.standard_normal(n), 400, 5000) * souffle_part * 2.0
+
+
+# La bouche : les trois premières résonances de quelques voyelles (en Hz, largeur).
+VOYELLES = (
+    ((730, 80), (1100, 100), (2450, 140)),      # a
+    ((530, 70), (1840, 100), (2480, 140)),      # è
+    ((390, 60), (2000, 110), (2600, 150)),      # é
+    ((300, 50), (2200, 120), (2950, 160)),      # i
+    ((500, 70), (900, 90), (2400, 140)),        # o
+    ((330, 50), (800, 90), (2300, 140)),        # ou
+    ((420, 60), (1450, 100), (2350, 140)),      # eu
+    ((620, 90), (1000, 110), (2500, 150)),      # an
+)
+
+
+def parler(duree, f0, timbre=1.0):
+    """Quelqu'un qui parle, au loin : des syllabes qui s'enchaînent, une intonation qui
+    monte et descend, aucun vrai mot."""
+    n = int(duree * F)
+    t = temps(duree)
+    hauteurs = f0 * (1.1 - 0.18 * t / duree) * (1 + 0.08 * lent_au_hasard(n, 2.5))
+    if vie.random() < 0.25:                                     # Une question.
+        hauteurs = hauteurs * (1 + 0.25 * np.clip((t - duree + 0.35) / 0.35, 0, 1) ** 2)
+    source = voix(hauteurs, 0.1)
+    son = np.zeros(n)
+    moment = vie.uniform(0.0, 0.04)
+    while moment < duree - 0.1:
+        longueur = vie.uniform(0.1, 0.24)
+        debut, fin = int(moment * F), min(n, int((moment + longueur * 1.35) * F))
+        if fin - debut < 400:
+            break
+        fenetre = np.sin(np.linspace(0, np.pi, fin - debut)) ** 1.5 * vie.uniform(0.45, 1.0)
+        morceau = np.concatenate([source[debut:fin] * fenetre, np.zeros(int(0.02 * F))])
+        voyelle = VOYELLES[vie.integers(len(VOYELLES))]
+        pics = [(c * timbre, l * timbre, force) for (c, l), force in zip(voyelle, (1.0, 0.55, 0.25))]
+        poser(son, resonances(morceau, pics), moment)
+        tirage = vie.random()
+        if tirage < 0.25:                                        # Un « ch », un « s ».
+            poser(son, souffle_vivant(0.07, 2800, 7000) * bosse(0.07, 0.5, 0.35), max(0, moment - 0.05), 0.18)
+        elif tirage < 0.55:                                      # Un « t », un « k ».
+            poser(son, souffle_vivant(0.02, 1200, 5000) * chute(0.02, 220), moment, 0.3)
+        moment += longueur
+        if vie.random() < 0.15:                                  # Entre deux mots.
+            moment += vie.uniform(0.08, 0.25)
+    fondu = int(0.03 * F)
+    son[:fondu] *= np.linspace(0, 1, fondu)
+    son[-fondu:] *= np.linspace(1, 0, fondu)
+    return son
+
+
+def rire(f0, nombre):
+    """Un éclat de rire : « ha-ha-ha-ha », de plus en plus bas et de plus en plus faible."""
+    son = np.zeros(int((nombre * 0.22 + 0.4) * F))
+    moment = 0.04
+    for i in range(nombre):
+        longueur = vie.uniform(0.09, 0.13)
+        hauteurs = f0 * (1.3 - 0.06 * i) * np.linspace(1.0, 0.88, int(longueur * F))
+        coup = np.concatenate([voix(hauteurs, 0.4) * bosse(longueur, 0.4, 0.35), np.zeros(int(0.02 * F))])
+        coup = resonances(coup, [(760, 90, 1.0), (1150, 110, 0.55), (2500, 150, 0.25)])
+        poser(son, coup, moment, 1 - 0.09 * i)
+        poser(son, souffle_vivant(0.07, 500, 4000) * bosse(0.07, 0.4, 0.3), max(0, moment - 0.035), 0.12)
+        moment += vie.uniform(0.16, 0.22)
+    return son
+
+
+def pas_sur_les_paves():
+    """Un pas de cuir sur les pavés : le talon, puis la semelle."""
+    son = souffle_vivant(0.09, 120, 1600) * chute(0.09, 60)
+    son += souffle_vivant(0.09, 1500, 5000) * chute(0.09, 130) * 0.25
+    poser(son, souffle_vivant(0.05, 300, 3500) * chute(0.05, 90) * 0.5, 0.035)
+    return son
+
+
+def sabot_sur_les_paves(clair):
+    """Un sabot ferré qui claque sur un pavé : un choc creux, presque une note de bois."""
+    son = resonances(souffle_vivant(0.12, 150, 7000) * chute(0.12, 70, 0.001),
+                     [(520 * clair, 45, 1.0), (1150 * clair, 90, 0.5), (2300 * clair, 200, 0.3)])
+    son += souffle_vivant(0.12, 2500, 8000) * chute(0.12, 300, 0.0005) * 0.4
+    son += souffle_vivant(0.12, 60, 300) * chute(0.12, 40) * 0.5
+    return son
+
+
+def grincement(duree, note):
+    """Du bois qui frotte sur du bois (un essieu) : une note rugueuse et hésitante."""
+    n = int(duree * F)
+    hauteurs = note * (1 + 0.15 * lent_au_hasard(n, 6) + 0.05 * lent_au_hasard(n, 60))
+    son = voix(hauteurs, 0.3, 0.8) * (0.6 + 0.4 * lent_au_hasard(n, 40)) * bosse(duree, 0.5, 0.33)
+    return resonances(son, [(900, 120, 1.0), (1700, 200, 0.6), (3100, 300, 0.25)])
+
+
+def charrette(duree):
+    """Une charrette en bois tirée par un cheval au pas, qui traverse au loin."""
+    n = int(duree * F)
+    son = souffle_vivant(duree, 40, 380) * (0.55 + 0.45 * lent_au_hasard(n, 8)) * 0.6
+    moment = 0.0
+    while moment < duree - 0.2:                 # Les roues sautent de pavé en pavé.
+        choc = souffle_vivant(0.1, 70, 1100) * chute(0.1, vie.uniform(35, 60))
+        poser(son, choc, moment, vie.uniform(0.2, 0.8))
+        if vie.random() < 0.3:                  # Une planche qui claque.
+            poser(son, resonances(souffle_vivant(0.05, 500, 5000) * chute(0.05, 140),
+                                  [(vie.uniform(900, 1800), 80, 1.0)]), moment + 0.01, vie.uniform(0.15, 0.35))
+        moment += vie.exponential(0.085)
+    moment = vie.uniform(0.2, 0.8)
+    while moment < duree - 0.5:                 # L'essieu qui grince à chaque tour de roue.
+        poser(son, grincement(vie.uniform(0.25, 0.45), vie.uniform(330, 460)), moment, vie.uniform(0.15, 0.3))
+        moment += vie.uniform(1.2, 1.5)
+    moment = 0.1
+    for i in range(int(duree / 0.31)):          # Le cheval au pas : quatre temps réguliers.
+        poser(son, sabot_sur_les_paves(1.0 if i % 2 else 0.88), moment + vie.uniform(-0.015, 0.015),
+              vie.uniform(0.55, 0.8))
+        moment += 0.31
+    return son * bosse(duree, 0.5, 0.33)
+
+
+def aboiement(f0):
+    """Un « wouf » de chien."""
+    longueur = 0.17
+    t = temps(longueur)
+    hauteurs = np.interp(t, (0, 0.025, longueur), (f0 * 0.75, f0, f0 * 0.55))
+    son = voix(hauteurs, 0.6, 0.9) * np.minimum(1, t / 0.006) * np.exp(-((t - 0.05) / 0.08) ** 2 * (t > 0.05))
+    son = np.concatenate([son, np.zeros(int(0.03 * F))])
+    return resonances(son, [(850, 140, 1.0), (1650, 200, 0.6), (2700, 300, 0.25)])
+
+
+def la_foule(duree):
+    """La rumeur d'une petite ville, de loin : des groupes qui bavardent, des rires,
+    des pas, une charrette, un chien au loin. En stéréo, en rond."""
+    n = int(duree * F)
+    gauche, droite = np.zeros(n), np.zeros(n)
+    # Des groupes de gens, chacun à sa place, qui se répondent.
+    for _ in range(7):
+        cote, loin = vie.uniform(-0.9, 0.9), vie.uniform(0.35, 1.0)
+        gens = [(vie.uniform(100, 135), 1.0) if vie.random() < 0.5 else (vie.uniform(185, 235), 1.16)
+                for _ in range(vie.integers(2, 4))]
+        moment = vie.uniform(0, duree)
+        fin = moment + duree
+        while moment < fin:
+            f0, timbre = gens[vie.integers(len(gens))]
+            longueur = vie.uniform(0.8, 2.8)
+            if vie.random() < 0.08:
+                son, longueur = rire(f0, vie.integers(4, 7)), 1.2
+            else:
+                son = parler(longueur, f0, timbre)
+            poser_rond_stereo(gauche, droite, son, moment, loin * vie.uniform(0.6, 1.0), cote + vie.uniform(-0.1, 0.1))
+            moment += longueur + vie.uniform(0.05, 0.6)
+    # Le fond : des gens plus loin encore, qu'on ne distingue plus.
+    fond_g, fond_d = np.zeros(n), np.zeros(n)
+    for _ in range(26):
+        f0, timbre = (vie.uniform(95, 140), 1.0) if vie.random() < 0.5 else (vie.uniform(180, 240), 1.16)
+        poser_rond_stereo(fond_g, fond_d, parler(vie.uniform(1.0, 3.0), f0, timbre), vie.uniform(0, duree),
+                          vie.uniform(0.2, 0.45), vie.uniform(-1, 1))
+    gauche += filtrer(fond_g, 120, 1400)
+    droite += filtrer(fond_d, 120, 1400)
+    # Deux éclats de rire d'un groupe, au loin.
+    for moment, cote in ((vie.uniform(2, 6), -0.5), (vie.uniform(10, 14), 0.6)):
+        poser_rond_stereo(gauche, droite, rire(vie.uniform(200, 240), 6), moment, 0.9, cote)
+        poser_rond_stereo(gauche, droite, rire(vie.uniform(110, 130), 5), moment + 0.12, 0.8, cote + 0.15)
+    # Des passants.
+    for _ in range(4):
+        moment, cote = vie.uniform(0, duree), vie.uniform(-0.9, 0.9)
+        sens = vie.choice((-1, 1)) * 0.06
+        for _ in range(vie.integers(8, 16)):
+            poser_rond_stereo(gauche, droite, pas_sur_les_paves(), moment, vie.uniform(0.15, 0.28), cote)
+            moment += vie.uniform(0.5, 0.6)
+            cote += sens
+    # La charrette : elle passe de gauche à droite.
+    son = charrette(11.0)
+    angle = (np.linspace(-0.8, 0.7, len(son)) + 1) * np.pi / 4
+    moment = vie.uniform(0, duree)
+    poser_rond(gauche, son * np.cos(angle), moment, 0.5)
+    poser_rond(droite, son * np.sin(angle), moment, 0.5)
+    # Un chien, très loin, une seule fois (avec l'écho des maisons).
+    son = np.zeros(int(2.0 * F))
+    for moment, hauteur_chien in ((0.0, 560), (0.33, 600), (1.15, 540)):
+        poser(son, aboiement(hauteur_chien), moment)
+    son = filtrer(son, 200, 1700)
+    son = son + np.roll(son, int(0.31 * F)) * 0.3
+    poser_rond_stereo(gauche, droite, son, vie.uniform(6, 9), 0.22, 0.75)
+    # Le lointain : on perd les aigus, et la place renvoie l'écho.
+    gauche = air_libre(filtrer(gauche, 90, 3200), 1.4, 0.45, 3500)
+    droite = air_libre(filtrer(droite, 90, 3200), 1.5, 0.45, 3500)
+    return gauche, droite
+
+
+def bulle(frequence, force):
+    """Une bulle qui naît dans l'eau : une petite note qui monte et s'éteint aussitôt."""
+    amortie = 0.13 * frequence + 0.0072 * frequence ** 1.5
+    duree = min(0.25, 7 / amortie)
+    t = temps(duree)
+    monte = vie.uniform(0.05, 0.25) * amortie
+    son = np.sin(2 * np.pi * frequence * (t + monte * t * t / 2)) * np.exp(-amortie * t)
+    return son * np.minimum(1, t / 0.0006) * force
+
+
+def la_fontaine(duree):
+    """Des filets d'eau qui tombent dans un bassin de pierre. En rond."""
+    n = int(duree * F)
+    debit = 0.75 + 0.25 * lent_au_hasard(n, 0.7)
+    # Le ruissellement : un « chhh » d'eau, qui grésille au rythme des gouttes.
+    son = souffle_vivant(duree, 250, 9000) * (0.55 + 0.45 * lent_au_hasard(n, 45)) * debit * 0.25
+    son += souffle_vivant(duree, 90, 600) * (0.6 + 0.4 * lent_au_hasard(n, 12)) * 0.3
+    # Les filets : des centaines de petites bulles chaque seconde.
+    for _ in range(int(380 * duree)):
+        frequence = np.exp(vie.uniform(np.log(600), np.log(5500)))
+        force = vie.exponential(1.0) * (900 / frequence) ** 0.4
+        poser_rond(son, bulle(frequence, force), vie.uniform(0, duree), 0.11)
+    # Des gouttes plus grosses, plus rares : des « ploc » bien ronds.
+    for _ in range(int(3 * duree)):
+        poser_rond(son, bulle(vie.uniform(450, 1400), 1.0), vie.uniform(0, duree), vie.uniform(0.2, 0.45))
+    for _ in range(int(9 * duree)):
+        poser_rond(son, bulle(vie.uniform(1600, 3600), 1.0), vie.uniform(0, duree), vie.uniform(0.1, 0.25))
+    return air_libre(son, 0.7, 0.18, 7000)
+
+
+def note_d_oiseau(hauteurs, enveloppe, harmonique=0.12):
+    """Une note d'oiseau : une voix presque pure, qui glisse, qui frémit."""
+    phase = 2 * np.pi * np.cumsum(hauteurs * (1 + 0.004 * lent_au_hasard(len(hauteurs), 80))) / F
+    son = np.sin(phase) + harmonique * np.sin(2 * phase + 0.7) + harmonique * 0.3 * np.sin(3 * phase + 1.3)
+    return son * enveloppe * (1 + 0.15 * lent_au_hasard(len(hauteurs), 60))
+
+
+def enveloppe_de_note(duree, attaque=0.15):
+    t = np.linspace(0, 1, max(2, int(duree * F)))
+    return np.minimum(1, t / attaque) ** 1.5 * np.minimum(1, (1 - t) / 0.35) ** 2
+
+
+def pepiement():
+    """Un « tchip » de moineau : court, un peu râpeux."""
+    duree = vie.uniform(0.045, 0.085)
+    debut = vie.uniform(3000, 3800)
+    hauteurs = courbe(duree, (debut, debut * vie.uniform(1.3, 1.6), debut * vie.uniform(1.0, 1.25), debut * 0.9))
+    son = note_d_oiseau(hauteurs, enveloppe_de_note(duree, 0.1), 0.35)
+    return son * (1 + 0.35 * np.sin(2 * np.pi * vie.uniform(150, 260) * temps(duree)))
+
+
+def phrase_de_merle():
+    """Le merle : des notes flûtées, graves et rondes, puis un petit gazouillis aigu."""
+    son = np.zeros(int(3.5 * F))
+    moment = 0.0
+    base = vie.uniform(1700, 2100)
+    for _ in range(vie.integers(4, 7)):
+        duree = vie.uniform(0.12, 0.38)
+        forme = vie.integers(3)
+        a, b = base * vie.uniform(0.85, 1.35), base * vie.uniform(0.85, 1.35)
+        valeurs = ((a, b), (a, a * 1.2, b), (a * 1.15, a * 0.9, b * 1.05))[forme]
+        hauteurs = courbe(duree, valeurs) * (1 + 0.006 * np.sin(2 * np.pi * 28 * temps(duree)))
+        poser(son, note_d_oiseau(hauteurs, enveloppe_de_note(duree, 0.08), 0.08), moment, vie.uniform(0.6, 1.0))
+        moment += duree + vie.uniform(0.04, 0.14)
+    for _ in range(vie.integers(4, 9)):        # Le gazouillis de la fin.
+        duree = vie.uniform(0.02, 0.045)
+        hauteurs = courbe(duree, (vie.uniform(4500, 7500), vie.uniform(4500, 7500), vie.uniform(4500, 7500)))
+        poser(son, note_d_oiseau(hauteurs, enveloppe_de_note(duree, 0.2), 0.05), moment, 0.35)
+        moment += duree + vie.uniform(0.008, 0.03)
+    return son[: int((moment + 0.1) * F)]
+
+
+def trille():
+    """Une trille : la même petite note qui descend, répétée très vite, qui accélère."""
+    son = np.zeros(int(2.2 * F))
+    moment, ecart = 0.0, 0.075
+    nombre = vie.integers(12, 20)
+    haut = vie.uniform(5500, 6800)
+    for i in range(nombre):
+        duree = 0.032
+        hauteurs = courbe(duree, (haut, haut * 0.82, haut * 0.66))
+        poser(son, note_d_oiseau(hauteurs, enveloppe_de_note(duree, 0.1), 0.06), moment, 0.4 + 0.6 * i / nombre)
+        moment += ecart
+        ecart = max(0.05, ecart * 0.975)
+    for valeurs in ((3500, 4200, 3000), (3300, 2600)):   # La signature finale.
+        hauteurs = courbe(0.09, valeurs)
+        poser(son, note_d_oiseau(hauteurs, enveloppe_de_note(0.09, 0.1), 0.1), moment + 0.03, 0.9)
+        moment += 0.12
+    return son[: int((moment + 0.1) * F)]
+
+
+def gazouillis():
+    """Des hirondelles très haut : de petits cris vifs et variés."""
+    son = np.zeros(int(1.6 * F))
+    moment = 0.0
+    for _ in range(vie.integers(6, 12)):
+        duree = vie.uniform(0.03, 0.08)
+        hauteurs = courbe(duree, tuple(vie.uniform(3200, 7000, vie.integers(2, 5))))
+        poser(son, note_d_oiseau(hauteurs, enveloppe_de_note(duree, 0.15), 0.2), moment, vie.uniform(0.5, 1.0))
+        moment += duree + vie.uniform(0.03, 0.12)
+    return son[: int((moment + 0.1) * F)]
+
+
+def les_oiseaux(duree):
+    """Les oiseaux d'une journée calme : un merle sur un toit, des moineaux qui se
+    chamaillent, une trille, des hirondelles au loin. Avec des silences. En rond."""
+    n = int(duree * F)
+    gauche, droite = np.zeros(n), np.zeros(n)
+    for moment in (0.8, 6.9, 12.6):                            # Le merle, toujours au même endroit.
+        poser_rond_stereo(gauche, droite, phrase_de_merle(), moment + vie.uniform(-0.3, 0.3), 0.55, -0.45, 0)
+    for cote, loin in ((0.55, 0.5), (0.75, 0.35), (-0.15, 0.25)):   # Les moineaux.
+        moment = vie.uniform(0, duree)
+        for _ in range(vie.integers(3, 5)):
+            for _ in range(vie.integers(3, 9)):
+                poser_rond_stereo(gauche, droite, pepiement(), moment, loin * vie.uniform(0.5, 1.0), cote, 0)
+                moment += vie.uniform(0.12, 0.4)
+            moment += vie.uniform(1.0, 3.5)
+    for moment, cote in ((4.2, 0.35), (14.8, -0.8)):          # Les trilles, plus loin.
+        poser_rond_stereo(gauche, droite, filtrer(trille(), 800, 7000), moment, 0.22, cote, 0)
+    for moment, cote in ((2.6, 0.1), (10.1, -0.3), (16.0, 0.4)):   # Les hirondelles, haut et loin.
+        poser_rond_stereo(gauche, droite, filtrer(gazouillis(), 1500, 6000), moment, 0.12, cote, 0)
+    # Un souffle d'air à peine audible : le silence d'un vrai dehors.
+    gauche += souffle_vivant(duree, 150, 1500) * 0.004
+    droite += souffle_vivant(duree, 150, 1500) * 0.004
+    return air_libre(gauche, 1.1, 0.22, 8000), air_libre(droite, 1.2, 0.22, 8000)
+
+
+def coup_d_enclume(note, force, rebonds, clarte=1.0):
+    """Le marteau qui frappe l'enclume : un choc sec, puis l'acier qui chante.
+    Le marteau rebondit une ou deux fois, plus doucement (« ting-ting »)."""
+    duree = 2.2
+    t = temps(duree)
+    chant = np.zeros(len(t))
+    for rapport, poids, vitesse in ((1.0, 1.0, 3.2), (1.52, 0.7, 4.0), (2.39, 0.6, 5.0), (2.83, 0.5, 6.5),
+                                    (3.71, 0.35, 8.0), (4.62, 0.3, 10.0), (5.78, 0.2, 13.0), (7.1, 0.14, 17.0)):
+        # Chaque note en double, l'une plus faible : elle « bat » doucement.
+        for ecart, part in ((-vie.uniform(0.3, 1.2), 1.0), (vie.uniform(0.3, 1.2), 0.45)):
+            frequence = note * rapport * vie.uniform(0.995, 1.005) + ecart
+            chant += poids * part * np.sin(2 * np.pi * frequence * t + vie.uniform(0, 6)) \
+                * np.exp(-t * vitesse / clarte)
+    choc = souffle_vivant(duree, 1500, 14000) * chute(duree, 500, 0.0003) * 1.8
+    choc += souffle_vivant(duree, 70, 700) * chute(duree, 55) * 1.2
+    coup = (chant * 0.45 + choc) * np.minimum(1, t / 0.0004) * np.minimum(1, (duree - t) / 0.3)
+    son = np.zeros(int(2.5 * F))
+    moment = 0.01                               # (Une poussière de silence : le fondu d'`ecrire` ne mange pas le choc.)
+    poser(son, coup, moment, force)
+    for i in range(rebonds):
+        moment += vie.uniform(0.07, 0.11) * (0.8 ** i)
+        poser(son, coup, moment, force * 0.3 * (0.5 ** i))
+    return avec_de_la_place(son, 0.6, 0.12, 9000)
+
+
+def feu_de_forge(duree):
+    """Le foyer de la forge : un grondement grave qui respire, et les braises qui crépitent. En rond."""
+    n = int(duree * F)
+    son = souffle_vivant(duree, 30, 320) * (0.7 + 0.3 * lent_au_hasard(n, 1.2)) * 1.6
+    son += souffle_vivant(duree, 300, 1600) * (0.5 + 0.5 * lent_au_hasard(n, 5)) * 0.18
+    son += souffle_vivant(duree, 2000, 7000) * 0.025
+    for _ in range(int(16 * duree)):           # Les petits crépitements.
+        clic = filtrer(vie.standard_normal(int(0.006 * F)) * chute(0.006, 1200, 0.0001), 1500, 11000)
+        poser_rond(son, clic, vie.uniform(0, duree), vie.uniform(0.15, 0.6))
+    for _ in range(int(1.6 * duree)):          # Une braise qui éclate, et ses éclats.
+        moment = vie.uniform(0, duree)
+        eclat = resonances(vie.standard_normal(int(0.03 * F)) * chute(0.03, 250, 0.0002),
+                           [(vie.uniform(900, 3000), 250, 1.0)])
+        poser_rond(son, eclat, moment, vie.uniform(0.5, 1.0))
+        for _ in range(vie.integers(2, 7)):
+            moment += vie.exponential(0.018)
+            clic = filtrer(vie.standard_normal(int(0.006 * F)) * chute(0.006, 1200, 0.0001), 1500, 11000)
+            poser_rond(son, clic, moment, vie.uniform(0.2, 0.6))
+    return son
+
+
+def ebrouement(duree, vitesse_levres, souffle_fort):
+    """Le cheval s'ébroue : l'air chassé par les naseaux fait vibrer ses lèvres (« brrrr »)."""
+    n = int(duree * F)
+    t = temps(duree)
+    battement = vitesse_levres * (1 + 0.12 * lent_au_hasard(n, 4) + 0.06 * lent_au_hasard(n, 30))
+    phase = np.cumsum(battement) / F
+    levres = (0.5 - 0.5 * np.cos(2 * np.pi * phase)) ** 3
+    levres *= 1 + 0.4 * lent_au_hasard(n, 40)
+    enveloppe = np.minimum(1, t / 0.05) * np.minimum(1, (duree - t) / (duree * 0.45)) ** 1.5
+    air = resonances(vie.standard_normal(n), [(380, 120, 1.0), (1100, 250, 0.6), (2600, 500, 0.25)])
+    son = air * (0.3 + 0.7 * levres) * enveloppe
+    son += filtrer(levres - np.mean(levres), 25, 300) * enveloppe * 1.4       # Le battement grave des lèvres.
+    son += souffle_vivant(duree, 1500, 6000) * bosse(duree, 0.08, 0.12) * souffle_fort   # Le « pff » du début.
+    return avec_de_la_place(son, 0.5, 0.08)
+
+
+def sabot_qui_gratte():
+    """Un sabot qui gratte la terre et la paille, puis frappe le sol."""
+    son = np.zeros(int(1.1 * F))
+    gratte = souffle_vivant(0.4, 300, 3500) * bosse(0.4, 0.5, 0.3) * 0.35
+    for _ in range(90):                        # Les brins de paille qui craquent.
+        brin = filtrer(vie.standard_normal(int(0.004 * F)) * chute(0.004, 1500, 0.0001), 2000, 10000)
+        poser(gratte, brin, vie.uniform(0.02, 0.38), vie.uniform(0.1, 0.5))
+    poser(son, gratte, 0.02)
+    poser(son, souffle_vivant(0.3, 40, 260) * chute(0.3, 22) * 2.2, 0.5)     # Le coup sourd sur la terre.
+    poser(son, souffle_vivant(0.12, 250, 2000) * chute(0.12, 60) * 0.6, 0.5)
+    for _ in range(40):                        # La paille qui retombe.
+        brin = filtrer(vie.standard_normal(int(0.004 * F)) * chute(0.004, 1500, 0.0001), 2000, 10000)
+        poser(son, brin, 0.52 + vie.exponential(0.08), vie.uniform(0.05, 0.25))
+    return avec_de_la_place(son, 0.4, 0.08)
+
+
+def hennissement():
+    """Un hennissement court et doux : un appel qui tremble, puis un « hu-hu-hu » grave."""
+    son = np.zeros(int(1.6 * F))
+    duree = 0.6
+    n = int(duree * F)
+    t = temps(duree)
+    hauteurs = courbe(duree, (430, 520, 500, 420, 330))
+    hauteurs = hauteurs * (1 + 0.05 * np.sin(2 * np.pi * np.cumsum(11 + 3 * lent_au_hasard(n, 3)) / F))
+    appel = voix(hauteurs, 0.35, 1.35) * (0.8 + 0.2 * np.sin(2 * np.pi * 11 * t))
+    appel *= np.minimum(1, t / 0.06) * np.minimum(1, (duree - t) / 0.2)
+    appel = resonances(appel, [(650, 150, 1.0), (1300, 200, 0.5), (2400, 300, 0.15)])
+    poser(son, appel, 0.0, 0.8)
+    moment, ecart = 0.52, 0.1
+    for i in range(6):                         # Le « hu-hu-hu » : de petits coups de gorge.
+        duree = 0.08
+        coup = voix(np.linspace(150, 125, int(duree * F)) * (1 - 0.03 * i), 0.5, 1.2) * bosse(duree, 0.4, 0.3)
+        coup = resonances(np.concatenate([coup, np.zeros(400)]), [(420, 90, 1.0), (950, 150, 0.5), (2200, 300, 0.15)])
+        poser(son, coup, moment, 0.9 * (1 - 0.12 * i))
+        moment += ecart
+        ecart *= 1.1
+    son = filtrer(son, 80, 4500)
+    return avec_de_la_place(son, 0.5, 0.08)
+
+
+def gloussement(hauteur_poule, longueur, ouverte=1.0):
+    """Un « pok » de poule : bref, nasillard."""
+    t = temps(longueur)
+    hauteurs = hauteur_poule * np.interp(t, (0, longueur * 0.3, longueur), (1.0, 1.08, 0.82))
+    coup = voix(hauteurs, 0.3, 0.9) * (1 + 0.5 * np.sin(2 * np.pi * hauteur_poule / 2 * t))   # Un peu éraillé.
+    coup *= np.minimum(1, t / 0.004) * np.exp(-t / (longueur * 0.45))
+    coup = np.concatenate([coup, np.zeros(600)])
+    return resonances(coup, [(950 * ouverte, 120, 1.0), (1900 * ouverte, 200, 0.6), (3200, 300, 0.3)])
+
+
+def poule(nombre, fin_en_cri):
+    """Une poule qui glousse (« pok... pok pok »), et parfois finit sur un cri (« podAAAK »)."""
+    son = np.zeros(int(2.2 * F))
+    moment = 0.02
+    base = vie.uniform(330, 420)
+    for i in range(nombre):
+        poser(son, gloussement(base * vie.uniform(0.93, 1.07), vie.uniform(0.05, 0.08)), moment, vie.uniform(0.6, 1.0))
+        moment += vie.uniform(0.16, 0.32)
+    if fin_en_cri:
+        duree = 0.32
+        t = temps(duree)
+        hauteurs = courbe(duree, (base * 1.2, base * 1.7, base * 1.6, base * 1.25))
+        cri = voix(hauteurs, 0.35, 0.85) * (1 + 0.4 * np.sin(2 * np.pi * base * 0.8 * t))
+        cri *= np.minimum(1, t / 0.015) * np.minimum(1, (duree - t) / 0.12)
+        cri = resonances(np.concatenate([cri, np.zeros(600)]), [(1100, 150, 1.0), (2100, 220, 0.6), (3300, 300, 0.3)])
+        poser(son, cri, moment, 0.9)
+        moment += duree
+    son = son[: int((moment + 0.15) * F)]
+    return avec_de_la_place(filtrer(son, 200, 6500), 0.4, 0.1)
+
+
+def envol_de_pigeons():
+    """Une dizaine de pigeons s'envolent d'un coup : leurs ailes claquent, puis ils s'éloignent."""
+    son = np.zeros(int(2.0 * F))
+    for _ in range(7):
+        moment = 0.01 + vie.exponential(0.1)
+        cadence = vie.uniform(8.0, 10.5)
+        loin = 1.0
+        for battement in range(30):
+            if moment > 1.85:
+                break
+            aigu = 5000 * loin + 1500
+            coup = souffle_vivant(0.06, 250, aigu) * bosse(0.06, 0.45, 0.25) * 0.45      # L'aile qui brasse l'air.
+            coup += souffle_vivant(0.06, 120, 500) * bosse(0.06, 0.4, 0.25) * 0.3
+            claque = 1.6 if battement < 5 else 0.5 * loin     # Au départ, les ailes claquent l'une contre l'autre.
+            coup += resonances(souffle_vivant(0.06, 600, aigu * 1.3) * chute(0.06, 180, 0.0005),
+                               [(vie.uniform(1200, 2200), 600, 1.0)]) * claque
+            poser(son, coup, moment, loin * vie.uniform(0.6, 1.0))
+            moment += 1 / cadence * vie.uniform(0.92, 1.08)
+            cadence = max(5.5, cadence * 0.97)
+            loin *= 0.9
+    return avec_de_la_place(son, 0.6, 0.15)
+
+
+def roucoulement():
+    """Un pigeon roucoule : « rrou... rou-OU-ou », grave, doux, la gorge fermée."""
+    son = np.zeros(int(2.0 * F))
+    for moment, duree, valeurs, rugueux in ((0.0, 0.32, (300, 345, 330), 0.6),
+                                             (0.45, 0.85, (310, 380, 395, 330, 290), 0.35),
+                                             (1.36, 0.3, (300, 285, 270), 0.2)):
+        n = int(duree * F)
+        t = temps(duree)
+        hauteurs = courbe(duree, valeurs)
+        phase = 2 * np.pi * np.cumsum(hauteurs * (1 + 0.006 * lent_au_hasard(n, 20))) / F
+        note = np.sin(phase) + 0.22 * np.sin(2 * phase + 0.4) + 0.07 * np.sin(3 * phase + 1.0)
+        note *= 1 - rugueux * (0.5 + 0.5 * np.sin(2 * np.pi * 38 * t)) * np.exp(-t / (duree * 0.4))   # Le « rrr ».
+        note *= np.minimum(1, t / 0.05) ** 2 * np.minimum(1, (duree - t) / 0.12)
+        note += souffle_vivant(duree, 200, 1200) * bosse(duree, 0.5, 0.4) * 0.05
+        poser(son, note, moment)
+    son = son[: int(1.75 * F)]
+    return avec_de_la_place(filtrer(son, 120, 1800), 0.4, 0.12)
+
+
+def cloche_d_eglise(prime):
+    """Une grosse cloche de bronze : ses notes propres (le bourdon, la tierce mineure,
+    la quinte, l'octave...), chacune en double, si bien que le son ondule."""
+    duree = 9.0
+    t = temps(duree)
+    son = np.zeros(len(t))
+    for rapport, poids, tenue in ((0.5, 0.55, 9.0), (1.0, 0.6, 6.0), (1.2, 0.75, 5.0), (1.5, 0.3, 3.5),
+                                  (2.0, 1.0, 3.2), (2.51, 0.35, 2.2), (2.66, 0.3, 2.0), (3.01, 0.25, 1.6),
+                                  (4.16, 0.18, 1.1), (5.43, 0.1, 0.8)):
+        for ecart in (-vie.uniform(0.2, 0.8), vie.uniform(0.2, 0.8)):
+            son += poids * np.sin(2 * np.pi * (prime * rapport + ecart) * t + vie.uniform(0, 6)) \
+                * np.exp(-t * 6.9 / tenue)
+    son += souffle_vivant(duree, 400, 4000) * chute(duree, 60, 0.0005) * 0.6   # Le battant qui frappe.
+    return son * np.minimum(1, t / 0.002)
+
+
+def fabriquer_les_sons_de_la_vie_en_ville():
+    """Les sons qui font vivre la ville : les ambiances en boucle, et les bruitages."""
+    # Les boucles (à convertir en .ogg ensuite, voir LISEZMOI.md).
+    ecrire_boucle("eau_fontaine_boucle", la_fontaine(10.0), 0.55, "sons")
+    gauche, droite = la_foule(18.0)
+    ecrire_boucle("foule_boucle", np.stack([gauche, droite], axis=1), 0.5, "sons")
+    gauche, droite = les_oiseaux(18.0)
+    ecrire_boucle("oiseaux_boucle", np.stack([gauche, droite], axis=1), 0.55, "sons")
+    ecrire_boucle("forge_feu_boucle", feu_de_forge(7.0), 0.55, "sons")
+    # La forge.
+    ecrire("marteau_enclume_1", coup_d_enclume(1180, 1.0, 1), 0.85)
+    ecrire("marteau_enclume_2", coup_d_enclume(1320, 0.9, 2), 0.8)
+    ecrire("marteau_enclume_3", coup_d_enclume(1050, 1.0, 1, 0.7), 0.85)
+    # Le cheval.
+    ecrire("cheval_ebrouement_1", ebrouement(1.1, 28, 0.5), 0.75)
+    ecrire("cheval_ebrouement_2", ebrouement(0.8, 20, 0.25), 0.7)
+    ecrire("cheval_sabot_1", sabot_qui_gratte(), 0.75)
+    ecrire("cheval_hennissement_1", hennissement(), 0.7)
+    # La basse-cour.
+    ecrire("poule_1", poule(4, False), 0.6)
+    ecrire("poule_2", poule(5, True), 0.65)
+    ecrire("poule_3", poule(3, False), 0.55)
+    ecrire("pigeons_envol_1", envol_de_pigeons(), 0.75)
+    ecrire("pigeon_roucoule_1", roucoulement(), 0.55)
+    # La cloche de l'église, au loin : trois coups, et l'écho de la ville.
+    son = np.zeros(int(14.0 * F))
+    for coup in range(3):
+        poser(son, cloche_d_eglise(208.0), 0.01 + coup * 2.3, 1.0 - 0.05 * coup)
+    son = filtrer(son, 60, 2200)
+    poser(son, son.copy(), 0.21, 0.25)                                   # Le retour sur une façade.
+    son = avec_de_la_place(son, 3.0, 0.5, 2500)
+    son *= np.minimum(1, (len(son) / F - temps(len(son) / F)) / 3.0)    # La fin s'éteint doucement.
+    ecrire("cloche_lointaine_1", son, 0.7)
+
 
 if "--seulement-la-ville" in sys.argv:
     fabriquer_les_sons_de_la_ville()
 elif "--seulement-le-chateau" in sys.argv:
     fabriquer_les_sons_du_chateau()
+elif "--seulement-la-vie" in sys.argv:
+    fabriquer_les_sons_de_la_vie_en_ville()
 else:
     fabriquer_les_bruitages()
     musique_de_la_cour()
@@ -488,4 +1121,5 @@ else:
     musique_du_donjon()
     fabriquer_les_sons_de_la_ville()
     fabriquer_les_sons_du_chateau()
+    fabriquer_les_sons_de_la_vie_en_ville()
 print("SONS FAITS")
