@@ -6,9 +6,10 @@ extends Node3D
 ##     godot --path . --write-movie captures/ville.avi --fixed-fps 30 res://scenes/outils/film_ville/film_ville.tscn -- --habitant=PaysanFontaine
 ## `--habitant=` : le nom du nœud de l'habitant dans `ville_accueil.tscn`.
 ## `--duree=` : la durée du film en secondes (25 par défaut).
+## `--pres` : la caméra suit l'habitant de près, à hauteur d'homme.
 
-const HAUTEUR: float = 9.0
-const RECUL: float = 5.0
+var hauteur: float = 9.0
+var recul: float = 5.0
 
 var _habitant: Node3D = null
 var _camera: Camera3D = null
@@ -22,6 +23,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--habitant="):
 			nom = argument.trim_prefix("--habitant=")
+		if argument.begins_with("--pres"):
+			hauteur = 1.6
+			recul = 3.2
 		if argument.begins_with("--duree="):
 			_duree = float(argument.trim_prefix("--duree="))
 	var ville: Node3D = (load("res://scenes/zones/ville_accueil/ville_accueil.tscn") as PackedScene).instantiate()
@@ -39,6 +43,6 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 	if _habitant == null:
 		return
-	var voulu: Vector3 = _habitant.global_position + Vector3(0.0, HAUTEUR, RECUL)
+	var voulu: Vector3 = _habitant.global_position + Vector3(0.0, hauteur, recul)
 	_camera.global_position = _camera.global_position.lerp(voulu, 0.05) if _temps > 0.1 else voulu
 	_camera.look_at(_habitant.global_position + Vector3.UP * 0.5)
