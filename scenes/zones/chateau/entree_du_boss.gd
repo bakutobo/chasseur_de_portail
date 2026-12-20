@@ -132,6 +132,7 @@ func installer_le_boss() -> void:
 	(_boss.get_node("Collision") as CollisionShape3D).disabled = true
 	_boss.jouer_un_geste(&"assis")
 	_boss.mort.connect(_on_boss_mort)
+	_boss.add_child(BruitsDuBoss.new())   # ses pas lourds, sa lame qui racle
 	# On attend que le geste « assis » soit posé, puis on cale son bassin sur
 	# le siège et on place ses yeux dans la fente du heaume.
 	await get_tree().process_frame

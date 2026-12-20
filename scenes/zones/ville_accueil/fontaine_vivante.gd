@@ -40,7 +40,7 @@ const GRAVITE: Vector3 = Vector3(0.0, -9.8, 0.0)
 ## La couleur des gouttes (blanc bleuté, en partie transparent).
 const COULEUR_GOUTTE: Color = Color(0.82, 0.9, 0.95, 0.5)
 ## Le son de l'eau.
-const SON_EAU: AudioStream = preload("res://assets/sons/eau_fontaine_boucle.ogg")
+const SON_EAU: AudioStream = preload("res://assets/sons/elevenlabs/eau_fontaine_boucle.ogg")
 const VOLUME_EAU: float = -3.0
 const TAILLE_DU_SON: float = 3.5
 const DISTANCE_DU_SON: float = 32.0
@@ -203,6 +203,7 @@ func _ajouter_le_son() -> void:
 	var son := AudioStreamPlayer3D.new()
 	son.name = "BruitDeLEau"
 	son.stream = SON_EAU
+	son.bus = &"Ambiances"
 	son.volume_db = VOLUME_EAU
 	son.unit_size = TAILLE_DU_SON
 	son.max_distance = DISTANCE_DU_SON

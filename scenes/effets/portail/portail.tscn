@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/effets/portail/portail.gd" id="1_script"]
 [ext_resource type="Shader" path="res://scenes/effets/portail/portail.gdshader" id="2_shader"]
-[ext_resource type="AudioStream" path="res://assets/sons/portail_boucle.ogg" id="3_bourdon"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/portail_boucle.ogg" id="3_bourdon"]
 [ext_resource type="Shader" path="res://scenes/effets/onde_au_sol/onde_au_sol.gdshader" id="4_onde"]
 [ext_resource type="Shader" path="res://scenes/effets/portail/souffle.gdshader" id="5_souffle"]
 
