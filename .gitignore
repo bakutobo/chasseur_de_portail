@@ -13,3 +13,6 @@ export/
 # Fichiers de Windows
 Thumbs.db
 desktop.ini
+
+# Les vidéos d essai (lourdes) : elles restent sur le PC.
+captures/

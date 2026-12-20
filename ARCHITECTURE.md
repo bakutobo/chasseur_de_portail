@@ -209,7 +209,8 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
 | `assets/sons/fabrication/fabriquer_sons.py` | Fabrique tous les sons et les musiques par le calcul (voir le LISEZMOI à côté) |
 | `ui/style_jeu.gd` | Les couleurs et les formes communes à toute l'interface (barres, cases, textes) |
-| `scenes/heros/pouvoirs_heros.gd` | Le pouvoir du fruit mangé (touche R) : Pas du seuil, Écho, Cercle de ronces |
+| `scenes/heros/pouvoirs_heros.gd` | Les pouvoirs du fruit mangé : touches R (pouvoir), A (compétence), V (ultime), jauge, maîtrise |
+| `scenes/heros/pouvoirs/` | Un script par fruit (`fruit_seuil.gd`, `fruit_echo.gd`, `fruit_ronce.gd`), tous `extends PouvoirFruit` |
 | `scenes/objets/fruit/fruit.gd` | Un fruit de pouvoir sur son autel : le héros s'approche et le mange |
 | `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
@@ -379,9 +380,25 @@ Dans l'autoload `Partie` : `niveau`, `experience`, `gagner_experience()`. Il éc
 | `ui/barre_boss/` | Nom, PV et phase du boss, en haut. Cachée sans boss. |
 
 
-## 13. Les effets de portail et d'impact
+## 13. Les fruits de pouvoir
+
+Le héros porte un seul fruit à la fois. Chaque fruit donne un passif, un pouvoir (R, manette RB), une compétence (A, manette LB) et un ultime (V, gâchette droite). La jauge de l'ultime se remplit en frappant (5 par point de dégât) et en parant (25 par contre) ; elle est affichée dans la case V, en bas à droite.
+
+| Fruit | Passif | R | A | V |
+| --- | --- | --- | --- | --- |
+| Seuil (bleu `#5fc8ff`) | Pas de faille : esquive plus longue, faille au sol qui ralentit | Passage : dans le dos de la cible, coup suivant × 2 | Ancre : poser, puis revenir dessus | Effondrement : les ennemis tombent dans un portail et retombent du ciel, sonnés |
+| Écho (or `#e8d38a`) | Réplique : le 3e coup du combo se répète 0,5 s après | Résonance : chaque coup est répété à 50 % pendant 7 s | Double : un fantôme doré rejoue les 3 derniers coups | Glas : onde qui fait chanceler, puis les coups récents reviennent d'un coup |
+| Ronce (cramoisi `#c4283f`) | Saignée : l'ennemi blessé perd des PV quelques secondes | Cercle de ronces | Fouet : la liane tire l'ennemi (ou le héros vers une grosse bête) | Forêt de sang : ligne de ronces géantes qui soulèvent |
+
+- **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des trois), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`.
+- **Les coups des pouvoirs** passent tous par `pouvoirs.frapper(...)` : ils ne remplissent pas la jauge et ne réveillent pas les passifs (pas d'écho d'écho).
+- **La maîtrise** : la compétence se débloque après `VICTOIRES_POUR_LA_COMPETENCE` ennemis vaincus avec le fruit, l'ultime après un boss. Pour tester, `MODE_TEST_TOUT_DEBLOQUE = true` débloque tout.
+- **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `etre_tiree_vers`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on ne tire pas et qui ne tombe pas.
+- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `onde_au_sol/` (anneau de lumière au sol).
+
+## 14. Les effets de portail et d'impact
 
 Le jeu garde un rendu 3D normal (les matières des modèles `.glb` telles qu'elles sortent de Blender). Un essai de style dessin animé (aplats et contours noirs) a été retiré le 19 décembre 2026 : Mustapha préfère la 3D normale.
 
-- **Le portail** (`scenes/effets/portail/`) : une spirale en bandes aspirée vers un trou noir (`portail.gdshader`), plus des grains de lumière (`Poussieres`).
+- **Le portail** (`scenes/effets/portail/`) : une déchirure verticale dans l'air (`portail.gdshader`) : fente en amande aux bords dentelés, tunnel sombre qui aspire vers une lumière pâle, bord brûlant, halo, fissures lumineuses autour, air qui ondule. Plus des éclats qui montent (`Eclats`) et une lueur qui vacille au sol. La fente se tourne toujours vers la caméra. `ouvrir()` l'ouvre vite ; `surgir()` fait la grande entrée (trait de lumière, éclair, rebond, onde au sol). Bleu `#5fc8ff` pour les voyages, violet `#9b4dff` pour le Néant.
 - **L'impact** (`scenes/effets/impact/`) : des étincelles en traits, plus un éclat en étoile avec un anneau (`eclat.gdshader`). Plus le coup envoie d'étincelles, plus l'éclat est gros.
