@@ -19,8 +19,8 @@ class_name EntreeDuBoss
 ##                     choc court sur les dalles et rallume les braseros en
 ##                     violet ;
 ##   5. IL DESCEND     les marches de l'estrade, droit, sans se presser ;
-##   6. LA PHRASE      gros plan, il parle (sous-titre, et sa voix si le
-##                     fichier existe) ;
+##   6. LA PHRASE      gros plan, il parle, en japonais (sous-titre en
+##                     français ; sa voix si le fichier existe) ;
 ##   7. LE NOM         il rugit, son nom s'affiche en grand ; la musique du
 ##                     boss démarre et le combat commence.
 ##
@@ -40,7 +40,10 @@ const BOSS: PackedScene = preload("res://scenes/ennemis/chevalier_neant/chevalie
 
 const NOM_DU_BOSS: String = "Le Chevalier du Néant"
 const TITRE_DU_BOSS: String = "Seigneur du château abandonné"
-const PHRASE: String = "Chaque flamme ici m'appartient. Même la tienne."
+## Il parle japonais (la voix vient d'ElevenLabs) ; le sous-titre est en français.
+const PHRASE: String = "Les flammes de ce château… sont toutes à moi. Les tiennes aussi."
+## La durée de la phrase (celle du fichier de voix, 6 s).
+const DUREE_PHRASE: float = 6.3
 const CHEMIN_DE_LA_VOIX: String = "res://assets/sons/voix/boss_entree"
 const COULEUR_NEANT: Color = Color("9b4dff")
 
@@ -82,7 +85,7 @@ var PLANS: Dictionary = {
 	"yeux": [Vector3(1.1, 3.9, -178.6), Vector3(0.85, 4.0, -179.3), Vector3(0, 4.1, -183.0), Vector3(0, 4.15, -183.0)],
 	"lever": [Vector3(-3.6, 1.7, -175.2), Vector3(-3.0, 2.0, -176.6), null, null],
 	"descente": [Vector3(2.4, 0.7, -169.8), Vector3(2.0, 0.8, -170.6), null, null],
-	"phrase": [Vector3(1.9, 2.9, -167.6), Vector3(1.6, 3.0, -168.3), Vector3(-0.2, 2.8, -173.5), Vector3(-0.2, 2.85, -173.5)],
+	"phrase": [Vector3(2.4, 2.7, -166.8), Vector3(1.3, 3.0, -168.9), Vector3(-0.2, 2.9, -173.5), Vector3(-0.2, 3.0, -173.5)],
 	"nom": [Vector3(0.0, 2.6, -166.5), Vector3(0.0, 4.4, -157.5), Vector3(0, 2.7, -173.5), Vector3(0, 2.5, -173.5)],
 }
 
@@ -214,9 +217,9 @@ func _jouer_la_recette() -> void:
 	r.tween_callback(_descendre)
 	r.tween_interval(DUREE_DESCENTE)
 	# 6. Il parle.
-	r.tween_callback(_filmer.bind("phrase", 2.6))
+	r.tween_callback(_filmer.bind("phrase", DUREE_PHRASE))
 	r.tween_callback(_dire_la_phrase)
-	r.tween_interval(2.6)
+	r.tween_interval(DUREE_PHRASE)
 	# 7. Son nom ; le combat commence.
 	r.tween_callback(_filmer.bind("nom", 2.0))
 	r.tween_callback(_montrer_le_nom)
@@ -311,7 +314,7 @@ func _descendre() -> void:
 
 func _dire_la_phrase() -> void:
 	_boss.jouer_un_geste(&"repos")
-	_cinematique.sous_titre("« %s »" % PHRASE, 2.5)
+	_cinematique.sous_titre("« %s »" % PHRASE, DUREE_PHRASE - 0.2)
 	var voix: AudioStream = _charger_la_voix()
 	if voix != null:
 		var lecteur := AudioStreamPlayer.new()
