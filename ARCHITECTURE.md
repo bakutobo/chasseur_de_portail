@@ -507,7 +507,7 @@ Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par 
 
 **Ajouter des feux :** dans `chateau.py`, `torche_murale(...)`, `brasero(...)`, `lustre(...)`, `bougies(...)`. Le repère vide part avec le fichier, et `chateau.gd` allume le feu tout seul. Seuls quelques braseros font des ombres (`FEUX_AVEC_OMBRES`, et ceux de la salle du trône) : c'est coûteux.
 
-**Le navmesh** se calcule au chargement à partir de `Collisions-colonly`. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le chemin des créatures passe dans toutes les salles ; dans la tour en colimaçon il est incomplet, mais aucune créature n'y va (le héros, lui, y marche normalement).
+**Le navmesh** se calcule au chargement à partir de `Collisions-colonly`. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le navmesh est découpé « par couches » (`sample_partition_type = 2` dans `chateau.tscn`) : avec le découpage par défaut, les étages qui se superposent (le palier de la tour au-dessus de la rampe) disparaissaient de la carte. Le chemin passe maintenant partout, de l'approche au trône.
 
 **Chiffres :** environ 110 000 triangles pour tout le château ; entre 130 et 230 images par seconde en 1280 × 720 sur la machine de développement (RTX 5070 portable).
 

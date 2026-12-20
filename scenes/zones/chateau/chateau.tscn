@@ -7,6 +7,7 @@
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
 geometry_collision_mask = 1
+sample_partition_type = 2
 cell_size = 0.25
 cell_height = 0.25
 agent_height = 2.0
