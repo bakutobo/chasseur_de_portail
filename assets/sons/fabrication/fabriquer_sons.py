@@ -111,7 +111,7 @@ def coup_dans_le_vent(duree, aigu):
 def impact(force):
     """Un coup qui touche : un choc sourd, un claquement, et l'armure qui sonne."""
     duree = 0.35
-    son = glisse(duree, 170 / force, 55 / force) * chute(duree, 22 / force) * 1.2
+    son = glisse(duree, 220 / force, 110 / force) * chute(duree, 45 / force) * 0.6
     son += souffle(duree, 200, 1400) * chute(duree, 38) * 0.9
     son += souffle(duree, 1800, 7000) * chute(duree, 90) * 0.7
     son += metal(duree, hasard.uniform(700, 1100), 14) * 0.18
@@ -121,21 +121,25 @@ def impact(force):
 def pas():
     """Un pas en armure sur la pierre."""
     duree = 0.22
-    son = souffle(duree, 70, 700) * chute(duree, 45)
-    son += souffle(duree, 1500, 5000) * chute(duree, 120) * 0.25
+    son = souffle(duree, 250, 2200) * chute(duree, 70)
+    son += souffle(duree, 2500, 7000) * chute(duree, 140) * 0.35
     poser(son, metal(0.12, hasard.uniform(2400, 3600), 40), hasard.uniform(0.01, 0.04), 0.05)
     return son
 
 
-def grognement(duree, depart, arrivee):
-    """Une voix de créature : une note grave et rauque."""
-    t = temps(duree)
-    frequence = depart * (arrivee / depart) ** (t / duree)
-    phase = np.cumsum(frequence) / F
-    voix = 2 * (phase % 1.0) - 1.0                               # Une onde en dents de scie.
-    rauque = 0.55 + 0.45 * filtrer(hasard.standard_normal(len(t)), 20, 70) * 6
-    son = filtrer(voix * rauque, 90, 1600) + souffle(duree, 400, 2500) * 0.12
-    return son * bosse(duree, 0.25, 0.4)
+def corps_qui_tombe():
+    """Une créature s'écroule : un choc mat, puis ses pièces d'armure qui s'entrechoquent."""
+    son = np.zeros(int(0.8 * F))
+    poser(son, souffle(0.25, 200, 1800) * chute(0.25, 30), 0.0)
+    for _ in range(5):
+        poser(son, metal(0.2, hasard.uniform(1200, 3200), 22), hasard.uniform(0.05, 0.4), hasard.uniform(0.06, 0.16))
+    poser(son, souffle(0.2, 250, 1500) * chute(0.2, 35), 0.3, 0.6)
+    return son
+
+
+def effort():
+    """Une créature frappe : son arme fend l'air, plus lourdement qu'une épée."""
+    return coup_dans_le_vent(0.4, hasard.uniform(2200, 3000))
 
 
 def fabriquer_les_bruitages():
@@ -166,7 +170,7 @@ def fabriquer_les_bruitages():
     ecrire("rengainer_1", son, 0.45)
 
     # L'esquive : une roulade (du tissu et de l'armure qui frottent).
-    son = souffle(0.5, 150, 1500) * bosse(0.5, 0.4, 0.3)
+    son = souffle(0.5, 600, 4000) * bosse(0.5, 0.4, 0.3)
     for moment in (0.12, 0.25, 0.36):
         poser(son, metal(0.1, hasard.uniform(1800, 3000), 45), moment, 0.04)
     ecrire("esquive_1", son, 0.45)
@@ -177,28 +181,28 @@ def fabriquer_les_bruitages():
     poser(son, impact(2.0), 0.0)
     for _ in range(7):
         poser(son, metal(0.25, hasard.uniform(900, 2600), 18), hasard.uniform(0.25, 0.6), hasard.uniform(0.08, 0.2))
-    poser(son, souffle(0.25, 60, 500) * chute(0.25, 25), 0.42, 0.9)
+    poser(son, souffle(0.25, 250, 1500) * chute(0.25, 35), 0.42, 0.7)
     ecrire("heros_chute_1", son, 0.95)
 
-    # Les créatures : elles grognent en attaquant, et râlent en mourant.
-    ecrire("creature_attaque_1", grognement(0.45, 95, 130), 0.6)
-    ecrire("creature_attaque_2", grognement(0.5, 80, 115), 0.6)
-    ecrire("creature_mort_1", grognement(0.9, 120, 45), 0.7)
-    ecrire("creature_mort_2", grognement(1.0, 100, 40), 0.7)
+    # Les créatures : leur arme qui fend l'air, et leur corps qui s'écroule.
+    ecrire("creature_attaque_1", effort(), 0.55)
+    ecrire("creature_attaque_2", effort(), 0.55)
+    ecrire("creature_mort_1", corps_qui_tombe(), 0.7)
+    ecrire("creature_mort_2", corps_qui_tombe(), 0.7)
 
     # La magie du néant : le tir de la boule, et son éclatement.
     t = temps(0.5)
     son = glisse(0.5, 900, 260) * (1 + 0.4 * np.sin(2 * np.pi * 28 * t)) * bosse(0.5, 0.15, 0.4)
     son += souffle(0.5, 1500, 6000) * bosse(0.5, 0.1, 0.25) * 0.4
     ecrire("magie_tir_1", son, 0.55)
-    son = glisse(0.6, 120, 40) * chute(0.6, 9) + souffle(0.6, 800, 6000) * chute(0.6, 22) * 0.7
+    son = glisse(0.4, 700, 250) * chute(0.4, 16) * 0.5 + souffle(0.4, 1000, 7000) * chute(0.4, 25)
     ecrire("magie_impact_1", son, 0.7)
 
     # Entrer dans un portail : un souffle qui monte et une note qui s'envole.
     son = souffle(1.1, 300, 5000) * bosse(1.1, 0.6, 0.3) + glisse(1.1, 180, 950) * bosse(1.1, 0.55, 0.3) * 0.5
     ecrire("portail_entree_1", son, 0.6)
     # Un portail qui s'ouvre : l'inverse, une note qui tombe dans le grave.
-    son = souffle(0.9, 200, 3000) * bosse(0.9, 0.3, 0.3) + glisse(0.9, 600, 70) * bosse(0.9, 0.35, 0.35) * 0.7
+    son = souffle(0.9, 200, 3000) * bosse(0.9, 0.3, 0.3) + glisse(0.9, 900, 300) * bosse(0.9, 0.35, 0.35) * 0.4
     ecrire("portail_ouverture_1", son, 0.65)
 
     # Cibler un ennemi : deux petites notes. Lâcher la cible : une seule, plus grave.
@@ -212,9 +216,9 @@ def fabriquer_les_bruitages():
     # nombre entier de tours en 4 secondes : la fin se recolle au début.
     t = temps(4.0)
     son = np.zeros(len(t))
-    for note, force, vague in ((55.0, 1.0, 1), (82.5, 0.6, 2), (110.25, 0.5, 3), (165.0, 0.25, 5)):
+    for note, force, vague in ((220.0, 0.5, 1), (330.0, 0.35, 2), (440.5, 0.25, 3)):
         son += force * np.sin(2 * np.pi * note * t) * (0.7 + 0.3 * np.sin(2 * np.pi * vague / 4.0 * t))
-    son += souffle(4.0, 2500, 7000) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.75 * t)) * 0.5
+    son += souffle(4.0, 1500, 7000) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.75 * t)) * 2.0
     ecrire_boucle("portail_boucle", son, 0.5, "sons")
 
 
