@@ -60,9 +60,9 @@ Pour changer de zone depuis n'importe quel script :
 Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 ```
 
-`ville_accueil` est le bourg fortifié où l'on arrivera au lancement (voir la section 15). Pour l'instant, `Partie.ZONE_DE_DEPART` vaut encore `salle_test` : on changera cette ligne quand la ville sera validée.
+`ville_accueil` est le bourg fortifié où l'on arrive au lancement (`Partie.ZONE_DE_DEPART`, voir la section 15). On en part par la séquence « le portail surgit », qui mène à `donjon_ville` ; le portail de sortie du donjon (`ZONE_DE_RETOUR` dans `donjon_ville.gd`) y ramène.
 
-`salle_test` est la salle grise pour essayer le héros. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
+`salle_test` est la salle grise pour essayer le héros. On n'y arrive plus en jouant : pour y aller, remettre son chemin dans `Partie.ZONE_DE_DEPART` le temps d'un essai. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
 
 `arene_test` est l'arène où les créatures sortent d'un portail, vague après vague. On y entre par le portail bleu de `salle_test`.
 
@@ -436,6 +436,4 @@ Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/s
 
 **Les sons** de la séquence (`vent`, `grondement`, `fissure`, `aspiration`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_de_la_ville`).
 
-**Faire de la ville la zone de départ :** dans `autoload/partie.gd`, remplacer
-`const ZONE_DE_DEPART: String = "res://scenes/zones/salle_test/salle_test.tscn"` par
-`const ZONE_DE_DEPART: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"`.
+**La ville est la zone de départ** (`Partie.ZONE_DE_DEPART`). Attention : la séquence ne se souvient pas qu'elle a déjà eu lieu. Quand on revient du donjon, le héros réapparaît sur `DepartHeros`, loin de la place, donc rien ne part tout de suite ; mais si l'on marche sur la place, ou au bout de `DELAI_DECLENCHEMENT_AUTO` secondes, le portail surgit de nouveau et renvoie au donjon.

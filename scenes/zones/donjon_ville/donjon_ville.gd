@@ -23,7 +23,7 @@ const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_ne
 const BOSS: PackedScene = preload("res://scenes/ennemis/chevalier_neant/chevalier_neant.tscn")
 const PORTAIL: PackedScene = preload("res://scenes/effets/portail/portail.tscn")
 const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
-const ZONE_DE_RETOUR: String = "res://scenes/zones/salle_test/salle_test.tscn"
+const ZONE_DE_RETOUR: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"
 
 const LARGEUR: float = 22.0
 const HAUTEUR_MUR: float = 8.0
@@ -245,7 +245,7 @@ func _on_boss_mort() -> void:
 	_barriere_boss.queue_free()
 	var sortie: PortailZone = PORTAIL_ZONE.instantiate() as PortailZone
 	sortie.zone = ZONE_DE_RETOUR
-	sortie.titre = "Retour au QG"
+	sortie.titre = "Retour à la ville"
 	add_child(sortie)
 	sortie.position = Vector3(0.0, 0.0, _z_fin + 10.0)
 	_annonce_boss.text = "Portail de sortie ouvert"

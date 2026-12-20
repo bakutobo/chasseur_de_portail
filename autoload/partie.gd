@@ -11,7 +11,7 @@ extends Node
 ##     Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 
 ## La première zone chargée quand on lance le jeu.
-const ZONE_DE_DEPART: String = "res://scenes/zones/salle_test/salle_test.tscn"
+const ZONE_DE_DEPART: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"
 
 ## Cahier des charges : passer du niveau N au suivant demande 9 × N^1,45 XP.
 const XP_BASE: float = 9.0
