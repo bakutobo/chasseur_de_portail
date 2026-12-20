@@ -43,6 +43,11 @@ var _formes_des_morceaux: Array[Shape3D] = []
 # La poussière : une seule matière, partagée et préparée au chargement.
 static var _poussiere: Array = []
 var _est_casse: bool = false
+# Le raclement d'un tonneau ou d'une caisse poussé : une fois par poussée,
+# pas en boucle (il faut que l'objet se soit arrêté avant d'en rejouer un).
+const VITESSE_DU_RACLEMENT: float = 1.2
+const VITESSE_DE_L_ARRET: float = 0.3
+var _racle: bool = false
 
 
 ## Fabrique l'objet physique à partir d'un objet du fichier Blender
@@ -190,3 +195,14 @@ static func _fabriquer_la_poussiere() -> Array:
 	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	quad.material = matiere
 	return [processus, quad]
+
+
+func _physics_process(_delta: float) -> void:
+	if sorte != "tonneau" and sorte != "caisse":
+		return
+	var vitesse: float = Vector2(linear_velocity.x, linear_velocity.z).length()
+	if not _racle and vitesse > VITESSE_DU_RACLEMENT:
+		_racle = true
+		Sons.jouer("pousse_bois", global_position)
+	elif _racle and vitesse < VITESSE_DE_L_ARRET:
+		_racle = false
