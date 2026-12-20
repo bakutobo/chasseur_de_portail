@@ -12,7 +12,9 @@ class_name Habitant
 ##              de temps en temps à un point du chemin pour souffler ou bavarder ;
 ##   SUR_PLACE  il reste à sa place (marchand derrière son étal) et joue
 ##              `geste_sur_place`, avec de temps en temps un autre geste ;
-##   FORGE      il frappe l'enclume (`enclume`) : étincelles et bruit de marteau.
+##   FORGE      il frappe l'enclume (`enclume`) avec son marteau : le geste est
+##              calculé sur les os (`geste_du_marteau.gd`), les étincelles et
+##              le bruit partent pile quand le marteau touche.
 ##
 ## Il n'a pas de corps solide : le héros passe à travers sans être gêné, et
 ## les coups ne le touchent pas. Pour rester poli, il s'arrête quand le héros
@@ -25,7 +27,6 @@ const PACK_1: PackedScene = preload("res://assets/animations/quaternius/ual1_sta
 const GESTE_MARCHE: StringName = &"Walk"
 const GESTE_ATTENTE: StringName = &"Idle"
 const GESTE_BAVARDAGE: StringName = &"Idle_Talking"
-const GESTE_FRAPPE: StringName = &"Sword_Attack"
 const GESTES_EN_BOUCLE: Array[StringName] = [&"Walk", &"Idle", &"Idle_Talking", &"Walk_Formal"]
 ## La vitesse (m/s) à laquelle le geste de marche ne glisse pas.
 const VITESSE_DU_GESTE_MARCHE: float = 1.3
@@ -38,11 +39,9 @@ const ARRET_MAX: float = 7.0
 ## La politesse : s'arrêter si le héros est devant, se tourner vers lui.
 const DISTANCE_POLIE: float = 1.6
 const DISTANCE_DE_CURIOSITE: float = 3.5
-## La forge : la frappe arrive à cette fraction du geste ; entre deux coups,
-## une courte pause, et de temps en temps une plus longue.
-const MOMENT_DE_LA_FRAPPE: float = 0.42
-const VITESSE_DU_GESTE_FRAPPE: float = 0.85
-const PAUSE_ENTRE_COUPS: Vector2 = Vector2(0.25, 0.7)
+## La forge : entre deux coups, une courte pause, et de temps en temps une
+## plus longue (le marteau repose alors sur l'enclume).
+const PAUSE_ENTRE_COUPS: Vector2 = Vector2(0.15, 0.45)
 const COUPS_AVANT_REPOS: Vector2i = Vector2i(4, 8)
 const DUREE_DU_REPOS: Vector2 = Vector2(2.5, 5.0)
 const VOLUME_MARTEAU: float = -5.0
@@ -73,6 +72,7 @@ var _attente: float = 0.0
 var _geste_en_cours: StringName = &""
 var _coups_restants: int = 0
 var _etincelles: GPUParticles3D
+var _marteau: GesteDuMarteau
 var _heros: Node3D
 var _regard_force: Variant = null
 var _angle_de_repos: float = 0.0
@@ -102,6 +102,8 @@ func _process(delta: float) -> void:
 	if _regard_force != null:
 		_tourner_vers(_regard_force as Vector3, delta)
 		_jouer(GESTE_ATTENTE)
+		if _marteau != null:
+			_marteau.regler_la_force(move_toward(_marteau.influence, 0.0, delta * 2.0))
 		return
 	match facon_de_vivre:
 		FaconDeVivre.PROMENADE:
@@ -159,36 +161,31 @@ func _rester_sur_place(delta: float) -> void:
 
 
 func _forger(delta: float) -> void:
-	if _attente > 0.0:
-		_attente -= delta
-		if _attente <= 0.0:
-			_frapper()
+	_marteau.avancer(delta)
+	if _marteau.est_en_train_de_frapper():
 		return
-	if _geste_en_cours == GESTE_FRAPPE and not _joueur.is_playing():
-		_jouer(GESTE_ATTENTE)
-		_coups_restants -= 1
-		if _coups_restants <= 0:
-			_coups_restants = randi_range(COUPS_AVANT_REPOS.x, COUPS_AVANT_REPOS.y)
-			_attente = randf_range(DUREE_DU_REPOS.x, DUREE_DU_REPOS.y)
-		else:
-			_attente = randf_range(PAUSE_ENTRE_COUPS.x, PAUSE_ENTRE_COUPS.y)
-	elif _geste_en_cours != GESTE_FRAPPE:
-		_attente = PAUSE_ENTRE_COUPS.y
+	_attente -= delta
+	if _attente <= 0.0:
+		_marteau.est_au_travail = true
+		_marteau.frapper()
 
 
-func _frapper() -> void:
-	_geste_en_cours = GESTE_FRAPPE
-	_joueur.play(GESTE_FRAPPE, 0.15, VITESSE_DU_GESTE_FRAPPE)
-	var duree: float = _joueur.get_animation(GESTE_FRAPPE).length / VITESSE_DU_GESTE_FRAPPE
-	get_tree().create_timer(duree * MOMENT_DE_LA_FRAPPE).timeout.connect(_on_marteau_touche)
+func _on_marteau_coup_fini() -> void:
+	_coups_restants -= 1
+	if _coups_restants <= 0:
+		_coups_restants = randi_range(COUPS_AVANT_REPOS.x, COUPS_AVANT_REPOS.y)
+		_attente = randf_range(DUREE_DU_REPOS.x, DUREE_DU_REPOS.y)
+		_marteau.est_au_travail = false
+	else:
+		_attente = randf_range(PAUSE_ENTRE_COUPS.x, PAUSE_ENTRE_COUPS.y)
 
 
-func _on_marteau_touche() -> void:
-	if not is_inside_tree() or enclume == null:
+func _on_marteau_touche(point: Vector3) -> void:
+	if not is_inside_tree():
 		return
-	_etincelles.global_position = enclume.global_position
+	_etincelles.global_position = point
 	_etincelles.restart()
-	Sons.jouer("marteau_enclume", enclume.global_position, VOLUME_MARTEAU)
+	Sons.jouer("marteau_enclume", point, VOLUME_MARTEAU)
 
 
 # --- Préparation ----------------------------------------------------------------
@@ -225,35 +222,16 @@ func _preparer_le_chemin() -> void:
 	look_at(_point_du_chemin(minf(_distance + 0.5, _longueur)), Vector3.UP)
 
 
-# Le marteau dans la main droite, et les étincelles de l'enclume.
+# Le geste du marteau (sur les os du squelette), et les étincelles de l'enclume.
 func _preparer_la_forge(corps: Node3D) -> void:
 	var squelette: Skeleton3D = corps.find_children("*", "Skeleton3D", true, false)[0]
-	var main := BoneAttachment3D.new()
-	main.bone_name = &"RightHand"
-	squelette.add_child(main)
-	var manche := MeshInstance3D.new()
-	var forme_manche := CylinderMesh.new()
-	forme_manche.top_radius = 0.016
-	forme_manche.bottom_radius = 0.018
-	forme_manche.height = 0.36
-	manche.mesh = forme_manche
-	manche.position = Vector3(0.0, 0.12, 0.02)
-	var bois := StandardMaterial3D.new()
-	bois.albedo_color = Color(0.36, 0.25, 0.15)
-	bois.roughness = 0.85
-	manche.material_override = bois
-	main.add_child(manche)
-	var tete := MeshInstance3D.new()
-	var forme_tete := BoxMesh.new()
-	forme_tete.size = Vector3(0.05, 0.05, 0.14)
-	tete.mesh = forme_tete
-	tete.position = Vector3(0.0, 0.29, 0.02)
-	var fer := StandardMaterial3D.new()
-	fer.albedo_color = Color(0.22, 0.22, 0.23)
-	fer.metallic = 1.0
-	fer.roughness = 0.45
-	tete.material_override = fer
-	main.add_child(tete)
+	# Il se met bien en face de l'enclume, à portée de bras.
+	global_position = GesteDuMarteau.place_devant(enclume, self)
+	_marteau = GesteDuMarteau.new()
+	_marteau.preparer(squelette, enclume)
+	_marteau.marteau_touche.connect(_on_marteau_touche)
+	_marteau.coup_fini.connect(_on_marteau_coup_fini)
+	_attente = randf_range(PAUSE_ENTRE_COUPS.x, DUREE_DU_REPOS.x)
 	_etincelles = _faire_les_etincelles()
 	add_child(_etincelles)
 
