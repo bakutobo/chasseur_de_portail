@@ -54,7 +54,7 @@ COULEURS_ANIMAUX = {
     "BasCheval":      ((0.020, 0.014, 0.011), 0.62, 0.0),
     "MuseauCheval":   ((0.070, 0.040, 0.027), 0.68, 0.0),
     "Sabot":          ((0.040, 0.034, 0.030), 0.60, 0.0),
-    "Oeil":           ((0.006, 0.004, 0.003), 0.12, 0.0),
+    "Oeil":           ((0.006, 0.004, 0.003), 0.06, 0.0),
     # La poule rousse.
     "PlumePoule":     ((0.250, 0.075, 0.020), 0.90, 0.0),
     "PlumePouleClaire": ((0.460, 0.150, 0.028), 0.88, 0.0),
@@ -275,21 +275,23 @@ def jambe_avant(cote):
            ((0.185 * cote, -0.83, 1.09), 0.04, 0.03, 0.05)],
           "RobeCheval", cotes=10, ref=(cote, 0, 0), niveau=1)
     # Le bras, l'avant-bras, le genou, le canon, le boulet, le sabot.
-    forme([((x * 1.08, -0.78, 1.13), 0.072, 0.080),
-           ((x * 1.05, -0.725, 1.03), 0.082, 0.105),
-           ((x, -0.665, 0.93), 0.088, 0.110),
-           ((x, -0.660, 0.82), 0.084, 0.098),          # l'avant-bras, musclé
-           ((x, -0.655, 0.66), 0.058, 0.068),
-           ((x, -0.655, 0.535), 0.051, 0.057),         # le genou
-           ((x, -0.655, 0.47), 0.046, 0.050),
-           ((x, -0.655, 0.41), 0.032, 0.043),          # le canon, fin
-           ((x, -0.655, 0.28), 0.032, 0.042),
-           ((x, -0.657, 0.205), 0.042, 0.052),         # le boulet
-           ((x, -0.663, 0.16), 0.039, 0.046),
-           ((x, -0.677, 0.105), 0.035, 0.040),         # le paturon, en biais
-           ((x, -0.687, 0.08), 0.047, 0.051),          # la couronne
-           ((x, -0.697, 0.02), 0.057, 0.064),          # le sabot
-           ((x, -0.697, 0.0), 0.058, 0.065)],
+    forme([((x * 1.08, -0.78, 1.13), 0.075, 0.085),
+           ((x * 1.05, -0.725, 1.03), 0.088, 0.110),
+           ((x, -0.665, 0.93), 0.098, 0.122),
+           ((x, -0.660, 0.82), 0.098, 0.112),          # l'avant-bras, bien musclé
+           ((x, -0.657, 0.70), 0.075, 0.085),
+           ((x, -0.655, 0.60), 0.058, 0.064),
+           ((x, -0.655, 0.535), 0.058, 0.062),         # le genou, carré
+           ((x, -0.655, 0.47), 0.052, 0.055),
+           ((x, -0.655, 0.41), 0.038, 0.048),          # le canon
+           ((x, -0.655, 0.29), 0.038, 0.048),
+           ((x, -0.657, 0.215), 0.050, 0.060),         # le boulet, rond
+           ((x, -0.660, 0.170), 0.047, 0.055),
+           ((x, -0.672, 0.125), 0.040, 0.046),         # le paturon, en biais
+           ((x, -0.680, 0.100), 0.041, 0.045),
+           ((x, -0.690, 0.080), 0.056, 0.060),         # la couronne
+           ((x, -0.700, 0.020), 0.066, 0.074),         # le sabot, large
+           ((x, -0.700, 0.0), 0.067, 0.075)],
           "RobeCheval", cotes=12, ref=(0, -1, 0), niveau=1)
 
 
@@ -299,42 +301,45 @@ def jambe_arriere(cote, au_repos=False):
         points = [((x * 0.9, 0.52, 1.36), 0.13, 0.20),       # la hanche, dans la croupe
                   ((x * 1.15, 0.58, 1.16), 0.13, 0.27),       # la cuisse
                   ((x * 1.15, 0.60, 0.98), 0.115, 0.22),
-                  ((x * 1.05, 0.63, 0.84), 0.085, 0.15),      # le grasset
-                  ((x, 0.700, 0.70), 0.060, 0.092),           # la jambe (le gigot)
-                  ((x, 0.752, 0.575), 0.050, 0.074),          # le jarret
-                  ((x, 0.760, 0.52), 0.046, 0.066),
-                  ((x, 0.752, 0.46), 0.040, 0.050),
-                  ((x, 0.745, 0.36), 0.033, 0.044),           # le canon
-                  ((x, 0.742, 0.27), 0.033, 0.043),
-                  ((x, 0.740, 0.205), 0.042, 0.051),          # le boulet
-                  ((x, 0.733, 0.16), 0.039, 0.045),
-                  ((x, 0.718, 0.105), 0.035, 0.039),          # le paturon
-                  ((x, 0.708, 0.08), 0.046, 0.050),
-                  ((x, 0.698, 0.02), 0.056, 0.062),           # le sabot
-                  ((x, 0.698, 0.0), 0.057, 0.063)]
-        pointe_du_jarret = (x, 0.800, 0.565)
+                  ((x * 1.05, 0.63, 0.84), 0.092, 0.160),     # le grasset
+                  ((x, 0.700, 0.70), 0.072, 0.112),           # la jambe (le gigot), musclée
+                  ((x, 0.735, 0.62), 0.060, 0.092),
+                  ((x, 0.752, 0.575), 0.056, 0.080),          # le jarret
+                  ((x, 0.760, 0.52), 0.052, 0.072),
+                  ((x, 0.752, 0.46), 0.045, 0.056),
+                  ((x, 0.745, 0.36), 0.039, 0.050),           # le canon
+                  ((x, 0.742, 0.27), 0.039, 0.049),
+                  ((x, 0.740, 0.205), 0.050, 0.059),          # le boulet
+                  ((x, 0.735, 0.165), 0.047, 0.054),
+                  ((x, 0.722, 0.120), 0.040, 0.045),          # le paturon
+                  ((x, 0.715, 0.100), 0.041, 0.045),
+                  ((x, 0.706, 0.080), 0.055, 0.059),
+                  ((x, 0.698, 0.020), 0.064, 0.071),          # le sabot
+                  ((x, 0.698, 0.0), 0.065, 0.072)]
+        pointe_du_jarret = (x, 0.802, 0.565)
     else:
         # La hanche descend un peu, le jarret plie et avance, le boulet se
         # casse vers l'avant : le sabot repose sur la pointe, talon levé.
         points = [((x * 0.9, 0.52, 1.34), 0.13, 0.20),
                   ((x * 1.15, 0.57, 1.13), 0.13, 0.27),
                   ((x * 1.15, 0.58, 0.95), 0.115, 0.22),
-                  ((x * 1.05, 0.60, 0.81), 0.085, 0.15),
-                  ((x, 0.665, 0.66), 0.060, 0.092),
-                  ((x, 0.715, 0.53), 0.050, 0.074),
-                  ((x, 0.718, 0.475), 0.046, 0.066),
-                  ((x, 0.700, 0.42), 0.040, 0.050),
-                  ((x, 0.672, 0.32), 0.033, 0.044),
-                  ((x, 0.648, 0.25), 0.033, 0.043),
-                  ((x, 0.628, 0.185), 0.042, 0.051),
-                  ((x, 0.622, 0.15), 0.039, 0.045),
-                  ((x, 0.627, 0.105), 0.035, 0.039),
-                  ((x, 0.635, 0.080), 0.046, 0.050),
-                  ((x, 0.652, 0.040), 0.055, 0.061),
-                  ((x, 0.657, 0.030), 0.056, 0.062)]
-        pointe_du_jarret = (x, 0.763, 0.52)
+                  ((x * 1.05, 0.60, 0.81), 0.092, 0.160),
+                  ((x, 0.665, 0.66), 0.072, 0.112),
+                  ((x, 0.692, 0.595), 0.060, 0.092),
+                  ((x, 0.715, 0.53), 0.056, 0.080),
+                  ((x, 0.718, 0.475), 0.052, 0.072),
+                  ((x, 0.700, 0.42), 0.045, 0.056),
+                  ((x, 0.672, 0.32), 0.039, 0.050),
+                  ((x, 0.648, 0.25), 0.039, 0.049),
+                  ((x, 0.628, 0.185), 0.050, 0.059),
+                  ((x, 0.622, 0.15), 0.047, 0.054),
+                  ((x, 0.627, 0.105), 0.040, 0.045),
+                  ((x, 0.635, 0.080), 0.055, 0.059),
+                  ((x, 0.652, 0.044), 0.063, 0.070),
+                  ((x, 0.657, 0.034), 0.064, 0.071)]
+        pointe_du_jarret = (x, 0.765, 0.52)
     forme(points, "RobeCheval", cotes=12, ref=(0, -1, 0), niveau=1)
-    boule(pointe_du_jarret, (0.022, 0.030, 0.030), "RobeCheval")
+    boule(pointe_du_jarret, (0.024, 0.032, 0.032), "RobeCheval")
 
 
 def couleurs_du_cheval(centre, normale):
@@ -347,8 +352,8 @@ def couleurs_du_cheval(centre, normale):
 
 # Le cou : une ligne qui monte du garrot vers la nuque. Chaque anneau :
 # (centre, demi-largeur, côté crinière, côté gorge).
-# Le premier anneau est caché dans le poitrail : quand la tête baisse,
-# rien ne dépasse au-dessus du garrot.
+# Les trois premiers anneaux sont AUSSI dans le corps (fondus dans les
+# épaules et le poitrail) : ainsi la jointure ne fait pas de pli.
 COU = [((0, -0.62, 1.25), 0.25, 0.27, 0.30),
        ((0, -0.80, 1.38), 0.19, 0.255, 0.24),
        ((0, -0.96, 1.50), 0.142, 0.205, 0.185),
@@ -356,18 +361,67 @@ COU = [((0, -0.62, 1.25), 0.25, 0.27, 0.30),
        ((0, -1.17, 1.68), 0.097, 0.138, 0.118),
        ((0, -1.23, 1.74), 0.090, 0.112, 0.098)]
 NUQUE = Vector((0, -1.25, 1.78))
-BOUT_DU_NEZ = Vector((0, -1.58, 1.28))
+BOUT_DU_NEZ = Vector((0, -1.613, 1.23))
 
 
-def le_dessus_du_cou():
-    """Les points de la crête du cou (là où pousse la crinière)."""
-    points = []
+def le_long_du_cou(u):
+    """Un point de la ligne du cou : u = 0 au premier anneau, 5 au dernier.
+    Rend (centre, haut, demi-largeur, côté crinière, sens du cou)."""
     centres = [Vector(a[0]) for a in COU]
-    for i, anneau in enumerate(COU):
-        sens = (centres[min(i + 1, len(COU) - 1)] - centres[max(i - 1, 0)]).normalized()
-        haut = (Vector((0, 0, 1)) - sens.z * sens).normalized()
-        points.append((centres[i] + haut * anneau[2] * 0.92, haut, sens))
-    return points
+    i = min(int(u), len(COU) - 2)
+    k = u - i
+
+    def repere(j):
+        sens = (centres[min(j + 1, len(COU) - 1)] - centres[max(j - 1, 0)]).normalized()
+        return sens, (Vector((0, 0, 1)) - sens.z * sens).normalized()
+    sens0, haut0 = repere(i)
+    sens1, haut1 = repere(i + 1)
+    centre = centres[i].lerp(centres[i + 1], k)
+    haut = haut0.lerp(haut1, k).normalized()
+    sens = sens0.lerp(sens1, k).normalized()
+    a = COU[i][1] + (COU[i + 1][1] - COU[i][1]) * k
+    b = COU[i][2] + (COU[i + 1][2] - COU[i][2]) * k
+    return centre, haut, a, b, sens
+
+
+def anneau_du_cou(u, facteur=1.0):
+    """L'anneau du cou à la position u (0 à 5), grossi de `facteur`."""
+    i = min(int(u), len(COU) - 2)
+    k = u - i
+    centre = Vector(COU[i][0]).lerp(Vector(COU[i + 1][0]), k)
+    tailles = [(COU[i][j] + (COU[i + 1][j] - COU[i][j]) * k) * facteur for j in (1, 2, 3)]
+    return (centre, *tailles)
+
+
+def criniere():
+    """La crinière : une arête de crins sur la crête, et des mèches épaisses
+    qui retombent sur le côté gauche de l'encolure (+X)."""
+    aretes = []
+    for u in (1.0, 1.8, 2.6, 3.4, 4.2, 5.0):
+        centre, haut, a, b, sens = le_long_du_cou(u)
+        aretes.append((centre + haut * (b * 0.90) + Vector((0.012, 0, 0)), 0.034, 0.036, 0.030))
+    aretes.insert(0, (aretes[0][0] + Vector((0, 0.07, -0.04)), 0.020, 0.015, 0.015))
+    aretes.append((NUQUE + Vector((-0.01, 0.02, 0.05)), 0.018, 0.015, 0.015))
+    forme(aretes, "CrinsCheval", cotes=8, ref=(0.3, 0, 1), niveau=1)
+    n = 0
+    u = 1.05
+    while u < 4.95:
+        centre, haut, a, b, sens = le_long_du_cou(u)
+        # Une longueur qui varie d'une mèche à l'autre (toujours la même).
+        longueur = 0.85 + 0.15 * math.sin(n * 2.3) + (0.15 if 1.6 < u < 4.2 else -0.20)
+        points = []
+        for j, h in enumerate((0.97, 0.82, 0.82 - longueur * 0.55, 0.82 - longueur)):
+            h = max(h, -0.30)
+            largeur = a * math.sqrt(max(1.0 - h * h, 0.0))
+            gonfle = 0.016 + 0.012 * (j in (1, 2))
+            p = centre + haut * (b * h) + Vector((largeur + gonfle, 0, 0))
+            p += Vector((0, 0.010 * j, -0.012 * j))      # les crins tombent un peu
+            points.append(p)
+        epaisseurs = ((0.016, 0.050), (0.020, 0.058), (0.016, 0.046), (0.004, 0.012))
+        forme([(p, e, l) for p, (e, l) in zip(points, epaisseurs)], "CrinsCheval",
+              cotes=5, ref=sens, niveau=1)
+        n += 1
+        u += 0.30
 
 
 def tete_du_cheval():
@@ -379,35 +433,39 @@ def tete_du_cheval():
     def le_long(t, monte=0.0, cote=0.0):
         return NUQUE + axe * t + haut * monte + Vector((cote, 0, 0))
 
-    # La tête, de la nuque au bout du nez : large aux ganaches, fine au chanfrein.
-    forme([(le_long(-0.03, -0.01), 0.080, 0.064, 0.095),
-           (le_long(0.08, -0.01), 0.112, 0.076, 0.168),
-           (le_long(0.20), 0.125, 0.084, 0.196),        # les ganaches, bien rondes
-           (le_long(0.32), 0.116, 0.083, 0.145),        # les yeux
-           (le_long(0.45), 0.094, 0.076, 0.103),
-           (le_long(0.62), 0.076, 0.069, 0.080),        # le chanfrein
-           (le_long(0.80), 0.074, 0.065, 0.076),
-           (le_long(0.90), 0.080, 0.067, 0.087),        # les naseaux
-           (le_long(0.97), 0.069, 0.054, 0.074),
-           (le_long(1.0), 0.040, 0.029, 0.045)],
+    # La tête, de la nuque au bout du nez : les ganaches bien marquées
+    # (rondes, puis le bord de la mâchoire qui remonte), le chanfrein fin.
+    forme([(le_long(-0.03, -0.01), 0.074, 0.060, 0.090),
+           (le_long(0.07, -0.01), 0.104, 0.070, 0.165),
+           (le_long(0.18), 0.116, 0.078, 0.200),        # les ganaches
+           (le_long(0.27), 0.112, 0.080, 0.180),
+           (le_long(0.35), 0.100, 0.079, 0.118),        # les yeux ; la mâchoire remonte
+           (le_long(0.46), 0.082, 0.072, 0.088),
+           (le_long(0.62), 0.066, 0.064, 0.070),        # le chanfrein
+           (le_long(0.79), 0.063, 0.060, 0.066),
+           (le_long(0.90), 0.071, 0.062, 0.078),        # les naseaux
+           (le_long(0.97), 0.062, 0.050, 0.068),
+           (le_long(1.0), 0.036, 0.027, 0.042)],
           "RobeCheval", cotes=16, ref=haut, niveau=1)
     for cote in (1, -1):
         # L'arcade au-dessus de l'œil.
-        boule(le_long(0.29, 0.056, 0.090 * cote), (0.026, 0.040, 0.016), "RobeCheval", tourne=(penche, 0, 0))
-    fondre("RobeCheval", 0.008, 1800, lissage=0.5, passes=3)
+        boule(le_long(0.30, 0.056, 0.084 * cote), (0.024, 0.040, 0.016), "RobeCheval", tourne=(penche, 0, 0))
+    fondre("RobeCheval", 0.008, 1600, lissage=0.5, passes=3)
     peindre(PIECES[-1], lambda c, n: "MuseauCheval" if (c - NUQUE).dot(sens) > 0.87 * axe.length else None)
     for cote in (1, -1):
-        boule(le_long(0.305, 0.040, 0.096 * cote), (0.016, 0.024, 0.019), "Oeil", tourne=(penche, 0, 0),
+        # L'œil : grand, sombre et brillant.
+        boule(le_long(0.315, 0.040, 0.089 * cote), (0.018, 0.027, 0.021), "Oeil", tourne=(penche, 0, 0),
               segments=10, anneaux=6)
         # Les naseaux : deux fentes sombres sur le devant du bout du nez.
-        boule(le_long(0.955, 0.014, 0.045 * cote), (0.010, 0.024, 0.020), "Oeil",
+        boule(le_long(0.955, 0.014, 0.043 * cote), (0.010, 0.024, 0.020), "Oeil",
               tourne=(penche, 0, 18 * cote), segments=8, anneaux=6)
-    # Le toupet : les crins qui tombent sur le front.
-    forme([(le_long(-0.04, 0.066), 0.038, 0.022, 0.012),
-           (le_long(0.08, 0.080), 0.050, 0.020, 0.012),
-           (le_long(0.18, 0.083), 0.044, 0.013, 0.010),
-           (le_long(0.25, 0.079), 0.022, 0.006, 0.006)],
-          "CrinsCheval", cotes=8, ref=haut, niveau=1)
+    # Le toupet : trois mèches qui partent entre les oreilles et tombent sur le front.
+    for decalage, longueur in ((-0.022, 0.28), (0.0, 0.33), (0.022, 0.26)):
+        forme([(le_long(-0.05, 0.060, decalage * 0.5), 0.020, 0.014),
+               (le_long(0.06, 0.084, decalage), 0.024, 0.014),
+               (le_long(longueur * 0.75, 0.086, decalage * 1.2), 0.018, 0.010),
+               (le_long(longueur, 0.080, decalage * 1.3), 0.004, 0.003)],
+              "CrinsCheval", cotes=6, ref=haut, niveau=1)
 
 
 def oreilles_du_cheval():
@@ -418,6 +476,29 @@ def oreilles_du_cheval():
                (base + Vector((0.020 * cote, -0.030, 0.110)), 0.021, 0.015),
                (base + Vector((0.025 * cote, -0.036, 0.150)), 0.004, 0.003)],
               "RobeCheval", cotes=8, ref=(0, -1, 0), niveau=1)
+
+
+def queue_du_cheval():
+    """La queue : un tronçon court, puis des mèches fournies qui tombent
+    jusqu'aux jarrets, un peu écartées en éventail."""
+    forme([((0, 0.84, 1.47), 0.050, 0.050),
+           ((0, 0.91, 1.40), 0.060, 0.062),
+           ((0, 0.945, 1.26), 0.070, 0.064),
+           ((0, 0.955, 1.12), 0.060, 0.055),
+           ((0, 0.955, 1.04), 0.030, 0.030)],
+          "CrinsCheval", cotes=10, ref=(0, 1, 0), niveau=1)
+    meches = ((-0.045, 0.000, 0.54), (-0.022, 0.022, 0.50), (0.000, -0.008, 0.47),
+              (0.022, 0.018, 0.51), (0.045, 0.004, 0.55), (-0.012, 0.040, 0.58),
+              (0.014, 0.040, 0.60))
+    for n, (dx, dy, bas) in enumerate(meches):
+        haut_meche = 1.36 - 0.03 * (n % 3)
+        ondule = 0.012 * math.sin(n * 1.7)
+        forme([((dx * 0.4, 0.925 + dy * 0.3, haut_meche), 0.032, 0.036),
+               ((dx * 0.9 + ondule, 0.950 + dy * 0.6, 1.12), 0.040, 0.044),
+               ((dx * 1.2 - ondule, 0.958 + dy, 0.84), 0.038, 0.040),
+               ((dx * 1.3, 0.952 + dy, bas + 0.10), 0.024, 0.026),
+               ((dx * 1.35 + ondule, 0.948 + dy, bas), 0.004, 0.004)],
+              "CrinsCheval", cotes=5, ref=(0, 1, 0), niveau=1)
 
 
 def cheval():
@@ -440,24 +521,21 @@ def cheval():
         jambe_avant(cote)
     jambe_arriere(1, au_repos=True)
     jambe_arriere(-1)
-    # La racine du cou fait partie du corps : elle se fond dans les épaules
-    # et le poitrail. L'encolure (qui, elle, bouge) la recouvre.
-    # Elle reste courte : quand la tête baisse, elle ne doit pas faire de bosse.
-    forme([COU[0], (COU[1][0], COU[1][1] * 0.92, COU[1][2] * 0.85, COU[1][3] * 0.92)],
+    # La racine du cou fait partie du corps : elle se fond dans les épaules et
+    # le poitrail, sans pli. L'encolure (qui, elle, bouge) en sort à mi-cou,
+    # là où les deux surfaces se confondent.
+    forme([anneau_du_cou(0.0), anneau_du_cou(0.8), anneau_du_cou(1.6, 0.97)],
           "RobeCheval", cotes=16, niveau=1)
-    fondre("RobeCheval", 0.010, 6600, lissage=0.6, passes=5)
+    fondre("RobeCheval", 0.010, 5800, lissage=0.6, passes=5)
     peindre(PIECES[-1], couleurs_du_cheval)
     corps = morceau("Corps", (0, 0, 0))
 
-    # L'encolure : le cou, fondu, et sa crinière, qui tombe du côté droit.
-    forme(COU, "RobeCheval", cotes=16, niveau=1)
-    fondre("RobeCheval", 0.010, 1100, lissage=0.5, passes=3)
-    crete = le_dessus_du_cou()
-    anneaux_criniere = [(crete[1][0] + Vector((-0.02, 0.06, -0.03)), 0.030, 0.020, 0.040)]
-    for i, (point, haut, sens) in enumerate(crete[1:], start=1):
-        anneaux_criniere.append((point + Vector((-0.040, 0, 0)) - haut * 0.02, 0.045, 0.032, 0.13))
-    anneaux_criniere.append((NUQUE + Vector((-0.02, 0.02, 0.05)), 0.025, 0.020, 0.030))
-    forme(anneaux_criniere, "CrinsCheval", cotes=10, ref=(-0.6, 0, 1), niveau=1)
+    # L'encolure : le cou (un peu rentré à sa base, sous la peau du corps)
+    # et sa crinière, qui tombe du côté droit.
+    forme([anneau_du_cou(0.0, 0.95), anneau_du_cou(0.8, 0.95), anneau_du_cou(1.6, 0.985)] + COU[2:],
+          "RobeCheval", cotes=16, niveau=1)
+    fondre("RobeCheval", 0.010, 1000, lissage=0.5, passes=3)
+    criniere()
     encolure = morceau("Encolure", (0, -0.64, 1.36), corps)
 
     tete_du_cheval()
@@ -465,16 +543,7 @@ def cheval():
     oreilles_du_cheval()
     morceau("Oreilles", NUQUE + Vector((0, 0.01, 0.04)), tete)
 
-    # La queue : le tronçon part haut, les crins tombent jusqu'aux jarrets.
-    forme([((0, 0.84, 1.47), 0.050, 0.050),
-           ((0, 0.91, 1.40), 0.058, 0.060),
-           ((0, 0.945, 1.25), 0.075, 0.065),
-           ((0, 0.955, 1.05), 0.085, 0.070),
-           ((0, 0.950, 0.85), 0.090, 0.070),
-           ((0, 0.940, 0.68), 0.075, 0.060),
-           ((0, 0.935, 0.58), 0.045, 0.035),
-           ((0, 0.932, 0.53), 0.012, 0.012)],
-          "CrinsCheval", cotes=12, ref=(0, 1, 0), niveau=1)
+    queue_du_cheval()
     morceau("Queue", (0, 0.84, 1.47), corps)
     # Un cheval un peu moins long : on resserre tout l'animal d'avant en arrière.
     resserrer(corps, 0.95)
