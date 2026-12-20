@@ -16,9 +16,10 @@ class_name Habitant
 ##              calculé sur les os (`geste_du_marteau.gd`), les étincelles et
 ##              le bruit partent pile quand le marteau touche.
 ##
-## Il n'a pas de corps solide : le héros passe à travers sans être gêné, et
-## les coups ne le touchent pas. Pour rester poli, il s'arrête quand le héros
-## est juste devant lui, et se tourne vers lui s'il s'approche.
+## Il a un corps solide léger, et il contourne le décor, les autres et le
+## héros (voir `marche_d_habitant.gd` et `circulation_ville.gd`). Les coups
+## ne le touchent pas. Pour rester poli, il s'arrête quand le héros est juste
+## devant lui, et se tourne vers lui s'il s'approche.
 
 enum FaconDeVivre { PROMENADE, SUR_PLACE, FORGE }
 
@@ -39,6 +40,11 @@ const ARRET_MAX: float = 7.0
 ## La politesse : s'arrêter si le héros est devant, se tourner vers lui.
 const DISTANCE_POLIE: float = 1.6
 const DISTANCE_DE_CURIOSITE: float = 3.5
+## Son point de mire sur le chemin n'avance plus s'il est à plus de ça de lui
+## (il a dû contourner un obstacle ou laisser passer quelqu'un : la mire l'attend).
+const RETARD_MAX: float = 1.2
+## Sous cette vitesse (m/s), il est presque arrêté : il joue l'attente.
+const VITESSE_PRESQUE_ARRETE: float = 0.2
 ## La forge : entre deux coups, une courte pause, et de temps en temps une
 ## plus longue (le marteau repose alors sur l'enclume).
 const PAUSE_ENTRE_COUPS: Vector2 = Vector2(0.15, 0.45)
@@ -76,6 +82,8 @@ var _marteau: GesteDuMarteau
 var _heros: Node3D
 var _regard_force: Variant = null
 var _angle_de_repos: float = 0.0
+# Son corps solide, et ses pieds s'il se promène (voir `marche_d_habitant.gd`).
+var _marche: MarcheDHabitant = null
 
 
 func _ready() -> void:
@@ -87,6 +95,9 @@ func _ready() -> void:
 	corps.rotation.y = PI
 	add_child(corps)
 	_preparer_les_gestes(corps)
+	_marche = MarcheDHabitant.installer(self, facon_de_vivre == FaconDeVivre.PROMENADE and chemin != null)
+	# Il tourne vraiment la tête vers le héros quand il est proche (`regard.gd`).
+	Regard.installer(self, corps.find_children("*", "Skeleton3D", true, false)[0], null, DISTANCE_DE_CURIOSITE)
 	if facon_de_vivre == FaconDeVivre.PROMENADE and chemin != null:
 		_preparer_le_chemin()
 	elif facon_de_vivre == FaconDeVivre.FORGE:
@@ -100,6 +111,7 @@ func _process(delta: float) -> void:
 	if _heros == null:
 		_heros = get_tree().get_first_node_in_group(&"heros") as Node3D
 	if _regard_force != null:
+		_marche.s_arreter()
 		_tourner_vers(_regard_force as Vector3, delta)
 		_jouer(GESTE_ATTENTE)
 		if _marteau != null:
@@ -126,16 +138,20 @@ func _se_promener(delta: float) -> void:
 		_rester_sur_place(delta)
 		return
 	if _attente > 0.0:
+		_marche.s_arreter()
 		_attente -= delta
 		_jouer(GESTE_BAVARDAGE if _attente > 1.5 and get_instance_id() % 2 == 0 else GESTE_ATTENTE)
 		_regarder_le_heros_s_il_est_pres(delta)
 		return
 	if _heros_juste_devant():
+		_marche.s_arreter()
 		_jouer(GESTE_ATTENTE)
 		_regarder_le_heros_s_il_est_pres(delta)
 		return
 	var avant: float = _distance
-	_distance += vitesse * _sens * delta
+	# La mire n'avance que s'il la suit de près.
+	if _marche.distance_a(_point_du_chemin(_distance)) < RETARD_MAX:
+		_distance += vitesse * _sens * delta
 	if _distance >= _longueur or _distance <= 0.0:
 		_distance = clampf(_distance, 0.0, _longueur)
 		_sens = -_sens
@@ -144,12 +160,16 @@ func _se_promener(delta: float) -> void:
 		for arret: float in _arrets:
 			if (avant - arret) * (_distance - arret) <= 0.0 and randf() < CHANCE_DE_S_ARRETER:
 				_attente = randf_range(ARRET_MIN, ARRET_MAX)
-	var ici: Vector3 = _point_du_chemin(_distance)
-	var plus_loin: Vector3 = _point_du_chemin(clampf(_distance + _sens * 0.6, 0.0, _longueur))
-	global_position = ici
-	_tourner_vers(plus_loin, delta)
+	# Il marche vers sa mire en contournant ce qui le gêne. Ses pas suivent sa
+	# vraie vitesse : plus lents s'il ralentit pour laisser passer quelqu'un.
+	var mire: Vector3 = _point_du_chemin(_distance)
+	var vitesse_reelle: Vector3 = _marche.avancer_vers(mire, vitesse, delta)
+	if vitesse_reelle.length() < VITESSE_PRESQUE_ARRETE:
+		_jouer(GESTE_ATTENTE)
+		return
+	_tourner_vers(global_position + vitesse_reelle, delta)
 	_jouer(GESTE_MARCHE)
-	_joueur.speed_scale = vitesse / VITESSE_DU_GESTE_MARCHE
+	_joueur.speed_scale = vitesse_reelle.length() / VITESSE_DU_GESTE_MARCHE
 
 
 func _rester_sur_place(delta: float) -> void:

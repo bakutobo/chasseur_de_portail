@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/outils/controle_pieds/controle_pieds.gd" id="1_script"]
+
+[node name="ControlePieds" type="Node"]
+script = ExtResource("1_script")

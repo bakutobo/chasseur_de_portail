@@ -134,7 +134,14 @@ const ELITE_OPACITE: float = 0.22
 ## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
 @export var rayon: float = 0.5
 ## À cette vitesse de marche, l'animation de marche est jouée à sa vitesse normale.
+## (Ne sert plus qu'au geste « marche » d'une mise en scène : pour se déplacer,
+## elle prend les allures de `DeplacementAnime`.)
 @export var vitesse_de_l_animation: float = 3.0
+## Les bras qui tiennent une arme (« R » = droit, « L » = gauche). En courant,
+## ils gardent la pose de `geste_de_tenue`, pour que l'arme reste loin des jambes.
+@export var bras_armes: Array[String] = ["R"]
+## Le geste dont la première image donne la pose de ces bras.
+@export var geste_de_tenue: StringName = &"repos"
 
 ## L'état en cours de la machine à états.
 var etat: Etat = Etat.POURSUITE
@@ -157,8 +164,13 @@ var _taille: float = 1.0
 # Un voile de couleur posé par-dessus le modèle : blanc quand elle est touchée,
 # rouge quand elle va frapper.
 var _voile: StandardMaterial3D = null
+# Marcher, trotter, courir avec les bons gestes (voir `deplacement_anime.gd`).
+var _deplacement: DeplacementAnime = null
 
 @onready var _modele: Node3D = $Modele
+var _squelette: Skeleton3D
+var _corps_inerte: CorpsInerte
+var _encaisse: EncaisserCoup
 @onready var _animation: AnimationPlayer = $Modele/Glb/AnimationPlayer
 @onready var _navigation: NavigationAgent3D = $Navigation
 @onready var _alerte: Label3D = $Alerte
@@ -174,6 +186,19 @@ func _ready() -> void:
 		maillage.material_overlay = _voile
 	_alerte.visible = false
 	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
+	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue)
+	var squelette: Skeleton3D = _modele.find_children("*", "Skeleton3D", true, false)[0]
+	# Ses pieds se posent sur le vrai sol (voir `pieds_au_sol.gd`).
+	PiedsAuSol.installer(squelette, self)
+	# Le haut de son corps encaisse les coups (voir `encaisser_coup.gd`).
+	_encaisse = EncaisserCoup.installer(squelette)
+	# Son arme ne rentre jamais dans son propre corps (voir `garde_de_lame.gd`).
+	GardeDeLame.installer_sur_une_creature(squelette, bras_armes)
+	# À sa mort, son corps tombe vraiment (voir `corps_inerte.gd`) : préparé
+	# dès maintenant pour ne rien fabriquer au moment de la mort.
+	_squelette = squelette
+	if _tombe_en_corps_inerte():
+		_corps_inerte = CorpsInerte.preparer(squelette)
 	_jouer(&"repos")
 
 
@@ -329,10 +354,10 @@ func _agir_en_poursuite(delta: float) -> void:
 			and vitesse_voulue.length() > VITESSE_MINIMALE
 	_tourner_vers(vitesse_voulue if regarde_son_chemin else vers_cible, VITESSE_ROTATION * delta)
 
-	if vitesse_voulue.length() > VITESSE_MINIMALE:
-		_jouer(&"marche", vitesse_voulue.length() / vitesse_de_l_animation)
-	else:
-		_jouer(&"repos")
+	# Repos, marche, trot ou course : le geste qui va avec sa vitesse. Si elle
+	# recule en regardant sa cible (le Mage), le geste est joué à l'envers.
+	var recule: bool = vitesse_voulue.dot(direction_regard()) < 0.0
+	_deplacement.animer(vitesse_voulue.length() * (-1.0 if recule else 1.0))
 
 
 func _agir_en_preparation(delta: float) -> void:
@@ -357,7 +382,13 @@ func _agir_morte() -> void:
 		_est_en_disparition = true
 		_creer_impact(COULEUR_DISPARITION, ETINCELLES_DISPARITION)
 		var retrecir: Tween = create_tween()
-		retrecir.tween_property(_modele, "scale", Vector3.ONE * 0.01, DUREE_DISPARITION)
+		if _corps_inerte != null and _corps_inerte.is_inside_tree():
+			# Le corps est tenu par la physique, pas par le modèle : on fait
+			# rétrécir ses maillages autour de l'endroit où il est tombé.
+			retrecir.tween_method(_retrecir_le_corps.bind(_corps_inerte.centre(), _maillages_au_depart()),
+					1.0, 0.01, DUREE_DISPARITION)
+		else:
+			retrecir.tween_property(_modele, "scale", Vector3.ONE * 0.01, DUREE_DISPARITION)
 		retrecir.tween_callback(queue_free)
 
 
@@ -394,21 +425,65 @@ func _quand_blesse(coup: Coup) -> void:
 		var force: float = maxf(1.0, coup.force_recul) / FORCE_D_UN_COUP_NORMAL
 		_angle_penche = minf(ANGLE_PENCHE_MAX, ANGLE_PENCHE * force) \
 				* lerpf(PART_PENCHE_SANS_RECUL, 1.0, clampf(facteur_recul, 0.0, 1.0))
+		if _encaisse != null:
+			_encaisse.recevoir(coup.direction, force)
 	# Elle ne sursaute que pendant la poursuite : un coup ne casse pas son
 	# attaque. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut).
 	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi \
 			and not coup.est_sans_reaction:
 		_temps_sursaut = DUREE_SURSAUT
 		_animation.speed_scale = 1.0
-		_animation.play(&"touche", FONDU_ANIMATION * 0.5)
+		_animation.play(&"touche", DeplacementAnime.duree_du_fondu(_animation.current_animation, &"touche") * 0.5)
 
 
-func _quand_mort(_coup: Coup) -> void:
+func _quand_mort(coup: Coup) -> void:
 	_changer_etat(Etat.MORTE)
+	if _corps_inerte != null:
+		var direction: Vector3 = coup.direction if coup != null and not coup.direction.is_zero_approx() \
+				else -direction_regard()
+		var force: float = (coup.force_recul if coup != null else FORCE_D_UN_COUP_NORMAL) / FORCE_D_UN_COUP_NORMAL
+		get_tree().create_timer(CorpsInerte.DEBUT_DU_LACHER).timeout.connect(
+				_lacher_le_corps.bind(direction, force))
 	# Plus personne ne peut la toucher ni la viser, mais elle reste posée sur le sol.
 	collision_layer = 0
 	remove_from_group(&"ennemis")
 	Evenements.ennemi_tue.emit(self)
+
+
+## Vrai si son corps tombe vraiment à sa mort (voir `corps_inerte.gd`).
+## Un boss, qui a sa propre fin, répond faux.
+func _tombe_en_corps_inerte() -> bool:
+	return true
+
+
+func _lacher_le_corps(direction: Vector3, force: float) -> void:
+	if not is_inside_tree() or _est_en_disparition:
+		return
+	if not _corps_inerte.lacher(_squelette, direction, force):
+		return
+	# Les autres retouches du squelette (pieds, garde de lame, regard)
+	# s'arrêtent ; la cape continue de flotter, après la chute du corps.
+	for retouche: Node in _squelette.get_children():
+		if retouche is SpringBoneSimulator3D:
+			_squelette.move_child(_corps_inerte, retouche.get_index())
+		elif retouche is SkeletonModifier3D and retouche != _corps_inerte:
+			(retouche as SkeletonModifier3D).active = false
+
+
+func _maillages_au_depart() -> Dictionary:
+	var departs: Dictionary = {}
+	for maillage: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
+		departs[maillage] = maillage.transform
+	return departs
+
+
+func _retrecir_le_corps(taille: float, centre: Vector3, departs: Dictionary) -> void:
+	for maillage: MeshInstance3D in departs:
+		if not is_instance_valid(maillage):
+			continue
+		var pivot: Vector3 = maillage.get_parent().global_transform.affine_inverse() * centre
+		maillage.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * taille),
+				pivot - pivot * taille) * departs[maillage]
 
 
 # --- Outils pour les créatures ---------------------------------------------
@@ -465,7 +540,7 @@ func _tourner_vers(fleche: Vector3, part: float) -> void:
 func _jouer(nom: StringName, vitesse_de_lecture: float = 1.0) -> void:
 	_animation.speed_scale = vitesse_de_lecture
 	if _animation.current_animation != nom:
-		_animation.play(nom, FONDU_ANIMATION)
+		_animation.play(nom, DeplacementAnime.duree_du_fondu(_animation.current_animation, nom))
 
 
 ## Couche une flèche sur le sol (on oublie la hauteur).

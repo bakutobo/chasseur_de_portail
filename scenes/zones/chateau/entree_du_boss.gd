@@ -26,8 +26,9 @@ class_name EntreeDuBoss
 ##
 ## Le déroulé est une RECETTE, dans `_jouer_la_recette()` : chaque ligne
 ## attend, puis fait quelque chose. Les plans de caméra sont dans PLANS.
-## Les gestes du boss (`assis`, `se_lever`, `marche_lente`) viennent de
-## `assets/modeles/scripts_blender/tenue_du_boss.py`.
+## Les gestes du boss pour cette scène (assis, se lever, debout, marche lente)
+## sont animés à la main dans Blender (`scripts_blender/cinematique_boss.py`)
+## et ajoutés au boss par `GestesDeLaCinematique`.
 ##
 ## On peut passer la cinématique (Espace, ou Échap) dès la deuxième fois.
 ## La voix : `assets/sons/voix/boss_entree.mp3` (ou .ogg, .wav), jouée si le
@@ -57,14 +58,16 @@ const DUREE_CLAQUEMENT: float = 0.3
 ## au pied du trône ; le siège est à 1 m au-dessus).
 const HAUTEUR_DU_SIEGE: float = 1.0
 const BASSIN_AU_DESSUS_DU_SIEGE: float = 0.3
-const BASSIN_DEVANT_LE_DOSSIER: float = 0.15
+const BASSIN_DEVANT_LE_DOSSIER: float = 0.31
 ## Les yeux : par rapport à l'os de la tête, vers l'avant et vers le haut (m).
 const YEUX_DEVANT: float = 0.27
 const YEUX_AU_DESSUS: float = 0.1
 ## Là où il s'arrête, au pied de l'estrade, et le temps qu'il met à y aller.
 const BOSS_EN_BAS: Vector3 = Vector3(0.0, 0.0, -173.5)
-const DUREE_SE_LEVER: float = 2.4
-const MOMENT_ARRACHE: float = 1.5        # dans `se_lever`, l'épée quitte le sol
+const DUREE_SE_LEVER: float = 2.8
+const MOMENT_ARRACHE: float = 0.27       # dans `se_lever`, l'épée quitte le sol
+## Là où la pointe de son épée est plantée : devant le trône (vers la porte).
+const POINTE_DEVANT_LE_TRONE: float = 3.82
 const DUREE_DESCENTE: float = 3.4
 ## Les yeux qui s'allument.
 const FORCE_DES_YEUX: float = 3.0
@@ -82,10 +85,10 @@ const LUMIERE_AMBIANTE_DANS_LE_NOIR: float = 0.22
 var PLANS: Dictionary = {
 	"portes": [Vector3(3.2, 1.5, -152.0), Vector3(2.5, 1.7, -150.6), Vector3(0, 3.4, -143.5), Vector3(0, 3.4, -143.5)],
 	"allee": [Vector3(0, 0.7, -147.5), Vector3(0, 2.0, -160.0), Vector3(0, 3.0, -183), Vector3(0, 3.3, -183)],
-	"yeux": [Vector3(1.1, 3.9, -178.6), Vector3(0.85, 4.0, -179.3), Vector3(0, 4.1, -183.0), Vector3(0, 4.15, -183.0)],
-	"lever": [Vector3(-3.6, 1.7, -175.2), Vector3(-3.0, 2.0, -176.6), null, null],
+	"yeux": [Vector3(1.1, 3.6, -179.0), Vector3(0.85, 3.7, -179.7), Vector3(0, 3.72, -183.15), Vector3(0, 3.76, -183.15)],
+	"lever": [Vector3(-3.2, 1.35, -177.0), Vector3(-2.6, 1.45, -178.2), null, null],
 	"descente": [Vector3(2.4, 0.7, -169.8), Vector3(2.0, 0.8, -170.6), null, null],
-	"phrase": [Vector3(2.4, 2.7, -166.8), Vector3(1.3, 3.0, -168.9), Vector3(-0.2, 2.9, -173.5), Vector3(-0.2, 3.0, -173.5)],
+	"phrase": [Vector3(2.2, 0.9, -167.5), Vector3(1.2, 1.0, -169.3), Vector3(-0.2, 2.8, -173.5), Vector3(-0.2, 2.9, -173.5)],
 	"nom": [Vector3(0.0, 2.6, -166.5), Vector3(0.0, 4.4, -157.5), Vector3(0, 2.7, -173.5), Vector3(0, 2.5, -173.5)],
 }
 
@@ -104,6 +107,8 @@ var _porte_fermee: StaticBody3D = null
 var _regard: Variant = null
 var _peut_passer: bool = false
 var _interface: Node = null
+# Le boss suit le héros du regard pendant sa phrase (`Regard`).
+var _regard_du_boss: Regard = null
 
 
 func _ready() -> void:
@@ -116,8 +121,13 @@ func _ready() -> void:
 # (poussière, onde) : Godot prépare ses dessins à l'avance, et la cinématique
 # ne saccade pas quand ils apparaissent.
 func _prechauffer() -> void:
-	_souffle_de_poussiere(Vector3(0, -60, 0))
-	OndeAuSol.lancer(_chateau, Vector3(0, -60, 0), COULEUR_NEANT, 1.0, 0.2)
+	# Juste devant la caméra (sous le sol, rien n'est dessiné, donc rien
+	# n'était préparé : 42 ms au premier passage de l'onde).
+	await get_tree().process_frame
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var devant: Vector3 = camera.global_position - camera.global_basis.z * 3.0 if camera != null else Vector3(0, -60, 0)
+	_souffle_de_poussiere(devant)
+	OndeAuSol.lancer(_chateau, devant, Color(COULEUR_NEANT, 0.02), 0.05, 0.2)
 
 
 ## Le boss attend sur son trône, immobile, intouchable, les yeux éteints.
@@ -130,7 +140,8 @@ func installer_le_boss() -> void:
 	_boss.attendre_en_coulisse()
 	_boss.set_physics_process(false) # pas de gravité : il est assis
 	(_boss.get_node("Collision") as CollisionShape3D).disabled = true
-	_boss.jouer_un_geste(&"assis")
+	GestesDeLaCinematique.ajouter(_boss)
+	_boss.jouer_un_geste(GestesDeLaCinematique.ASSIS)
 	_boss.mort.connect(_on_boss_mort)
 	# On attend que le geste « assis » soit posé, puis on cale son bassin sur
 	# le siège et on place ses yeux dans la fente du heaume.
@@ -273,17 +284,15 @@ func _allumer_les_yeux() -> void:
 
 
 func _se_lever() -> void:
-	_boss.jouer_un_geste(&"se_lever", DUREE_SE_LEVER)
-	# Il glisse un peu en avant en quittant le siège.
-	create_tween().tween_property(_boss, "global_position",
-			_boss.global_position + Vector3(0, 0, 0.6), DUREE_SE_LEVER).set_trans(Tween.TRANS_SINE)
+	# Ses pieds ne bougent pas : c'est le geste qui le fait avancer au-dessus d'eux.
+	_boss.jouer_un_geste(GestesDeLaCinematique.SE_LEVER, DUREE_SE_LEVER)
 	_plus_tard(MOMENT_ARRACHE, _arracher_l_epee)
 
 
 # L'épée quitte le sol : l'onde rallume les braseros en violet, du plus
 # proche au plus loin, et les cristaux du Néant s'embrasent.
 func _arracher_l_epee() -> void:
-	var sol: Vector3 = _repere("Trone").global_position + Vector3(0, 0, 1.4)
+	var sol: Vector3 = _repere("Trone").global_position + Vector3(0, 0, POINTE_DEVANT_LE_TRONE)
 	OndeAuSol.lancer(_chateau, sol, COULEUR_NEANT, RAYON_ONDE, DUREE_ONDE)
 	Sons.jouer("onde_neant")
 	Sons.jouer("impact_lourd", sol)
@@ -306,14 +315,19 @@ func _arracher_l_epee() -> void:
 
 # Il descend de l'estrade, droit, d'un pas lent, jusqu'au pied des marches.
 func _descendre() -> void:
-	_boss.jouer_un_geste(&"marche_lente")
+	_boss.jouer_un_geste(GestesDeLaCinematique.MARCHE_LENTE)
+	# Il avance en ligne droite, mais sa hauteur suit le sol (les marches) :
+	# ses pieds se posent dessus (`PiedsAuSol`).
+	var depart: Vector3 = _boss.global_position
 	var descente: Tween = create_tween()
-	descente.tween_property(_boss, "global_position", BOSS_EN_BAS, DUREE_DESCENTE)
-	descente.tween_callback(_boss.jouer_un_geste.bind(&"repos"))
+	descente.tween_method(func(part: float) -> void:
+		_boss.global_position = _sur_le_sol(depart.lerp(BOSS_EN_BAS, part)), 0.0, 1.0, DUREE_DESCENTE)
+	descente.tween_callback(_boss.jouer_un_geste.bind(GestesDeLaCinematique.DEBOUT))
 
 
 func _dire_la_phrase() -> void:
-	_boss.jouer_un_geste(&"repos")
+	_boss.jouer_un_geste(GestesDeLaCinematique.DEBOUT)
+	_regard_du_boss = Regard.installer(_boss, _boss.find_children("*", "Skeleton3D", true, false)[0], _heros, 60.0)
 	_cinematique.sous_titre("« %s »" % PHRASE, DUREE_PHRASE - 0.2)
 	var voix: AudioStream = _charger_la_voix()
 	if voix != null:
@@ -333,6 +347,8 @@ func _montrer_le_nom() -> void:
 
 func _finir() -> void:
 	est_en_cours = false
+	if _regard_du_boss != null:
+		_regard_du_boss.retirer()
 	Partie.cinematique_du_boss_vue = true
 	_cinematique.cacher_les_bandes()
 	_cacher_l_interface(false)
@@ -363,7 +379,7 @@ func _passer() -> void:
 	_yeux.light_energy = FORCE_DES_YEUX
 	_lueur_des_yeux.transparency = 0.0
 	_boss.global_position = BOSS_EN_BAS
-	_boss.jouer_un_geste(&"repos")
+	_boss.jouer_un_geste(GestesDeLaCinematique.DEBOUT)
 	var environnement: Environment = _environnement()
 	if environnement != null:
 		environnement.ambient_light_energy = 0.32
@@ -450,6 +466,14 @@ func _filmer(nom: String, duree: float) -> void:
 func _viser(point: Vector3) -> void:
 	if not _camera.global_position.is_equal_approx(point):
 		_camera.look_at(point, Vector3.UP)
+
+
+# Le même point, posé sur le sol (la rampe des marches comprise).
+func _sur_le_sol(point: Vector3) -> Vector3:
+	var question: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			point + Vector3.UP * 2.0, point + Vector3.DOWN * 3.0, 1, [_boss.get_rid()])
+	var touche: Dictionary = get_world_3d().direct_space_state.intersect_ray(question)
+	return Vector3(point.x, (touche["position"] as Vector3).y, point.z) if not touche.is_empty() else point
 
 
 func _plus_tard(delai: float, action: Callable) -> void:
