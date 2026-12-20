@@ -365,6 +365,11 @@ func _quand_blesse(_coup: Coup) -> void:
 		_demande_phase = true
 
 
+## Le boss a sa propre fin (à genoux) : son corps ne tombe pas.
+func _tombe_en_corps_inerte() -> bool:
+	return false
+
+
 func _quand_mort(_coup: Coup) -> void:
 	etat = Etat.MORTE
 	_demande_mort = true

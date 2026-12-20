@@ -10,6 +10,7 @@ extends Node3D
 ##     godot --path . --write-movie captures/film.avi --fixed-fps 30 res://scenes/outils/film_course/film_course.tscn -- --sujet=rodeur
 ## `--sujet=` : le dossier de l'ennemi dans `scenes/ennemis/` (chevalier_neant par défaut).
 ## `--distance=` : la distance de la caméra (11 par défaut ; 6 pour une petite créature).
+## `--cape` : mesure aussi si la cape entre dans les jambes (chevalier du néant).
 ## La scène s'arrête toute seule à la fin du film.
 
 ## Le déroulé du leurre : attendre, s'enfuir, s'arrêter (en secondes).
@@ -28,6 +29,17 @@ var _leurre: Node3D = null
 var _camera: Camera3D = null
 var _temps: float = 0.0
 var _cap: float = 0.0
+# La mesure de la cape : les os de la cape, les capsules des jambes, et ce
+# qu'on a trouvé (la plus grande profondeur, le nombre d'images où la cape
+# entre de plus de 2 cm).
+var _squelette: Skeleton3D
+var _os_de_cape: PackedInt32Array = PackedInt32Array()
+var _jambes: Array[Dictionary] = []
+var _images: int = 0
+var _images_dedans: int = 0
+var _pire: float = 0.0
+var _qui: Dictionary = {}
+const NOMS_DES_JAMBES: Array[String] = ["bassin", "cuisse gauche", "cuisse droite", "tibia gauche", "tibia droit"]
 
 
 func _ready() -> void:
@@ -38,6 +50,8 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--sujet="):
 			sujet = argument.trim_prefix("--sujet=")
+		if argument == "--cape":
+			_mesurer_la_cape.call_deferred()
 		if argument.begins_with("--distance="):
 			distance_camera = float(argument.trim_prefix("--distance="))
 	_construire_le_plateau()
@@ -73,6 +87,9 @@ func _physics_process(delta: float) -> void:
 		_cap += VIRAGE_DU_LEURRE * delta
 		_leurre.position += Vector3(sin(_cap), 0.0, -cos(_cap)) * VITESSE_DU_LEURRE * delta
 	if _temps > ATTENTE + FUITE + ARRET:
+		if _images > 0:
+			print("[cape] %d images : la cape entre de plus de 2 cm dans les jambes sur %d (%.1f %%), au pire de %.1f cm" \
+					% [_images, _images_dedans, 100.0 * _images_dedans / _images, _pire * 100.0], " ", _qui)
 		get_tree().quit()
 
 
@@ -125,3 +142,37 @@ func _damier() -> ImageTexture:
 	image.set_pixel(1, 0, Color(0.55, 0.56, 0.58))
 	image.set_pixel(0, 1, Color(0.55, 0.56, 0.58))
 	return ImageTexture.create_from_image(image)
+
+
+func _mesurer_la_cape() -> void:
+	await get_tree().process_frame
+	_squelette = _ennemi.find_children("*", "Skeleton3D", true, false)[0]
+	for os: int in _squelette.get_bone_count():
+		var nom: String = _squelette.get_bone_name(os)
+		if nom.begins_with("Cape.") and not nom.ends_with(".1"):
+			_os_de_cape.append(os)
+	for capsule: Dictionary in CorpsEnCapsules.mesurer(_squelette).capsules:
+		if capsule["nom"] in NOMS_DES_JAMBES:
+			_jambes.append(capsule)
+	_squelette.skeleton_updated.connect(_mesurer_une_image)
+
+
+func _mesurer_une_image() -> void:
+	if _temps < ATTENTE:
+		return
+	var pire: float = 0.0
+	for capsule: Dictionary in _jambes:
+		var pose: Transform3D = _squelette.get_bone_global_pose(capsule["os"])
+		var bas: Vector3 = pose * (capsule["bas"] as Vector3)
+		var haut: Vector3 = pose * (capsule["haut"] as Vector3)
+		for os: int in _os_de_cape:
+			var point: Vector3 = _squelette.get_bone_global_pose(os).origin
+			var proche: Vector3 = Geometry3D.get_closest_point_to_segment(point, bas, haut)
+			var profondeur: float = capsule["rayon"] - point.distance_to(proche)
+			if profondeur > 0.02:
+				_qui[capsule["nom"] + " / " + _squelette.get_bone_name(os)] = _qui.get(capsule["nom"] + " / " + _squelette.get_bone_name(os), 0) + 1
+			pire = maxf(pire, profondeur)
+	_images += 1
+	if pire > 0.02:
+		_images_dedans += 1
+	_pire = maxf(_pire, pire)

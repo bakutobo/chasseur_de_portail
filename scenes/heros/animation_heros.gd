@@ -119,6 +119,7 @@ var _main_sur_le_fourreau: TenueDeLame = null
 var _cible_de_la_main: Marker3D = null
 # Empêche l'épée d'entrer dans le corps du héros (voir `garde_de_lame.gd`).
 var _garde_de_lame: GardeDeLame = null
+var _encaisse: EncaisserCoup = null
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
 var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
 var _epee_en_main: bool = false
@@ -170,10 +171,19 @@ func _ready() -> void:
 	# Les effets de combat sont dessinés une fois au chargement de chaque zone.
 	Prechauffage.ecouter()
 	PiedsAuSol.installer(_squelette, owner as Node3D)
+	# Le haut du corps encaisse les coups (voir `encaisser_coup.gd`).
+	_encaisse = EncaisserCoup.installer(_squelette)
 	# La garde de lame passe en dernier, après toutes les corrections du bras.
 	_garde_de_lame = GardeDeLame.installer_sur_le_heros(_squelette, _epee, PART_DU_MANCHE_EPEE)
 	_montrer_la_bonne_epee()
 	_joueur.play(&"Idle")
+
+
+## Le haut du corps encaisse un coup qui pousse dans `direction` (voir
+## `encaisser_coup.gd`). `force` vaut 1 pour un coup normal.
+func encaisser(direction: Vector3, force: float = 1.0) -> void:
+	if _encaisse != null:
+		_encaisse.recevoir(direction, force)
 
 
 ## À appeler à chaque image de physique par le script du héros.

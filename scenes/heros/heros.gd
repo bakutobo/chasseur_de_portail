@@ -471,6 +471,7 @@ func recevoir_coup(coup: Coup) -> bool:
 		_recul = coup.direction * coup.force_recul
 		Rythme.secouer(SECOUSSE_BLESSE)
 		_animation.jouer_touche(coup.degats >= DEGATS_COUP_SEC)
+		_animation.encaisser(coup.direction, 1.4 if coup.degats >= DEGATS_COUP_SEC else 1.0)
 
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
