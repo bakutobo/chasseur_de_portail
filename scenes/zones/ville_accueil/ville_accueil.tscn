@@ -20,6 +20,7 @@
 [ext_resource type="AudioStream" path="res://assets/sons/oiseaux_boucle.ogg" id="31_oiseaux"]
 [ext_resource type="AudioStream" path="res://assets/sons/forge_feu_boucle.ogg" id="32_forge"]
 [ext_resource type="Script" path="res://scenes/objets/marchand/marchand.gd" id="40_marchand"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/circulation_ville.gd" id="50_circulation"]
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
 
@@ -165,7 +166,7 @@ point_count = 7
 
 [sub_resource type="Curve3D" id="Courbe_fontaine_marche"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -3, 0, 22.5, 0, 0, 0, 0, 0, 0, -3.6, 0, 16, 0, 0, 0, 0, 0, 0, 2.6, 0, 15.6, 0, 0, 0, 0, 0, 0, 2.8, 0, 22.5),
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -3, 0, 21.6, 0, 0, 0, 0, 0, 0, -3.6, 0, 16, 0, 0, 0, 0, 0, 0, 2.6, 0, 15.6, 0, 0, 0, 0, 0, 0, 2.8, 0, 21.6),
 "tilts": PackedFloat32Array(0, 0, 0, 0)
 }
 point_count = 4
@@ -419,3 +420,8 @@ volume_db = -4.0
 unit_size = 2.5
 max_distance = 18.0
 autoplay = true
+
+[node name="CirculationVille" type="NavigationRegion3D" parent="." node_paths=PackedStringArray("decor", "sol")]
+script = ExtResource("50_circulation")
+decor = NodePath("../Decor")
+sol = NodePath("../Sol")
