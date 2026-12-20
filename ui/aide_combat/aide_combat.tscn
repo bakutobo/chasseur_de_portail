@@ -72,7 +72,9 @@ viser un ennemi
 changer d'ennemi visé
 pouvoir du fruit
 compétence du fruit
-ultime du fruit (jauge pleine)"
+ultime du fruit (jauge pleine)
+boire une potion
+parler à un marchand"
 
 [node name="Message" type="Label" parent="."]
 layout_mode = 1
