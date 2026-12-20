@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/ennemis/chevalier_neant/chevalier_neant.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/modeles/monstres/chevalier_neant.glb" id="2_modele"]
+[ext_resource type="Script" path="res://scenes/ennemis/cape.gd" id="3_cape"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_corps"]
 radius = 0.92
@@ -36,6 +37,9 @@ shape = SubResource("Capsule_corps")
 
 [node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
 transform = Transform3D(-1.8, 0, 0, 0, 1.8, 0, 0, 0, -1.8, 0, 0, 0)
+
+[node name="Cape" type="Node" parent="."]
+script = ExtResource("3_cape")
 
 [node name="Navigation" type="NavigationAgent3D" parent="."]
 path_desired_distance = 0.6

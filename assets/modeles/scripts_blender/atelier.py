@@ -243,6 +243,86 @@ def profil(os_, etapes, materiau, axe='Z', cotes=16, lisse=True, ferme=True):
     return _finir(bm, os_, materiau, lisse, PIECES)
 
 
+def cape(squelette, os_parent, haut, bas, materiau, chaines=3, segments=5, nom="Cape",
+         liste=None):
+    """Une cape en tissu souple, avec ses propres os pour pouvoir bouger.
+
+    haut, bas : (demi-largeur, y, z) du bord du haut et du bord du bas.
+    chaines : combien de rangées d'os côte à côte ; segments : os par rangée.
+    Les os s'appellent « Cape.1.1 » (rangée 1, os 1), « Cape.1.2 »...
+    Dans le jeu, c'est `scenes/ennemis/cape.gd` qui fait bouger ces os.
+    """
+    def point(u, v):
+        # u : de -1 (bord droit) à 1 (bord gauche) ; v : de 0 (haut) à 1 (bas).
+        largeur = haut[0] + (bas[0] - haut[0]) * v
+        return Vector((u * largeur, haut[1] + (bas[1] - haut[1]) * v - 0.05 * (1 - u * u) * v * 0,
+                       haut[2] + (bas[2] - haut[2]) * v))
+
+    # 1. Les os : dans Blender, on ne peut en ajouter qu'en « mode édition ».
+    bpy.context.view_layer.objects.active = squelette
+    bpy.ops.object.mode_set(mode='EDIT')
+    os_edition = squelette.data.edit_bones
+    for c in range(chaines):
+        u = -1 + 2 * (c + 0.5) / chaines
+        parent = os_edition[os_parent]
+        for i in range(segments):
+            os_ = os_edition.new("%s.%d.%d" % (nom, c + 1, i + 1))
+            os_.head = point(u, i / segments)
+            os_.tail = point(u, (i + 1) / segments)
+            os_.parent = parent
+            os_.use_connect = i > 0
+            parent = os_
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    # 2. Le tissu : une grille de points, avec un bord du bas déchiré.
+    colonnes, lignes = chaines * 4, segments * 3
+    bm = bmesh.new()
+    grille = []
+    for j in range(lignes + 1):
+        rangee = []
+        for i in range(colonnes + 1):
+            u, v = -1 + 2 * i / colonnes, j / lignes
+            p = point(u, v)
+            if j == lignes:
+                p.z += (0.0, 0.07, 0.02, 0.11, 0.04)[i % 5]   # Le bas est déchiré.
+            p.y += 0.035 * math.cos(u * 9.0) * v            # De grands plis.
+            rangee.append(bm.verts.new(p))
+        grille.append(rangee)
+    for j in range(lignes):
+        for i in range(colonnes):
+            bm.faces.new((grille[j][i], grille[j][i + 1], grille[j + 1][i + 1], grille[j + 1][i]))
+    maillage = bpy.data.meshes.new(nom)
+    bm.to_mesh(maillage)
+    bm.free()
+    objet = bpy.data.objects.new(nom, maillage)
+    bpy.context.scene.collection.objects.link(objet)
+    maillage.materials.append(MATERIAUX[materiau])
+    MATERIAUX[materiau].use_backface_culling = False   # Visible des deux côtés.
+    for face in maillage.polygons:
+        face.use_smooth = True
+
+    # 3. Chaque point suit les os les plus proches (un mélange, pour rester souple).
+    groupes = {}
+    def groupe(nom_de_l_os):
+        if nom_de_l_os not in groupes:
+            groupes[nom_de_l_os] = objet.vertex_groups.new(name=nom_de_l_os)
+        return groupes[nom_de_l_os]
+    numero = 0
+    for j in range(lignes + 1):
+        for i in range(colonnes + 1):
+            u, v = -1 + 2 * i / colonnes, j / lignes
+            # Entre quelles rangées d'os, et entre quels os de la rangée ?
+            c = min(max((u + 1) / 2 * chaines - 0.5, 0.0), chaines - 1.0)
+            s = min(max(v * segments - 0.5, 0.0), segments - 1.0)
+            for cc, poids_c in ((int(c), 1 - (c - int(c))), (min(int(c) + 1, chaines - 1), c - int(c))):
+                for ss, poids_s in ((int(s), 1 - (s - int(s))), (min(int(s) + 1, segments - 1), s - int(s))):
+                    if poids_c * poids_s > 0.001:
+                        groupe("%s.%d.%d" % (nom, cc + 1, ss + 1)).add([numero], poids_c * poids_s, 'ADD')
+            numero += 1
+    (PIECES if liste is None else liste).append(objet)
+    return objet
+
+
 def gauche_et_droite(fabriquer):
     """Appelle `fabriquer` deux fois : côté gauche (+1) puis côté droit (-1)."""
     fabriquer(1.0, ".L")

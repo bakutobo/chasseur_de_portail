@@ -29,7 +29,7 @@ import bpy
 
 # Pour que Blender trouve `atelier.py`, rangé à côté de ce fichier.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from atelier import (PIECES, accrocher, boite, colorier_le_corps, copier_un_geste, coque,
+from atelier import (PIECES, accrocher, boite, cape, colorier_le_corps, copier_un_geste, coque,
                      exporter, gauche_et_droite, ouvrir_le_pack, ouvrir_un_modele_de_gestes,
                      photographier, profil, reunir, tube)
 
@@ -179,7 +179,7 @@ def rodeur_jambes():
     gauche_et_droite(cote)
 
 
-def faire_le_rodeur(corps):
+def faire_le_rodeur(corps, squelette):
     colorier_le_corps(corps, ["Chair", "ChairSombre"],
                       lambda nom_de_l_os, est_une_articulation:
                       "ChairSombre" if est_une_articulation else "Chair")
@@ -305,7 +305,7 @@ def ombre_lames():
              cotes=4)
 
 
-def faire_l_ombre(corps):
+def faire_l_ombre(corps, squelette):
     colorier_le_corps(corps, ["Ombre", "OmbreClaire"],
                       lambda nom_de_l_os, est_une_articulation:
                       "OmbreClaire" if est_une_articulation else "Ombre")
@@ -429,7 +429,7 @@ def colosse_masse():
                  cotes=8, lisse=True)
 
 
-def faire_le_colosse(corps):
+def faire_le_colosse(corps, squelette):
     colorier_le_corps(corps, ["Chair", "ChairSombre"],
                       lambda nom_de_l_os, est_une_articulation:
                       "ChairSombre" if est_une_articulation else "Chair")
@@ -543,7 +543,7 @@ def mage_baton():
     corne(main, [(x, -1.130, z), (x, -1.060, z), (x, -0.990, z)], 0.050, "CristalVif")
 
 
-def faire_le_mage(corps):
+def faire_le_mage(corps, squelette):
     colorier_le_corps(corps, ["Chair", "ChairSombre"],
                       lambda nom_de_l_os, est_une_articulation:
                       "ChairSombre" if est_une_articulation else "Chair")
@@ -613,11 +613,15 @@ def boss_torse():
     for c in (1, -1):
         boite(bassin, (c * 0.190, 0.000, 0.880), (0.030, 0.230, 0.260), "AcierNeant", biseau=0.010,
               tourne=(0, c * -8, 0), effile=(1.0, 0.8))
-    # La cape : trois longs lambeaux, de longueurs différentes.
-    for x, longueur, angle, couleur in ((-0.130, 0.720, -4, "TissuSombre"), (0.000, 0.840, 0, "Haillons"),
-                                        (0.130, 0.640, 5, "TissuSombre")):
-        boite(haut, (x, 0.200 + longueur * 0.07, 1.500 - longueur * 0.5), (0.130, 0.014, longueur),
-              couleur, biseau=0.004, tourne=(8, 0, angle))
+    # L'attache de la cape : une barre dorée sur les épaules.
+    # (La cape elle-même est en tissu souple : voir `boss_cape`.)
+    boite(haut, (0, 0.165, 1.500), (0.400, 0.040, 0.050), "OrTerni", biseau=0.012)
+
+
+def boss_cape(squelette):
+    """La longue cape : elle a ses propres os, et le jeu la fait flotter."""
+    cape(squelette, "DEF-spine.003", (0.215, 0.185, 1.500), (0.400, 0.330, 0.160), "Tissu",
+         chaines=3, segments=5)
 
 
 def boss_bras():
@@ -681,7 +685,7 @@ def boss_epee():
     corne(main, [(x, -0.300, z), (x + 0.030, -0.340, z), (x + 0.070, -0.400, z)], 0.030, "CristalVif")
 
 
-def faire_le_boss(corps):
+def faire_le_boss(corps, squelette):
     colorier_le_corps(corps, ["Maille", "Noir"],
                       lambda nom_de_l_os, est_une_articulation:
                       "Noir" if est_une_articulation else "Maille")
@@ -690,6 +694,7 @@ def faire_le_boss(corps):
     boss_bras()
     boss_jambes()
     boss_epee()
+    boss_cape(squelette)
 
 
 # Le boss a plus de gestes que les autres : un par attaque (voir
@@ -746,7 +751,7 @@ def principal():
     squelette, corps = ouvrir_le_pack(PACK_1)
     for geste in list(bpy.data.actions):
         bpy.data.actions.remove(geste)
-    fabriquer(corps)
+    fabriquer(corps, squelette)
     equipement = reunir(PIECES, "Equipement")
     accrocher(equipement, squelette)
 
