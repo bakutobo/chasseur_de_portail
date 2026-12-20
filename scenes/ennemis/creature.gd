@@ -184,6 +184,9 @@ func _ready() -> void:
 	_alerte.visible = false
 	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
 	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue)
+	# Son arme ne rentre jamais dans son propre corps (voir `garde_de_lame.gd`).
+	GardeDeLame.installer_sur_une_creature(
+			_modele.find_children("*", "Skeleton3D", true, false)[0], bras_armes)
 	_jouer(&"repos")
 
 

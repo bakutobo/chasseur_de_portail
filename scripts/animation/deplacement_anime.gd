@@ -83,15 +83,6 @@ const LECTURE_MAX: float = 1.18
 const LECTURE_LIMITE_MIN: float = 0.5
 const LECTURE_LIMITE_MAX: float = 1.8
 
-## Des passages entre deux gestes du jeu où le contrôle des traversées a vu
-## l'épée balayer le corps pendant le fondu (le Chevalier du Néant : 9,8 à
-## 12,9 cm dans la cuisse). On les enchaîne sans fondu. La vraie correction
-## sera de retoucher la dernière image de ces gestes dans Blender.
-const PASSAGES_SANS_FONDU: Array[Array] = [
-	[&"apparition", &"repos"], [&"genoux", &"repos"], [&"etourdi", &"repos"],
-	[&"charge_prep", &"repos"],
-]
-
 ## LA CONDUITE (pour le boss) : il accélère, freine et tourne comme un corps
 ## lourd, au lieu de partir et de s'arrêter d'un coup en pivotant sur place.
 ## En m/s², en m/s², puis en radians par seconde (à l'arrêt, puis en courant).
@@ -204,22 +195,20 @@ func conduire(corps: Node3D, direction: Vector3, vitesse_voulue: float, delta: f
 
 
 ## La durée du fondu pour passer du geste `depart` au geste `arrivee`.
-## Le contrôle des traversées a montré que, quand une créature passe d'une
-## allure à un geste de combat (ou l'inverse), le bras armé fait le chemin le
-## plus court d'une pose à l'autre... à travers les jambes ou le bassin. Dans
-## ce cas, on enchaîne sans fondu : l'œil voit un geste vif, pas une lame qui
-## traverse le corps. Entre deux allures, ou entre une allure et le repos, le
-## bras armé ne bouge pas (il a la même pose) : le fondu est sans danger.
+## Entre deux allures, ou entre une allure et le repos, un fondu plus long
+## (les jambes changent de rythme en douceur). Sinon, le fondu habituel des
+## créatures. (À l'étape 2, certains passages étaient enchaînés sans fondu :
+## le bras armé balayait le corps. La garde de lame, `garde_de_lame.gd`,
+## corrige aussi ces images-là : le fondu doux est revenu.)
 static func duree_du_fondu(depart: StringName, arrivee: StringName) -> float:
-	if PASSAGES_SANS_FONDU.has([depart, arrivee]):
-		return 0.0
 	var depart_est_une_allure: bool = String(depart).begins_with(String(BIBLIOTHEQUE) + "/")
 	var arrivee_est_une_allure: bool = String(arrivee).begins_with(String(BIBLIOTHEQUE) + "/")
 	if depart_est_une_allure and arrivee_est_une_allure:
 		return FONDU_ALLURE
 	if depart_est_une_allure or arrivee_est_une_allure:
 		var autre: StringName = arrivee if depart_est_une_allure else depart
-		return FONDU_DEPART if autre == &"repos" or autre == &"" else 0.0
+		if autre == &"repos" or autre == &"":
+			return FONDU_DEPART
 	return Creature.FONDU_ANIMATION
 
 

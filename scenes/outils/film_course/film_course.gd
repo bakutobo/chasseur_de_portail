@@ -21,6 +21,7 @@ const VITESSE_DU_LEURRE: float = 6.0
 const VIRAGE_DU_LEURRE: float = 0.45
 var distance_camera: float = 11.0
 const HAUTEUR_CAMERA: float = 3.5
+const SEMENCE_DU_HASARD: int = 2026
 
 var _ennemi: Node3D = null
 var _leurre: Node3D = null
@@ -30,6 +31,9 @@ var _cap: float = 0.0
 
 
 func _ready() -> void:
+	# Le hasard (le choix des attaques) est le même à chaque tournage : on peut
+	# comparer deux versions du jeu sur le même film.
+	seed(SEMENCE_DU_HASARD)
 	var sujet: String = "chevalier_neant"
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--sujet="):

@@ -26,6 +26,8 @@ extends Node3D
 ##         godot --headless --path . res://scenes/outils/controle_traversees/controle_traversees.tscn
 ##     On peut ajouter, après `--` :
 ##         --seuil=3      ne signaler qu'à partir de 3 cm (2 par défaut)
+##         --sans-garde   mesurer les gestes bruts, sans la garde de lame du jeu
+##                        (`scripts/animation/garde_de_lame.gd`)
 ##         --sans-fondus  ne pas contrôler les passages d'un geste à l'autre
 ##         --tout         contrôler TOUS les gestes du héros, même ceux que le
 ##                        jeu ne joue jamais épée en main
@@ -91,7 +93,9 @@ func _ready() -> void:
 	if options.has("seuil"):
 		seuil = float(options["seuil"]) / 100.0
 	if options.has("enveloppe"):
-		SujetDeControle.part_des_points_dedans = clampf(float(options["enveloppe"]), 0.1, 1.0)
+		CorpsEnCapsules.part_des_points_dedans = clampf(float(options["enveloppe"]), 0.1, 1.0)
+	if options.has("sans-garde"):
+		SujetDeControle.sans_garde = true
 	if options.has("sans-fondus"):
 		controler_les_fondus = false
 	if options.has("tout"):

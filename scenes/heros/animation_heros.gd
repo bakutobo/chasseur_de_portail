@@ -77,6 +77,8 @@ const DEVANT_LE_VENTRE: Vector3 = Vector3(-0.2, 1.02, 0.4)
 const PART_POUR_PRENDRE_LA_MAIN: float = 0.45
 ## Où va le coude pendant le geste (repère du squelette).
 const POSITION_DU_COUDE: Vector3 = Vector3(-0.75, 0.75, 0.15)
+## Le premier quart de l'épée est le manche (comme dans `armes.gd`).
+const PART_DU_MANCHE_EPEE: float = 0.25
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -115,6 +117,8 @@ var _elan: ElanDuCorps = null
 var _bras_vers_le_fourreau: TwoBoneIK3D = null
 var _main_sur_le_fourreau: TenueDeLame = null
 var _cible_de_la_main: Marker3D = null
+# Empêche l'épée d'entrer dans le corps du héros (voir `garde_de_lame.gd`).
+var _garde_de_lame: GardeDeLame = null
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
 var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
 var _epee_en_main: bool = false
@@ -161,6 +165,8 @@ func _ready() -> void:
 	_preparer_les_gestes()
 	_preparer_le_bras_arme()
 	_preparer_le_fourreau()
+	# La garde de lame passe en dernier, après toutes les corrections du bras.
+	_garde_de_lame = GardeDeLame.installer_sur_le_heros(_squelette, _epee, PART_DU_MANCHE_EPEE)
 	_montrer_la_bonne_epee()
 	_joueur.play(&"Idle")
 
@@ -440,6 +446,8 @@ func _finir_le_fourreau() -> void:
 func _montrer_la_bonne_epee() -> void:
 	_epee_en_main = _fourreau >= MOMENT_MAIN_SUR_LA_POIGNEE
 	_epee.visible = _epee_en_main
+	if _garde_de_lame != null:
+		_garde_de_lame.active = _epee_en_main
 	_epee_rangee.visible = not _epee_en_main
 
 
