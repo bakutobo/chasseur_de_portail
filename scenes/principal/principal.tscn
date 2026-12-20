@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://ui/barre_xp/barre_xp.tscn" id="7_xp"]
 [ext_resource type="PackedScene" path="res://ui/barre_competences/barre_competences.tscn" id="8_comp"]
 [ext_resource type="PackedScene" path="res://ui/barre_boss/barre_boss.tscn" id="9_boss"]
+[ext_resource type="Script" path="res://ui/bourse/bourse.gd" id="10_bourse"]
 
 [node name="Principal" type="Node"]
 script = ExtResource("1_script")
@@ -32,5 +33,8 @@ script = ExtResource("4_retours")
 [node name="BarreCompetences" parent="Interface" instance=ExtResource("8_comp")]
 
 [node name="BarreBoss" parent="Interface" instance=ExtResource("9_boss")]
+
+[node name="Bourse" type="Control" parent="Interface"]
+script = ExtResource("10_bourse")
 
 [node name="AideCombat" parent="Interface" instance=ExtResource("3_aide")]

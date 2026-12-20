@@ -19,6 +19,7 @@
 [ext_resource type="AudioStream" path="res://assets/sons/foule_boucle.ogg" id="30_foule"]
 [ext_resource type="AudioStream" path="res://assets/sons/oiseaux_boucle.ogg" id="31_oiseaux"]
 [ext_resource type="AudioStream" path="res://assets/sons/forge_feu_boucle.ogg" id="32_forge"]
+[ext_resource type="Script" path="res://scenes/objets/marchand/marchand.gd" id="40_marchand"]
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
 
@@ -339,6 +340,10 @@ modele = ExtResource("22_marchand")
 facon_de_vivre = 1
 geste_sur_place = &"Idle"
 
+[node name="Marchand" type="Area3D" parent="VieDeLaVille/Habitants/MarchandArmurier"]
+script = ExtResource("40_marchand")
+nom_affiche = "l'armurier"
+
 [node name="MarchandeMarche" type="Node3D" parent="VieDeLaVille/Habitants"]
 position = Vector3(6.2, 0, 15)
 rotation = Vector3(0, 1.5708, 0)
@@ -355,6 +360,12 @@ script = ExtResource("12_habitant")
 modele = ExtResource("25_palefrenier")
 facon_de_vivre = 1
 geste_sur_place = &"Idle"
+
+[node name="Marchand" type="Area3D" parent="VieDeLaVille/Habitants/Palefrenier"]
+script = ExtResource("40_marchand")
+sorte = 1
+nom_affiche = "le palefrenier"
+replique = "Les chevaux ne sont pas encore prêts. Reviens un peu plus tard, chasseur !"
 
 [node name="CommereA" type="Node3D" parent="VieDeLaVille/Habitants"]
 position = Vector3(-10.5, 0, 12.2)
