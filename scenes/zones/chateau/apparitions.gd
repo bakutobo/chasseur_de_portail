@@ -148,7 +148,7 @@ static func _creer(parent: Node3D, scene: PackedScene, position: Vector3, regard
 
 # La créature est arrivée : elle se bat.
 static func _liberer(creature: Creature, regard: Vector3, fin: Callable) -> void:
-	if not is_instance_valid(creature):
+	if not is_instance_valid(creature) or creature.est_mort:
 		return
 	(creature.get_node("Collision") as CollisionShape3D).disabled = false
 	creature.set_physics_process(true)

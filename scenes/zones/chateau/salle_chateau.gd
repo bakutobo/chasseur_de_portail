@@ -273,10 +273,18 @@ func _poser_les_statues() -> void:
 
 func _lancer_les_apparitions() -> void:
 	var zone: Node3D = get_parent() as Node3D
-	_a_venir = _statues.size()
+	# On compte les statues encore debout (déjà là), et les créatures à venir.
+	_en_vie = 0
+	for statue: Creature in _statues:
+		if is_instance_valid(statue) and not statue.est_mort:
+			_en_vie += 1
+	_a_venir = 0
 	for fiche: Dictionary in _apparitions:
 		if fiche["sorte"] != Apparitions.Sorte.STATUE:
 			_a_venir += (fiche["scenes"] as Array).size()
+	if _en_vie + _a_venir == 0:
+		_terminer()
+		return
 	var delai: float = 0.0
 	for statue: Creature in _statues:
 		_plus_tard(delai, func() -> void:
@@ -305,6 +313,8 @@ func _lancer_les_apparitions() -> void:
 							creature = Apparitions.sortir_d_un_tombeau(zone, scene, couvercle, fiche["sortie"],
 									_on_creature_arrivee)
 				if creature != null:
+					_a_venir -= 1
+					_en_vie += 1
 					_preparer(creature))
 
 
@@ -318,11 +328,12 @@ func _preparer(creature: Creature) -> void:
 
 
 func _on_creature_arrivee(_creature: Creature) -> void:
-	_a_venir -= 1
-	_en_vie += 1
+	pass   # Elle est déjà comptée dès qu'elle est apparue.
 
 
 func _on_creature_morte() -> void:
+	if not _est_lancee:
+		return   # Une statue abattue avant le début : elle ne compte plus.
 	_en_vie -= 1
 	if _en_vie <= 0 and _a_venir <= 0:
 		_terminer()
