@@ -130,6 +130,8 @@ var arme: Arme = null
 var est_en_attaque: bool = false
 ## Le héros met ça à faux quand il ne peut pas frapper (pendant une esquive).
 var peut_attaquer: bool = true
+## L'ennemi que le héros cible (voir `ciblage.gd`), ou `null`. Les coups partent vers lui.
+var cible_verrouillee: Node3D = null
 ## Vrai pendant la garde.
 var est_en_garde: bool:
 	get:
@@ -358,8 +360,11 @@ func _part_avant_le_suivant() -> float:
 	return PART_DU_GESTE_AVANT_LE_SUIVANT
 
 
-# L'aide à la visée : vers la créature la plus proche, sinon droit devant.
+# L'aide à la visée : vers l'ennemi ciblé s'il y en a un, sinon vers la
+# créature la plus proche, sinon droit devant.
 func _direction_de_visee() -> Vector3:
+	if cible_verrouillee != null and is_instance_valid(cible_verrouillee):
+		return _a_plat(cible_verrouillee.global_position - global_position, _avant())
 	var cible: Node3D = ZonesTouche.plus_proche(
 			get_world_3d(), global_position, arme.portee + MARGE_VISEE, ZonesTouche.MASQUE_ENNEMIS)
 	if cible == null:

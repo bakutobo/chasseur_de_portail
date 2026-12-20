@@ -15,6 +15,10 @@ class_name Heros
 ## Les chiffres viennent du cahier des charges de la V33 : marche 7, sprint 12,
 ## esquive de 0,28 s avec 0,33 s d'intouchable et 0,75 s de recharge.
 ##
+## Quand un ennemi est ciblé (voir le nœud enfant `Ciblage`, `ciblage.gd`), la
+## caméra ne suit plus la souris : elle se place toute seule pour garder le
+## héros et sa cible à l'écran.
+##
 ## Le héros ne tourne jamais lui-même : seul le nœud Modele pivote vers
 ## la direction du mouvement. Comme ça, la caméra et le corps (collision)
 ## restent stables. Pour savoir où le héros regarde : `direction_regard()`.
@@ -54,6 +58,15 @@ const VITESSE_CAMERA_MANETTE: float = 3.0
 const ANGLE_CAMERA_MIN: float = deg_to_rad(-75.0)
 const ANGLE_CAMERA_MAX: float = deg_to_rad(30.0)
 const ANGLE_CAMERA_DEPART: float = deg_to_rad(-15.0)
+
+## Pendant le ciblage : la vitesse à laquelle la caméra se tourne vers la
+## cible, de combien elle regarde par-dessus l'épaule (le héros est décalé
+## sur le côté pour ne pas cacher la cible), et son inclinaison de base.
+const VITESSE_CAMERA_CIBLAGE: float = 7.0
+const DECALAGE_CAMERA_CIBLAGE: float = 0.7
+const VITESSE_DECALAGE_CIBLAGE: float = 3.0
+const ANGLE_CAMERA_CIBLAGE: float = deg_to_rad(-14.0)
+const PENTE_CAMERA_CIBLAGE: float = deg_to_rad(8.0)
 
 ## Le modèle tourne vers sa direction. Les gestes (courir, frapper, esquiver...)
 ## sont dans les animations : voir `animation_heros.gd`.
@@ -128,10 +141,12 @@ var _temps_blesse: float = 0.0
 var _temps_esquive_parfaite_possible: float = 0.0
 var _recharge_esquive_parfaite: float = 0.0
 var _recul: Vector3 = Vector3.ZERO
+var _decalage_ciblage: float = 0.0
 
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
 @onready var _combat: CombatHeros = $Modele/Combat
+@onready var _ciblage: Ciblage = $Ciblage
 @onready var _animation: AnimationHeros = $Modele/Animation
 @onready var _bouclier: MeshInstance3D = $Bouclier
 @onready var _pivot_camera: Node3D = $PivotCamera
@@ -185,9 +200,13 @@ func _input(evenement: InputEvent) -> void:
 		_temps_depuis_demande_saut = 0.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Pendant le ciblage, la caméra regarde par-dessus l'épaule du héros.
+	_decalage_ciblage = move_toward(_decalage_ciblage,
+			DECALAGE_CAMERA_CIBLAGE if _ciblage.cible != null else 0.0,
+			VITESSE_DECALAGE_CIBLAGE * delta)
 	# Les effets de rythme (voir l'autoload Rythme) : tremblement et zoom.
-	_camera.h_offset = Rythme.decalage_camera.x
+	_camera.h_offset = Rythme.decalage_camera.x + _decalage_ciblage
 	_camera.v_offset = Rythme.decalage_camera.y
 	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES
 
@@ -202,6 +221,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
+	_suivre_la_cible(delta)
 	_combat.peut_attaquer = not est_en_esquive and not est_mort
 
 	# Tombé, le héros ne lit plus aucune commande.
@@ -431,6 +451,10 @@ func _avancee_du_geste() -> Vector3:
 
 func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	var regard: Vector3 = _direction_esquive if est_en_esquive else direction
+	# À l'arrêt, le héros fait face à l'ennemi qu'il cible.
+	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort:
+		regard = _ciblage.point_vise() - global_position
+		regard.y = 0.0
 	# Pendant un coup, le héros garde la direction de sa frappe.
 	if not regard.is_zero_approx() and not _combat.est_en_attaque:
 		var angle_voulu: float = atan2(-regard.x, -regard.z)
@@ -443,6 +467,8 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
+	if _ciblage.cible != null:
+		return  # Pendant le ciblage, c'est la cible qui commande la caméra.
 	_angle_horizontal = wrapf(_angle_horizontal + delta_horizontal, -PI, PI)
 	_angle_vertical = clampf(_angle_vertical + delta_vertical, ANGLE_CAMERA_MIN, ANGLE_CAMERA_MAX)
 
@@ -453,6 +479,26 @@ func _tourner_camera_manette(delta: float) -> void:
 	if commande.is_zero_approx():
 		return
 	_tourner_camera(-commande.x * VITESSE_CAMERA_MANETTE * delta, commande.y * VITESSE_CAMERA_MANETTE * delta)
+
+
+# Pendant le ciblage : la caméra se tourne peu à peu vers la cible, et le
+# combat sait vers qui envoyer les coups.
+func _suivre_la_cible(delta: float) -> void:
+	_combat.cible_verrouillee = _ciblage.cible
+	if _ciblage.cible == null:
+		return
+	var vers_cible: Vector3 = _ciblage.point_vise() - _pivot_camera.global_position
+	var a_plat: float = Vector2(vers_cible.x, vers_cible.z).length()
+	if a_plat < 0.3:
+		return  # Collé à la cible : on ne tourne pas dans tous les sens.
+	var part: float = minf(1.0, VITESSE_CAMERA_CIBLAGE * delta)
+	_angle_horizontal = lerp_angle(_angle_horizontal, atan2(-vers_cible.x, -vers_cible.z), part)
+	# Une cible plus haute ou plus basse que le héros : la caméra penche un peu.
+	# (Seulement un peu : tout près de la cible, elle ne doit pas plonger.)
+	var angle_voulu: float = ANGLE_CAMERA_CIBLAGE \
+			+ clampf(atan2(vers_cible.y, a_plat) * 0.4, -PENTE_CAMERA_CIBLAGE, PENTE_CAMERA_CIBLAGE)
+	_angle_vertical = lerpf(_angle_vertical,
+			clampf(angle_voulu, ANGLE_CAMERA_MIN, ANGLE_CAMERA_MAX), part)
 
 
 func _mettre_a_jour_camera() -> void:

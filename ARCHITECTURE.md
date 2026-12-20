@@ -204,6 +204,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
+| `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 
 **Tout ce qui se fait frapper commence par `extends Ennemi`.** Il hérite de `recevoir_coup` et n'écrit que ce qui lui est propre, dans `_agir`, `_quand_blesse` et `_quand_mort`. Le mannequin (`scenes/ennemis/mannequin/`) est l'exemple le plus court. Les vraies créatures écrivent `extends Creature`, qui ajoute l'attaque (voir « Les créatures » plus bas).
