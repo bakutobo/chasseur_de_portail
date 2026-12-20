@@ -15,7 +15,7 @@ chasseur_de_portail/
 │   └── sons.gd            Bruitages et musique
 ├── scenes/              Tout ce qui existe dans le monde du jeu
 │   ├── principal/         La scène lancée au démarrage
-│   ├── zones/             Un sous-dossier par zone (salle_test, arene_test, qg, donjons) et portail_zone
+│   ├── zones/             Un sous-dossier par zone (ville_accueil, salle_test, arene_test, donjons) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
 │   └── effets/            Traînées de coup, étincelles, onde de lame, zone de danger, chiffres et mots volants, image du portail
@@ -59,6 +59,8 @@ Pour changer de zone depuis n'importe quel script :
 ```gdscript
 Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 ```
+
+`ville_accueil` est le bourg fortifié où l'on arrivera au lancement (voir la section 15). Pour l'instant, `Partie.ZONE_DE_DEPART` vaut encore `salle_test` : on changera cette ligne quand la ville sera validée.
 
 `salle_test` est la salle grise pour essayer le héros. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
 
@@ -400,5 +402,40 @@ Le héros porte un seul fruit à la fois. Chaque fruit donne un passif, un pouvo
 
 Le jeu garde un rendu 3D normal (les matières des modèles `.glb` telles qu'elles sortent de Blender). Un essai de style dessin animé (aplats et contours noirs) a été retiré le 19 décembre 2026 : Mustapha préfère la 3D normale.
 
-- **Le portail** (`scenes/effets/portail/`) : une déchirure verticale dans l'air (`portail.gdshader`) : fente en amande aux bords dentelés, tunnel sombre qui aspire vers une lumière pâle, bord brûlant, halo, fissures lumineuses autour, air qui ondule. Plus des éclats qui montent (`Eclats`) et une lueur qui vacille au sol. La fente se tourne toujours vers la caméra. `ouvrir()` l'ouvre vite ; `surgir()` fait la grande entrée (trait de lumière, éclair, rebond, onde au sol). Bleu `#5fc8ff` pour les voyages, violet `#9b4dff` pour le Néant.
+- **Le portail** (`scenes/effets/portail/`) : une déchirure verticale dans l'air (`portail.gdshader`) : fente en amande aux bords dentelés, tunnel sombre qui aspire vers une lumière pâle, bord brûlant, halo, fissures lumineuses autour, air qui ondule. Plus des éclats qui montent (`Eclats`) et une lueur qui vacille au sol. La fente se tourne toujours vers la caméra. `ouvrir()` l'ouvre vite. `surgir()` fait la grande entrée, en 2,6 s : l'air se fêle d'abord (des fissures de lumière gagnent autour du centre, shader `fissures`), un trait de lumière, un éclair, des éclats d'air brisé qui sautent puis sont ravalés (`EclatsDeVerre`), la fente qui s'écarte avec un rebond, une onde au sol, une bulle d'air qui tord le décor (`Souffle`, `souffle.gdshader`), une lueur qui éclaire fort le décor puis retombe en vacillant, et des arcs de lumière qui claquent sur le bord (shader `arcs`). `aspirer(force)` fait filer de la poussière lumineuse vers l'intérieur (`Aspiration`). En plein jour, on monte `force_lumiere` (5 ou 6) dans l'inspecteur. Bleu `#5fc8ff` pour les voyages, violet `#9b4dff` pour le Néant.
 - **L'impact** (`scenes/effets/impact/`) : des étincelles en traits, plus un éclat en étoile avec un anneau (`eclat.gdshader`). Plus le coup envoie d'étincelles, plus l'éclat est gros.
+
+## 15. La ville d'accueil et le premier voyage
+
+### La zone `ville_accueil`
+
+`scenes/zones/ville_accueil/` : un bourg fortifié en plein jour, chaud et rassurant (le contraire du château en ruine). Le nord est du côté −Z.
+
+| Lieu | Où (Godot) | |
+| --- | --- | --- |
+| La porte et `DepartHeros` | (0, 0, 25), tourné vers la place | Deux tours rondes, battants ouverts, herse levée |
+| La place des portails | (0, 0, 0) | Cercle de dalles gravées, huit pierres levées, une arche vide au milieu |
+| L'armurier (`Armurier`) | (−17,5, 0, 1) | Étal sous toile rouge, râteliers, boucliers, enclume, forge à braise |
+| L'écurie (`Ecurie`) | (17,5, 0, −4) | Quatre stalles, foin, abreuvoir, enclos, selles (pas encore de chevaux) |
+| La fontaine | (−8, 0, 16) | Sur la grand-rue, avec deux bancs |
+
+Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/scripts_blender/ville_accueil.py` → `assets/modeles/decor/ville_accueil/ville_accueil.glb`. Le script fabrique aussi les murs invisibles : un objet nommé `Collisions-colonly`. Godot lit ce suffixe `-colonly` et en fait un corps solide sans rien dessiner. Si on déplace une maison dans le script, sa collision suit toute seule. Le sol, lui, est une grande boîte dans la scène (`Sol`).
+
+`ville_accueil.gd` s'occupe du temps qu'il fait : le beau temps est réglé dans la scène (`Soleil`, `Environnement`), la tempête dans ses constantes. La musique est celle de la cour (`MUSIQUES` dans `sons.gd`).
+
+### La séquence « le portail surgit »
+
+`sequence_portail.gd` (nœud `SequencePortail`, posé au pied de l'arche). Elle part quand le héros entre sur la place (`Declencheur`), ou au bout de `DELAI_DECLENCHEMENT_AUTO` secondes en ville (0 = jamais). Elle dure environ 7 s et s'écrit comme une recette dans `declencher()` :
+
+1. Le vent se lève (`Vent`, `Poussiere`), la musique se coupe, la terre gronde et tremble ; la séquence annonce `tempete_levee` et la zone assombrit et refroidit le ciel.
+2. `Portail.surgir()` : l'air se fêle au-dessus de la place, le portail bleu jaillit dans l'arche.
+3. Il aspire (`Portail.aspirer`, et l'aimant `Portail/Aimant` qui tire feuilles et poussière) : les petits objets posés autour de la place s'envolent dans la fente. Le héros perd le contrôle (`Heros.commencer_cinematique`), glisse en résistant (`resister`), est soulevé et tournoie (`etre_emporte`, `tourner_le_corps`) ; la caméra recule et tremble.
+4. `VoilePortail` (`voile_portail.gd`) : un éclair blanc-bleu, le changement de zone, puis le héros tombe d'un petit portail qui se referme et atterrit dans un peu de poussière. Ce nœud est accroché à la racine du jeu, pas à la zone : il survit au changement de zone, puis s'efface.
+
+**Le héros en cinématique.** Pendant `est_en_cinematique`, `heros.gd` ne lit plus les commandes et ne tombe plus : c'est la cinématique qui le déplace. `finir_cinematique()` lui rend la main. On peut s'en servir pour d'autres scènes (un boss qui attrape le héros, un piège).
+
+**Les sons** de la séquence (`vent`, `grondement`, `fissure`, `aspiration`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_de_la_ville`).
+
+**Faire de la ville la zone de départ :** dans `autoload/partie.gd`, remplacer
+`const ZONE_DE_DEPART: String = "res://scenes/zones/salle_test/salle_test.tscn"` par
+`const ZONE_DE_DEPART: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"`.
