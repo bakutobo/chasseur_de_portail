@@ -51,7 +51,6 @@ const PAUSE_MIN: float = 1.5
 const PAUSE_MAX: float = 2.5
 
 ## Le coup touche à cet instant de l'animation `attaque` (voir animations_monstres.py).
-const MOMENT_TOUCHE: float = 0.07
 ## Elle prépare son coup quand la cible est à cette part de sa portée.
 const PART_PORTEE_POUR_PREPARER: float = 0.85
 ## Elle s'arrête d'avancer quand la cible est à cette part de sa portée.
@@ -124,6 +123,9 @@ const ELITE_OPACITE: float = 0.22
 @export var recul_du_coup: float = 6.0
 ## Combien de temps dure le geste du coup, après l'avertissement.
 @export var duree_attaque: float = 0.5
+## Combien de temps après le début de l'attaque le coup touche. Il doit tomber
+## pile quand l'arme arrive sur le héros dans l'animation « attaque ».
+@export var moment_de_la_touche: float = 0.07
 ## Vrai : elle continue de viser sa cible pendant l'avertissement (le Mage).
 @export var vise_pendant_preparation: bool = false
 ## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
@@ -318,7 +320,7 @@ func _agir_en_preparation(delta: float) -> void:
 
 func _agir_en_attaque(delta: float) -> void:
 	_pendant_attaque(delta)
-	if not _a_frappe and _temps_etat >= MOMENT_TOUCHE:
+	if not _a_frappe and _temps_etat >= moment_de_la_touche:
 		_a_frappe = true
 		_frapper()
 	if _temps_etat >= duree_attaque:

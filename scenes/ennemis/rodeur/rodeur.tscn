@@ -18,6 +18,7 @@ portee_attaque = 2.0
 duree_avertissement = 0.6
 experience = 1
 duree_attaque = 0.5
+moment_de_la_touche = 0.11
 rayon = 0.55
 vitesse_de_l_animation = 3.0
 

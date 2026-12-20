@@ -445,8 +445,10 @@ GESTES_COLOSSE = [
     ("marche-loop", 1, "Walk_Loop", 0, 32),
     # Le coup de masse est coupé en deux : il la lève, puis il l'abat.
     # (La masse touche le sol vers l'image 21 du geste.)
-    ("preparation", 1, "Sword_Attack", 0, 19),
-    ("attaque", 1, "Sword_Attack", 19, 37),
+    # Dans Sword_Attack, l'arme est au plus haut à l'image 8 et touche le sol
+    # à l'image 12 : la préparation s'arrête donc juste avant la descente.
+    ("preparation", 1, "Sword_Attack", 0, 9),
+    ("attaque", 1, "Sword_Attack", 9, 37),
     ("touche", 1, "Hit_Chest", 0, 8),
     ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),
     ("mort", 1, "Death01", 0, 57),
@@ -704,12 +706,13 @@ GESTES_BOSS = [
     ("repos-loop", 1, "Sword_Idle", 0, 40),
     ("marche-loop", 1, "Jog_Fwd_Loop", 0, 22),
     # Le grand coup : l'épée touche 3 images après le début de « attaque ».
-    ("preparation", 1, "Sword_Attack", 0, 18),
-    ("attaque", 1, "Sword_Attack", 18, 37),
+    # Même découpage que le Colosse : l'arme touche à l'image 12.
+    ("preparation", 1, "Sword_Attack", 0, 9),
+    ("attaque", 1, "Sword_Attack", 9, 37),
     # Le combo : un coup en travers, le revers, puis le coup de haut en bas.
     ("combo_1", 2, "Sword_Regular_A", 0, 10),
     ("combo_2", 2, "Sword_Regular_B", 0, 13),
-    ("combo_3", 1, "Sword_Attack", 11, 37),
+    ("combo_3", 1, "Sword_Attack", 4, 37),
     ("charge_prep", 1, "Punch_Enter", 0, 18),
     ("charge-loop", 1, "Sprint_Loop", 0, 16),
     ("saut_prep", 1, "Jump_Start", 0, 12),

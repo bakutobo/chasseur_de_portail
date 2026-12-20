@@ -26,9 +26,9 @@ const SCENE_ONDE: PackedScene = preload("res://scenes/ennemis/chevalier_neant/on
 ## Les horaires des animations : l'instant où l'épée touche. Les mêmes chiffres
 ## sont dans `assets/modeles/scripts_blender/animations_boss.py`.
 const TOUCHE_BALAYAGE: float = 0.12
-const TOUCHE_COMBO_1: float = 0.10
-const TOUCHE_COMBO_2: float = 0.22
-const TOUCHE_COMBO_3: float = 0.42
+const TOUCHE_COMBO_1: float = 0.23
+const TOUCHE_COMBO_2: float = 0.23
+const TOUCHE_COMBO_3: float = 0.28
 const DUREE_COMBO_1: float = 0.45
 const DUREE_COMBO_2: float = 0.5
 const DUREE_VOL: float = 0.8
