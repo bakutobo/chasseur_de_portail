@@ -23,6 +23,7 @@
 # Si on déplace un lieu ici, on déplace aussi son Marker3D dans
 # `scenes/zones/ville_accueil/ville_accueil.tscn`.
 
+import contextlib
 import math
 import os
 import random
@@ -111,6 +112,12 @@ TISSUS = []        # Ce qui flotte au vent (bannières, auvents, linge).
 EAUX = []          # L'eau des fontaines : des objets à part, pour l'eau qui bouge.
 MARQUEURS = []     # Des points nommés, sans rien à dessiner, pour Godot.
 COLLISIONS = []    # Ce qui arrête le héros (boîtes invisibles).
+# Les petits objets qu'on peut pousser ou casser (pots, tonneaux, caisses,
+# sacs) : ils ne sont pas fondus dans la ville, mais écrits à part dans
+# `objets_ville.glb`, chacun seul, avec ses morceaux s'il se casse.
+# Une ligne : (sorte, x, y, pièces).
+OBJETS_MOBILES = []
+SORTES_CASSABLES = ("pot", "tonneau", "caisse")
 REPERE = Matrix.Identity(4)   # Le repère du bâtiment en cours de construction.
 
 # Le découpage de la ville pour Godot : un seul gros objet serait dessiné en
@@ -140,6 +147,18 @@ def b(centre, taille, materiau, tourne=(0, 0, 0), biseau=0.02, effile=(1.0, 1.0)
 def t(depart, arrivee, rayon_depart, rayon_arrivee, materiau, cotes=10, lisse=True):
     return tube("decor", depart, arrivee, rayon_depart, rayon_arrivee, materiau,
                 cotes=cotes, lisse=lisse, repere=REPERE, liste=PIECES)
+
+
+@contextlib.contextmanager
+def mobile(sorte, x, y):
+    """Ce qui est fabriqué dans ce bloc devient un objet à part (voir
+    OBJETS_MOBILES) : ses pièces ne vont pas dans la ville, et sa boîte
+    invisible non plus (le jeu lui donne un vrai corps qui bouge)."""
+    debut_pieces, debut_collisions = len(PIECES), len(COLLISIONS)
+    yield
+    OBJETS_MOBILES.append((sorte, x, y, PIECES[debut_pieces:]))
+    del PIECES[debut_pieces:]
+    del COLLISIONS[debut_collisions:]
 
 
 def solide(centre, taille, tourne_z=0.0):
@@ -1443,19 +1462,26 @@ def vie_de_la_ville():
     # Des tonneaux et des caisses le long des murs.
     placer()
     for (x, y) in ((5.5, -27.8), (6.2, -27.2), (5.7, -26.5), (-13.0, 8.0), (-12.4, 8.6), (12.5, -8.6)):
-        tonneau(x, y)
-        solide((x, y, 0.45), (0.75, 0.75, 0.9))
+        with mobile("tonneau", x, y):
+            tonneau(x, y)
+            solide((x, y, 0.45), (0.75, 0.75, 0.9))
     for (x, y, taille, angle) in ((7.0, -28.0, 0.8, 10), (7.0, -28.0, 0.0, 0), (-13.6, 9.6, 0.75, -12)):
         if taille > 0:
-            caisse(x, y, 0.0, taille, angle)
-            solide((x, y, taille / 2), (taille, taille, taille), angle)
-    caisse(7.0, -28.0, 0.8, 0.6, 30)
-    sac(-12.0, 9.6)
-    sac(-11.6, 9.0, couche=True)
+            with mobile("caisse", x, y):
+                caisse(x, y, 0.0, taille, angle)
+                solide((x, y, taille / 2), (taille, taille, taille), angle)
+    with mobile("caisse", 7.0, -28.0):
+        caisse(7.0, -28.0, 0.8, 0.6, 30)
+    with mobile("sac", -12.0, 9.6):
+        sac(-12.0, 9.6)
+    with mobile("sac", -11.6, 9.0):
+        sac(-11.6, 9.0, couche=True)
     # Des pots de fleurs devant les portes et autour de la place.
     for (x, y) in ((-3.0, -22.5), (3.0, -22.5), (-9.5, 13.0), (9.8, 12.5), (-12.5, -9.5), (12.0, 10.0),
                    (-18.0, 18.6), (17.5, 18.6), (-21.5, -12.0), (21.0, -12.5)):
-        pot_de_fleurs(x, y, random.uniform(0.9, 1.3))
+        taille = random.uniform(0.9, 1.3)
+        with mobile("pot", x, y):
+            pot_de_fleurs(x, y, taille)
     # Le linge qui sèche, et le puits.
     corde_a_linge(-24.0, -18.6, 19.6)
     corde_a_linge(18.4, 23.8, 19.6)
@@ -1588,6 +1614,63 @@ def finir(nom):
     bpy.ops.export_scene.gltf(filepath=os.path.join(DOSSIER_SORTIE, nom + ".glb"), export_format='GLB',
                               use_selection=True, export_animations=False, export_yup=True,
                               export_vertex_color='ACTIVE')
+    exporter_les_objets_mobiles()
+
+
+def exporter_les_objets_mobiles():
+    """Chaque petit objet, seul, posé à sa place (son origine au sol, sous
+    lui). Ceux qui se cassent emportent leurs morceaux : l'objet coupé en
+    quatre (une coupe debout, une coupe à mi-hauteur), chaque morceau fermé."""
+    nombres = {}
+    a_exporter = []
+    for sorte, x, y, pieces in OBJETS_MOBILES:
+        nombres[sorte] = nombres.get(sorte, 0) + 1
+        nom = "Objet_%s_%d" % (sorte, nombres[sorte])
+        objet = reunir(pieces, nom)
+        objet.data.transform(Matrix.Translation((-x, -y, 0.0)) @ objet.matrix_world)
+        objet.matrix_world = Matrix.Translation((x, y, 0.0))
+        a_exporter.append(objet)
+        if sorte in SORTES_CASSABLES:
+            a_exporter += decouper(objet)
+    bpy.ops.object.select_all(action='DESELECT')
+    for objet in a_exporter:
+        objet.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(DOSSIER_SORTIE, "objets_ville.glb"), export_format='GLB',
+                              use_selection=True, export_animations=False, export_yup=True)
+    print("[ville] objets mobiles : %s" % nombres)
+
+
+def decouper(objet):
+    """Les morceaux d'un objet cassé : quatre quarts, coupés au hasard (mais
+    toujours le même hasard)."""
+    hauteur = max(v.co.z for v in objet.data.vertices)
+    angle = random.uniform(0, math.pi)
+    plans = [((0, 0, 0), (math.cos(angle), math.sin(angle), 0)),
+             ((0, 0, hauteur * random.uniform(0.4, 0.6)), (0, 0.15, 1))]
+    morceaux = []
+    for numero, (cote_a, cote_b) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        bm = bmesh.new()
+        bm.from_mesh(objet.data)
+        for (point, normale), cote in zip(plans, (cote_a, cote_b)):
+            n = Vector(normale).normalized() * cote
+            geometrie = bm.verts[:] + bm.edges[:] + bm.faces[:]
+            bmesh.ops.bisect_plane(bm, geom=geometrie, plane_co=point, plane_no=n, clear_inner=True)
+            bords = [e for e in bm.edges if e.is_boundary]
+            if bords:
+                bmesh.ops.holes_fill(bm, edges=bords, sides=0)
+        if len(bm.faces) == 0:
+            bm.free()
+            continue
+        maillage = bpy.data.meshes.new("%s_morceau_%d" % (objet.name, numero + 1))
+        bm.to_mesh(maillage)
+        bm.free()
+        for materiau in objet.data.materials:
+            maillage.materials.append(materiau)
+        morceau = bpy.data.objects.new(maillage.name, maillage)
+        bpy.context.scene.collection.objects.link(morceau)
+        morceau.parent = objet
+        morceaux.append(morceau)
+    return morceaux
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

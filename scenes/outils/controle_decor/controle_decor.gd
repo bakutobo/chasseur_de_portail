@@ -69,7 +69,8 @@ const COUCHE_DU_DESSIN: int = 1 << 19
 const COUCHE_DU_MONDE: int = 1
 ## Ce qui bouge ou ne gêne pas : on ne le compte pas comme décor.
 const CLASSES_IGNOREES: Array[StringName] = [&"Habitant", &"Cheval", &"Poule", &"Pigeons", &"OiseauxDuCiel"]
-const NOMS_IGNORES: Array[String] = ["Sol", "Paves", "Eau", "Tissus", "Portail", "Lointain", "Montagne", "Ciel"]
+const NOMS_IGNORES: Array[String] = ["Sol", "Paves", "Eau", "Tissus", "Portail", "Lointain", "Montagne", "Ciel",
+		"ObjetsDeLaVille"]
 ## Des repères du décor de la ville (fichier Blender `ville_accueil.py`), pour
 ## donner un nom aux objets trouvés. Godot : x = x de Blender, z = −y de Blender.
 const OBJETS_CONNUS: Dictionary = {

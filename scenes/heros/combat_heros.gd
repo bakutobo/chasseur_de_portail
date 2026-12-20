@@ -439,7 +439,8 @@ func _faire_toucher_les_lames() -> void:
 	var avant: Vector3 = _avant()
 	var droite: Vector3 = avant.cross(Vector3.UP)
 	for lame: Lame in _lames:
-		for cible: Node3D in lame.balayer(get_world_3d(), ZonesTouche.MASQUE_ENNEMIS):
+		# La lame touche les créatures, et les objets qu'on peut casser (`ObjetPhysique`).
+		for cible: Node3D in lame.balayer(get_world_3d(), ZonesTouche.MASQUE_ENNEMIS | ObjetPhysique.COUCHE):
 			if _coup == null:
 				return  # Le coup a été annulé par une touche précédente.
 			if _deja_touches.has(cible):
@@ -449,6 +450,9 @@ func _faire_toucher_les_lames() -> void:
 			var vers_cible: Vector3 = _a_plat(cible.global_position - global_position, avant)
 			var direction: Vector3 = _a_plat(
 					vers_cible * _coup.poussee_avant + droite * _coup.poussee_cote, avant)
+			if cible is ObjetPhysique:
+				(cible as ObjetPhysique).casser(direction)
+				continue
 			# Les étincelles partent de l'endroit où la lame a touché.
 			var point: Vector3 = cible.global_position
 			point.y = lame.pointe().y

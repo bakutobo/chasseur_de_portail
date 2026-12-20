@@ -21,6 +21,7 @@
 [ext_resource type="AudioStream" path="res://assets/sons/forge_feu_boucle.ogg" id="32_forge"]
 [ext_resource type="Script" path="res://scenes/objets/marchand/marchand.gd" id="40_marchand"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/circulation_ville.gd" id="50_circulation"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/objets_de_la_ville.gd" id="51_objets"]
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
 
@@ -425,3 +426,6 @@ autoplay = true
 script = ExtResource("50_circulation")
 decor = NodePath("../Decor")
 sol = NodePath("../Sol")
+
+[node name="ObjetsDeLaVille" type="Node3D" parent="."]
+script = ExtResource("51_objets")
