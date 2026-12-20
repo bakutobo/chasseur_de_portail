@@ -13,7 +13,9 @@ class_name VilleAccueil
 ## `tempete_levee` : le ciel et le soleil se refroidissent et s'assombrissent,
 ## la brume monte, les couleurs se ternissent.
 ##
-## Les marchands viendront se poser sur les Marker3D `Armurier` et `Ecurie`.
+## La vie de la ville (habitants, animaux, eau, fumée, vent, bruits) est
+## sous le nœud `VieDeLaVille` (voir `vie_de_la_ville.gd`) : quand la
+## tempête se lève, elle s'arrête et tout le monde regarde la place.
 
 ## Le ciel et la lumière pendant la tempête (le beau temps est réglé dans la scène).
 const CIEL_HAUT_TEMPETE: Color = Color(0.13, 0.16, 0.24)
@@ -25,10 +27,13 @@ const LUMIERE_AMBIANTE_TEMPETE: float = 0.3
 const COULEUR_BRUME_TEMPETE: Color = Color(0.3, 0.36, 0.46)
 const DENSITE_BRUME_TEMPETE: float = 0.014
 const SATURATION_TEMPETE: float = 0.65
+## Ce que les habitants regardent quand la tempête se lève : le haut de l'arche.
+const POINT_DE_LA_TEMPETE: Vector3 = Vector3(0.0, 4.0, 0.0)
 
 @onready var _soleil: DirectionalLight3D = $Soleil
 @onready var _environnement: Environment = ($Environnement as WorldEnvironment).environment
 @onready var _sequence: SequencePortail = $SequencePortail
+@onready var _vie: VieDeLaVille = $VieDeLaVille
 
 
 func _ready() -> void:
@@ -37,6 +42,7 @@ func _ready() -> void:
 
 # Le beau temps tourne à l'orage en `duree` secondes.
 func _on_sequence_portail_tempete_levee(duree: float) -> void:
+	_vie.calmer_tout(POINT_DE_LA_TEMPETE)
 	var ciel: ProceduralSkyMaterial = _environnement.sky.sky_material as ProceduralSkyMaterial
 	var orage: Tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	orage.tween_property(ciel, "sky_top_color", CIEL_HAUT_TEMPETE, duree)

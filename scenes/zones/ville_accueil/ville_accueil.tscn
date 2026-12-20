@@ -5,6 +5,20 @@
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/sequence_portail.gd" id="3_sequence"]
 [ext_resource type="PackedScene" path="res://scenes/effets/portail/portail.tscn" id="4_portail"]
 
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/vie_de_la_ville.gd" id="10_vie"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/fontaine_vivante.gd" id="11_fontaine"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/habitant.gd" id="12_habitant"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/pigeons.gd" id="13_pigeons"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/oiseaux_du_ciel.gd" id="14_ciel"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysan.glb" id="20_paysan"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysanne.glb" id="21_paysanne"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/marchand.glb" id="22_marchand"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/forgeron.glb" id="23_forgeron"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/moine.glb" id="24_moine"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/palefrenier.glb" id="25_palefrenier"]
+[ext_resource type="AudioStream" path="res://assets/sons/foule_boucle.ogg" id="30_foule"]
+[ext_resource type="AudioStream" path="res://assets/sons/oiseaux_boucle.ogg" id="31_oiseaux"]
+[ext_resource type="AudioStream" path="res://assets/sons/forge_feu_boucle.ogg" id="32_forge"]
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
 
@@ -141,6 +155,34 @@ particles_anim_loop = false
 material = SubResource("Material_poussiere")
 size = Vector2(0.9, 0.9)
 
+[sub_resource type="Curve3D" id="Courbe_grand_rue"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.6, 0, 27.5, 0, 0, 0, 0, 0, 0, -1.6, 0, 18, 0, 0, 0, 0, 0, 0, -1.8, 0, 12.5, 0, 0, 0, 0, 0, 0, -6, 0, 11, 0, 0, 0, 0, 0, 0, -10.5, 0, 6, 0, 0, 0, 0, 0, 0, -11.5, 0, 1.2, 0, 0, 0, 0, 0, 0, -15.2, 0, 1.4),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 7
+
+[sub_resource type="Curve3D" id="Courbe_fontaine_marche"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -3, 0, 22.5, 0, 0, 0, 0, 0, 0, -3.6, 0, 16, 0, 0, 0, 0, 0, 0, 2.6, 0, 15.6, 0, 0, 0, 0, 0, 0, 2.8, 0, 22.5),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Courbe_ecurie"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 9.5, 0, 11.5, 0, 0, 0, 0, 0, 0, 11.5, 0, 3, 0, 0, 0, 0, 0, 0, 12, 0, -3, 0, 0, 0, 0, 0, 0, 16, 0, -3.3, 0, 0, 0, 0, 0, 0, 19.8, 0, -3.4),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Courbe_nord"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -13, 0, -18.8, 0, 0, 0, 0, 0, 0, -6, 0, -18.6, 0, 0, 0, 0, 0, 0, 0, 0, -18.2, 0, 0, 0, 0, 0, 0, 6, 0, -18.6, 0, 0, 0, 0, 0, 0, 13, 0, -18.8),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
 [node name="VilleAccueil" type="Node3D"]
 script = ExtResource("1_script")
 
@@ -218,3 +260,151 @@ lifetime = 3.0
 visibility_aabb = AABB(-30, -5, -30, 60, 15, 60)
 process_material = SubResource("Process_poussiere")
 draw_pass_1 = SubResource("Mesh_poussiere")
+
+[node name="VieDeLaVille" type="Node3D" parent="." node_paths=PackedStringArray("decor")]
+script = ExtResource("10_vie")
+decor = NodePath("../Decor")
+
+[node name="Fontaine" type="Node3D" parent="VieDeLaVille" node_paths=PackedStringArray("decor")]
+position = Vector3(-8, 0, 16)
+script = ExtResource("11_fontaine")
+decor = NodePath("../../Decor")
+
+[node name="Chemins" type="Node3D" parent="VieDeLaVille"]
+
+[node name="GrandRue" type="Path3D" parent="VieDeLaVille/Chemins"]
+curve = SubResource("Courbe_grand_rue")
+
+[node name="FontaineMarche" type="Path3D" parent="VieDeLaVille/Chemins"]
+curve = SubResource("Courbe_fontaine_marche")
+
+[node name="Ecurie" type="Path3D" parent="VieDeLaVille/Chemins"]
+curve = SubResource("Courbe_ecurie")
+
+[node name="Nord" type="Path3D" parent="VieDeLaVille/Chemins"]
+curve = SubResource("Courbe_nord")
+
+[node name="Habitants" type="Node3D" parent="VieDeLaVille"]
+
+[node name="PaysanGrandRue" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../Chemins/GrandRue")
+depart = 0
+vitesse = 1.15
+
+[node name="PaysanneFontaine" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../Chemins/FontaineMarche")
+depart = 0.35
+vitesse = 1
+taille = 0.95
+
+[node name="MarchandEcurie" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("22_marchand")
+chemin = NodePath("../../Chemins/Ecurie")
+depart = 0.6
+vitesse = 1.1
+
+[node name="MoineNord" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("24_moine")
+chemin = NodePath("../../Chemins/Nord")
+depart = 0.2
+vitesse = 0.85
+
+[node name="PaysanneNord" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../Chemins/Nord")
+depart = 0.75
+vitesse = 1.05
+taille = 0.93
+
+[node name="PaysanFontaine" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("chemin")]
+script = ExtResource("12_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../Chemins/FontaineMarche")
+depart = 0.85
+vitesse = 1.2
+taille = 1.03
+
+[node name="MarchandArmurier" type="Node3D" parent="VieDeLaVille/Habitants"]
+position = Vector3(-19.15, 0, 2.2)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("22_marchand")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="MarchandeMarche" type="Node3D" parent="VieDeLaVille/Habitants"]
+position = Vector3(6.2, 0, 15)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.96
+
+[node name="Palefrenier" type="Node3D" parent="VieDeLaVille/Habitants"]
+position = Vector3(20.3, 0, -8.5)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("25_palefrenier")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="CommereA" type="Node3D" parent="VieDeLaVille/Habitants"]
+position = Vector3(-10.5, 0, 12.2)
+rotation = Vector3(0, -1.071, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.94
+
+[node name="CommereB" type="Node3D" parent="VieDeLaVille/Habitants"]
+position = Vector3(-9.4, 0, 11.6)
+rotation = Vector3(0, 2.071, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("24_moine")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="Forgeron" type="Node3D" parent="VieDeLaVille/Habitants" node_paths=PackedStringArray("enclume")]
+position = Vector3(-20.26, 0, 0.15)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("12_habitant")
+modele = ExtResource("23_forgeron")
+facon_de_vivre = 2
+enclume = NodePath("../../../Decor/Enclume")
+
+[node name="Pigeons" type="Node3D" parent="VieDeLaVille"]
+position = Vector3(1.5, 0, 10.5)
+script = ExtResource("13_pigeons")
+rayon_au_sol = 2.6
+
+[node name="Hirondelles" type="Node3D" parent="VieDeLaVille"]
+script = ExtResource("14_ciel")
+
+[node name="Ambiance" type="Node3D" parent="VieDeLaVille"]
+
+[node name="Foule" type="AudioStreamPlayer" parent="VieDeLaVille/Ambiance"]
+stream = ExtResource("30_foule")
+volume_db = -21.0
+autoplay = true
+
+[node name="Oiseaux" type="AudioStreamPlayer" parent="VieDeLaVille/Ambiance"]
+stream = ExtResource("31_oiseaux")
+volume_db = -17.0
+autoplay = true
+
+[node name="FeuDeForge" type="AudioStreamPlayer3D" parent="VieDeLaVille/Ambiance"]
+position = Vector3(-20.3, 1, -1.4)
+stream = ExtResource("32_forge")
+volume_db = -4.0
+unit_size = 2.5
+max_distance = 18.0
+autoplay = true
