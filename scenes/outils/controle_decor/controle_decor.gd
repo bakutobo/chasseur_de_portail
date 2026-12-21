@@ -30,9 +30,12 @@ extends Node3D
 ##                          (à côté de sa scène) : une boîte pour chaque objet sans collision
 ## Le rapport va dans `captures/controles/decor_<date>.md`.
 ##
-## LIMITE : on ne regarde que le rez-de-chaussée (le sol à 0). Au château, la
-## galerie de l'étage et la crypte ne sont pas contrôlées, ni ce qui est sous un
-## balcon ou un plafond solide.
+## LES ÉTAGES (tableau `NIVEAUX`) : le rez-de-chaussée d'abord, puis chaque autre
+## endroit où l'on marche (au château : les bas-côtés du hall sous les balcons,
+## l'escalier, les balcons, la galerie, le colimaçon, la crypte, le passage).
+## Là, un plafond cache le ciel : on part d'un point où l'on se tient, on avance
+## de carré en carré comme quelqu'un qui marche, et le sol de chaque carré est
+## la collision sous ses pieds (une marche, une rampe, une dalle).
 
 const ZONES: Dictionary = {
 	"ville": "res://scenes/zones/ville_accueil/ville_accueil.tscn",
@@ -44,6 +47,24 @@ const SCENES_GENEREES: Dictionary = {
 	"ville": "res://scenes/zones/ville_accueil/decor_solide.tscn",
 	"chateau": "res://scenes/zones/chateau/decor_solide.tscn",
 }
+
+## Les autres endroits où l'on marche, zone par zone : un `depart` (debout, là),
+## et la `boite` où l'on reste (coin le plus bas, puis taille).
+const NIVEAUX: Dictionary = {
+	"ville": [],
+	"chateau": [
+		{"nom": "bas-côté gauche du hall", "depart": Vector3(-7.4, 0.0, -45.0), "boite": AABB(Vector3(-14.0, -0.5, -68.0), Vector3(6.4, 1.5, 36.5))},
+		{"nom": "bas-côté droit du hall", "depart": Vector3(7.4, 0.0, -45.0), "boite": AABB(Vector3(7.0, -0.5, -68.0), Vector3(7.0, 1.5, 36.5))},
+		{"nom": "escalier du hall, palier et balcons", "depart": Vector3(0.0, 0.2, -50.4), "boite": AABB(Vector3(-14.0, 0.05, -68.0), Vector3(28.0, 7.5, 34.0))},
+		{"nom": "galerie", "depart": Vector3(0.0, 6.4, -72.0), "boite": AABB(Vector3(-8.0, 5.9, -95.4), Vector3(16.0, 1.5, 28.4))},
+		{"nom": "colimaçon, premier tour", "depart": Vector3(0.0, 6.4, -96.8), "boite": AABB(Vector3(-5.4, -0.55, -105.4), Vector3(10.8, 7.2, 10.8))},
+		{"nom": "colimaçon, second tour", "depart": Vector3(0.0, -3.0, -103.4), "boite": AABB(Vector3(-5.4, -3.5, -105.4), Vector3(10.8, 3.2, 10.8))},
+		{"nom": "crypte", "depart": Vector3(0.0, -3.0, -108.0), "boite": AABB(Vector3(-10.0, -3.5, -128.4), Vector3(20.0, 1.5, 23.8))},
+		{"nom": "passage et antichambre", "depart": Vector3(0.0, -2.8, -129.4), "boite": AABB(Vector3(-6.6, -3.5, -143.5), Vector3(13.2, 5.0, 15.1))},
+	],
+}
+## D'un carré au suivant, on ne monte ou ne descend pas plus que ça (en mètres).
+const MARCHE_MAXIMUM: float = 0.3
 
 ## La taille d'un carré du quadrillage (en mètres).
 const PAS: float = 0.15
@@ -164,6 +185,19 @@ func _controler_la_zone(nom: String, generer: bool) -> void:
 	_ecrire(nom, objets, passages, poules)
 	_ecrire_les_marcheurs(marcheurs)
 	_ecrire_les_animaux(animaux)
+	var etages: Array[Dictionary] = []
+	for niveau: Dictionary in NIVEAUX[nom]:
+		_marcher_dans_un_niveau(niveau)
+		var trouves: Array[Dictionary] = _objets_sans_collision(nom)
+		# Le rez-de-chaussée ou un niveau d'avant l'a peut-être déjà vu.
+		trouves = trouves.filter(func(objet: Dictionary) -> bool: return not _deja_trouve(objet, objets))
+		print("  %s : %d objets sans collision (%d carrés de sol)" % [niveau["nom"], trouves.size(), _quadrillage["marches"]])
+		for objet: Dictionary in trouves:
+			objet["niveau"] = niveau["nom"]
+			objet["numero"] = objets.size() + 1
+			objets.append(objet)
+			etages.append(objet)
+	_ecrire_les_etages(nom, etages)
 	if generer:
 		_generer_les_boites(objets, SCENES_GENEREES[nom])
 	for forme: Node in formes:
@@ -253,6 +287,85 @@ func _quadriller(boite: AABB) -> void:
 			"vu": vu, "solide": solide, "hauteur": hauteur}
 
 
+# Un étage : on part de `depart` et on avance de proche en proche, comme
+# quelqu'un qui marche. Les murs arrêtent, pas les objets sans collision.
+func _marcher_dans_un_niveau(niveau: Dictionary) -> void:
+	var monde: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var boite: AABB = niveau["boite"]
+	var colonnes: int = ceili(boite.size.x / PAS)
+	var lignes: int = ceili(boite.size.z / PAS)
+	var vu: PackedByteArray = PackedByteArray()
+	var solide: PackedByteArray = PackedByteArray()
+	var hauteur: PackedFloat32Array = PackedFloat32Array()
+	var sols: PackedFloat32Array = PackedFloat32Array()
+	vu.resize(colonnes * lignes)
+	solide.resize(colonnes * lignes)
+	hauteur.resize(colonnes * lignes)
+	sols.resize(colonnes * lignes)
+	_quadrillage = {"boite": boite, "colonnes": colonnes, "lignes": lignes, "marches": 0}
+	# Un corps tout fin, des chevilles à la tête : touche-t-il un mur ? Il déborde
+	# d'un carré : un mur n'est qu'une peau, qu'on ne sent que du dehors.
+	var corps: BoxShape3D = BoxShape3D.new()
+	corps.size = Vector3(PAS * 2.02, HAUT_DE_LA_TETE - MARCHE_MAXIMUM, PAS * 2.02)
+	var question: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	question.shape = corps
+	question.collision_mask = COUCHE_DU_MONDE
+	var deja_vu: PackedByteArray = PackedByteArray()
+	deja_vu.resize(colonnes * lignes)
+	var depart: Vector2i = _case_de(niveau["depart"])
+	var a_voir: Array[Array] = [[depart, (niveau["depart"] as Vector3).y]]
+	deja_vu[depart.y * colonnes + depart.x] = 1
+	var i: int = 0
+	while i < a_voir.size():
+		var case: Vector2i = a_voir[i][0]
+		var pied: float = a_voir[i][1]
+		i += 1
+		var numero: int = case.y * colonnes + case.x
+		var ici: Vector3 = _centre_de(case)
+		var dessous: Dictionary = _rayon(monde, Vector3(ici.x, pied + MARCHE_MAXIMUM, ici.z),
+				Vector3(ici.x, pied - MARCHE_MAXIMUM, ici.z), COUCHE_DU_MONDE)
+		if dessous.is_empty():
+			# Pas de sol ici : le dedans d'un mur, ou le vide.
+			question.transform.origin = Vector3(ici.x, pied + (HAUT_DE_LA_TETE + MARCHE_MAXIMUM) / 2.0, ici.z)
+			if not monde.intersect_shape(question, 1).is_empty():
+				solide[numero] = 1
+				continue
+			deja_vu[numero] = 0   # Un vide vu d'ici : un voisin plus bas ou plus haut le reverra peut-être.
+			continue
+		var sol: float = (dessous["position"] as Vector3).y
+		question.transform.origin = Vector3(ici.x, sol + (HAUT_DE_LA_TETE + MARCHE_MAXIMUM) / 2.0, ici.z)
+		if sol < boite.position.y or sol > boite.end.y or not monde.intersect_shape(question, 1).is_empty():
+			solide[numero] = 1
+			continue
+		_quadrillage["marches"] += 1
+		sols[numero] = sol
+		# Les marches qu'on voit dépassent un peu de la rampe : on part de plus haut.
+		var chevilles: float = sol + (HAUT_DES_CHEVILLES if absf((dessous["normal"] as Vector3).y) > 0.999 else HAUTEUR_MINIMUM_D_UNE_BOITE)
+		var haut: Vector3 = Vector3(ici.x, sol + HAUT_DE_LA_TETE, ici.z)
+		var bas: Vector3 = Vector3(ici.x, chevilles, ici.z)
+		var descend: Dictionary = _rayon(monde, haut, bas, COUCHE_DU_DESSIN)
+		var monte: Dictionary = {} if not descend.is_empty() else _rayon(monde, bas, haut, COUCHE_DU_DESSIN)
+		if not descend.is_empty() or not monte.is_empty():
+			vu[numero] = 1
+			hauteur[numero] = (descend["position"] as Vector3).y - sol if not descend.is_empty() else HAUT_DE_LA_TETE
+		for voisin: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var suivante: Vector2i = case + voisin
+			if _dans(suivante) and deja_vu[suivante.y * colonnes + suivante.x] == 0:
+				deja_vu[suivante.y * colonnes + suivante.x] = 1
+				a_voir.append([suivante, sol])
+	_quadrillage.merge({"vu": vu, "solide": solide, "hauteur": hauteur, "sols": sols})
+
+
+# Le même objet, au même étage, trouvé depuis un autre niveau ?
+func _deja_trouve(objet: Dictionary, objets: Array[Dictionary]) -> bool:
+	for autre: Dictionary in objets:
+		if absf(autre["sol"] - objet["sol"]) < 1.0 \
+				and absf(autre["centre"].x - objet["centre"].x) < (autre["largeur"] + objet["largeur"]) / 2.0 \
+				and absf(autre["centre"].z - objet["centre"].z) < (autre["profondeur"] + objet["profondeur"]) / 2.0:
+			return true
+	return false
+
+
 func _rayon(monde: PhysicsDirectSpaceState3D, de: Vector3, a: Vector3, masque: int) -> Dictionary:
 	var question: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(de, a, masque)
 	question.hit_back_faces = true
@@ -329,12 +442,16 @@ func _decrire_l_objet(cases: Array[Vector2i], zone: String) -> Dictionary:
 	var mini: Vector2i = cases[0]
 	var maxi: Vector2i = cases[0]
 	var plus_haut: float = 0.0
+	# Le sol sous l'objet (0 au rez-de-chaussée) : le plus bas de ses carrés.
+	var sol: float = INF if _quadrillage.has("sols") else 0.0
 	for case: Vector2i in cases:
 		mini = Vector2i(mini.x if mini.x < case.x else case.x, mini.y if mini.y < case.y else case.y)
 		maxi = Vector2i(maxi.x if maxi.x > case.x else case.x, maxi.y if maxi.y > case.y else case.y)
+		if _quadrillage.has("sols"):
+			sol = minf(sol, (_quadrillage["sols"] as PackedFloat32Array)[case.y * _quadrillage["colonnes"] + case.x])
 		plus_haut = maxf(plus_haut, (_quadrillage["hauteur"] as PackedFloat32Array)[case.y * _quadrillage["colonnes"] + case.x])
 	var centre: Vector3 = (_centre_de(mini) + _centre_de(maxi)) * 0.5
-	return {"cases": cases, "centre": centre, "largeur": (maxi.x - mini.x + 1) * PAS,
+	return {"cases": cases, "coin": (_quadrillage["boite"] as AABB).position, "sol": sol, "centre": centre, "largeur": (maxi.x - mini.x + 1) * PAS,
 			"profondeur": (maxi.y - mini.y + 1) * PAS, "hauteur": plus_haut,
 			"nom": _nom_probable(centre) if zone == "ville" else "objet"}
 
@@ -615,6 +732,19 @@ func _ecrire(nom: String, objets: Array[Dictionary], passages: Array[Dictionary]
 			_lignes.append("- %s : %.0f %%" % [poule["nom"], poule["part"] * 100.0])
 
 
+func _ecrire_les_etages(nom: String, etages: Array[Dictionary]) -> void:
+	if (NIVEAUX[nom] as Array).is_empty():
+		return
+	_lignes.append("")
+	_lignes.append("### Les autres niveaux : %d objets sans collision" % etages.size())
+	_lignes.append("")
+	_lignes.append("| n° | Niveau | Position (x, sol, z) | Largeur × profondeur (m) | Hauteur (m) |")
+	_lignes.append("|---|---|---|---|---|")
+	for objet: Dictionary in etages:
+		_lignes.append("| %d | %s | (%.1f, %.1f, %.1f) | %.2f × %.2f | %.2f |" % [objet["numero"], objet["niveau"],
+				objet["centre"].x, objet["sol"], objet["centre"].z, objet["largeur"], objet["profondeur"], objet["hauteur"]])
+
+
 # Écrit une scène avec une boîte solide par objet sans collision. Chaque objet
 # est découpé en bandes (une par rangée de carrés), puis les bandes pareilles
 # qui se suivent sont réunies : les boîtes suivent la forme de l'objet.
@@ -645,10 +775,11 @@ func _generer_les_boites(objets: Array[Dictionary], scene: String) -> void:
 			while i + 1 < bandes.size() and bandes[i + 1].x == bande.x and bandes[i + 1].y == bande.y and bandes[i + 1].z == fin_z + 1:
 				i += 1
 				fin_z += 1
-			var coin_a: Vector3 = _centre_de(Vector2i(bande.x, bande.z)) - Vector3(PAS, 0.0, PAS) * 0.5
-			var coin_b: Vector3 = _centre_de(Vector2i(bande.y, fin_z)) + Vector3(PAS, 0.0, PAS) * 0.5
+			# Chaque étage a son quadrillage, qui commence à son propre coin.
+			var coin_a: Vector3 = objet["coin"] + Vector3(bande.x, 0.0, bande.z) * PAS
+			var coin_b: Vector3 = objet["coin"] + Vector3(bande.y + 1, 0.0, fin_z + 1) * PAS
 			var hauteur: float = clampf(objet["hauteur"], 0.6, 2.0)
-			boites.append({"centre": Vector3((coin_a.x + coin_b.x) * 0.5, hauteur * 0.5, (coin_a.z + coin_b.z) * 0.5),
+			boites.append({"centre": Vector3((coin_a.x + coin_b.x) * 0.5, objet["sol"] + hauteur * 0.5, (coin_a.z + coin_b.z) * 0.5),
 					"taille": Vector3(coin_b.x - coin_a.x, hauteur, coin_b.z - coin_a.z), "objet": objet,
 					"bas": objet["hauteur"] < HAUTEUR_MINIMUM_D_UNE_BOITE})
 			i += 1
