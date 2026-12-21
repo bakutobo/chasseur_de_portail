@@ -106,12 +106,25 @@ func changer_zone(chemin_scene: String) -> void:
 	_changer_zone_maintenant.call_deferred(chemin_scene)
 
 
+## Commence à lire le fichier d'une zone en arrière-plan (sur un autre fil
+## du processeur), pour qu'il soit prêt quand on y entrera : le jeu ne se
+## fige pas pendant la lecture. Par exemple dès que le portail de sortie
+## apparaît.
+func precharger(chemin_scene: String) -> void:
+	if ResourceLoader.load_threaded_get_status(chemin_scene) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(chemin_scene)
+
+
 func _changer_zone_maintenant(chemin_scene: String) -> void:
 	if _conteneur_zone == null:
 		push_error("Partie.demarrer() doit être appelée avant de changer de zone.")
 		return
 
-	var scene: PackedScene = load(chemin_scene)
+	var scene: PackedScene = null
+	if ResourceLoader.load_threaded_get_status(chemin_scene) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		scene = ResourceLoader.load_threaded_get(chemin_scene) as PackedScene   # préchargée
+	else:
+		scene = load(chemin_scene)
 	if scene == null:
 		push_error("Zone introuvable : " + chemin_scene)
 		return

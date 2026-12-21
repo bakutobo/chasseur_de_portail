@@ -17,6 +17,11 @@ const COUCHE: int = 1 << 10
 const NOMS_IGNORES: Array[String] = ["Lointain", "Eau", "Tissu"]
 
 static var _ecoute: bool = false
+# La forme déjà calculée de chaque maillage du décor. Calculer les formes de
+# toute la ville prenait près d'une seconde, à CHAQUE retour en ville : on ne
+# le fait qu'une fois par partie. (Garder le maillage ici le garde aussi en
+# mémoire : au retour, Godot redonne le même, et sa forme est déjà prête.)
+static var _formes: Dictionary = {}
 
 
 ## Prépare le sol des pieds à chaque changement de zone (à appeler une fois).
@@ -44,8 +49,14 @@ static func preparer(zone: Node) -> void:
 		if maillage.mesh == null or NOMS_IGNORES.any(func(nom: String) -> bool: return String(maillage.name).contains(nom)):
 			continue
 		var forme: CollisionShape3D = CollisionShape3D.new()
-		forme.shape = maillage.mesh.create_trimesh_shape()
+		forme.shape = _forme_de(maillage.mesh)
 		sol.add_child(forme)
 		forme.transform = (zone as Node3D).global_transform.affine_inverse() * maillage.global_transform \
 				if zone is Node3D else maillage.global_transform
 	zone.add_child(sol)
+
+
+static func _forme_de(maillage: Mesh) -> Shape3D:
+	if not _formes.has(maillage):
+		_formes[maillage] = maillage.create_trimesh_shape()
+	return _formes[maillage]

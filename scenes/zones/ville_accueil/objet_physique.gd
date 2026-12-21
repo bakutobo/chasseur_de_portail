@@ -39,6 +39,10 @@ var sorte: String = "pot"
 var _morceaux: Array[MeshInstance3D] = []
 # La forme de chaque morceau, calculée au chargement (la calculer au moment du
 # coup figeait le jeu près d'une demi-seconde).
+# Sans « simplifier » (2e argument de `create_convex_shape` à faux) : la
+# simplification coûtait 6 secondes pour les 95 objets de la ville, à chaque
+# arrivée en ville (le gros freeze au retour du château). Ces petits objets
+# ont peu de sommets : la forme exacte coûte 0,02 s en tout.
 var _formes_des_morceaux: Array[Shape3D] = []
 # La poussière : une seule matière, partagée et préparée au chargement.
 static var _poussiere: Array = []
@@ -68,7 +72,7 @@ static func depuis(modele: Node3D) -> ObjetPhysique:
 		if enfant is MeshInstance3D and String(enfant.name).contains("_morceau_"):
 			objet._morceaux.append(enfant)
 	var forme: CollisionShape3D = CollisionShape3D.new()
-	forme.shape = dessin.mesh.create_convex_shape(true, true)
+	forme.shape = dessin.mesh.create_convex_shape(true, false)
 	objet.add_child(forme)
 	var copie: MeshInstance3D = MeshInstance3D.new()
 	copie.name = "Dessin"
@@ -78,7 +82,7 @@ static func depuis(modele: Node3D) -> ObjetPhysique:
 		morceau.get_parent().remove_child(morceau)
 		morceau.visible = false
 		objet.add_child(morceau)
-		objet._formes_des_morceaux.append(morceau.mesh.create_convex_shape(true, true))
+		objet._formes_des_morceaux.append(morceau.mesh.create_convex_shape(true, false))
 	var evite: NavigationObstacle3D = NavigationObstacle3D.new()
 	evite.radius = dessin.get_aabb().size.length() * 0.35
 	evite.avoidance_enabled = true
