@@ -126,6 +126,8 @@ const GROSSISSEMENT_BOUCLIER: float = 0.8
 
 ## Multiplie la marche et le sprint (statistique Vitesse, monture : plus tard).
 @export var multiplicateur_vitesse: float = 1.0
+## Multiplie les dégâts reçus (le Rempart du Fruit du Serment les réduit de moitié).
+var multiplicateur_degats_recus: float = 1.0
 ## Multiplie la longueur de l'esquive (le Fruit du Seuil la rallonge).
 var multiplicateur_esquive: float = 1.0
 ## Distance entre la caméra et le héros.
@@ -462,6 +464,8 @@ func recevoir_coup(coup: Coup) -> bool:
 		_animation.jouer_choc_sur_le_bouclier()
 		return false
 
+	if multiplicateur_degats_recus != 1.0:
+		coup.degats = maxi(1, roundi(coup.degats * multiplicateur_degats_recus))
 	est_intouchable = true
 	_temps_intouchable = DUREE_INTOUCHABLE_BLESSE
 	_temps_blesse = DUREE_INTOUCHABLE_BLESSE

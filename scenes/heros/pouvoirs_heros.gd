@@ -10,10 +10,12 @@ class_name PouvoirsHeros
 ##   - un ULTIME (touche V, manette gâchette droite), quand la jauge est pleine.
 ##     La jauge se remplit en frappant et en parant.
 ##
-## Les trois fruits (inventés pour ce jeu) :
+## Les cinq fruits (inventés pour ce jeu) :
 ##   - Fruit du Seuil (bleu) : Pas de faille, Passage, Ancre, Effondrement ;
 ##   - Fruit d'Écho (or) : Réplique, Résonance, Double, Glas ;
-##   - Fruit de Ronce (cramoisi) : Saignée, Cercle de ronces, Fouet, Forêt de sang.
+##   - Fruit de Ronce (cramoisi) : Saignée, Cercle de ronces, Fouet, Forêt de sang ;
+##   - Fruit de Braise (orange brûlé) : Embrasement, Lame ardente, Ruée, Brasier ;
+##   - Fruit du Serment (argent pâle) : Riposte, Rempart, Charge, Jugement.
 ## Ce que fait chacun est expliqué en haut de son script, dans `pouvoirs/`.
 ##
 ## Ce script-ci ne fait que le commun : lire les touches, compter les
@@ -21,7 +23,7 @@ class_name PouvoirsHeros
 ## le script du fruit (voir `pouvoirs/pouvoir_fruit.gd`).
 ##
 ## Pour ajouter un fruit : une fiche dans FRUITS, un script dans `pouvoirs/`
-## (copier un des trois), une ligne dans SCRIPTS, et un modèle dans
+## (copier un des autres), une ligne dans SCRIPTS, et un modèle dans
 ## `assets/modeles/objets/`.
 
 ## La carte d'identité de chaque fruit. `recharge` : secondes entre deux usages
@@ -36,11 +38,19 @@ const FRUITS: Dictionary = {
 	"ronce": {"nom": "Fruit de Ronce", "couleur": Color("c4283f"),
 			"passif": "Saignée", "pouvoir": "Cercle de ronces", "competence": "Fouet",
 			"ultime": "Forêt de sang", "recharge": 9.0, "recharge_competence": 7.0},
+	"braise": {"nom": "Fruit de Braise", "couleur": Color("e8622a"),
+			"passif": "Embrasement", "pouvoir": "Lame ardente", "competence": "Ruée",
+			"ultime": "Brasier", "recharge": 16.0, "recharge_competence": 7.0},
+	"serment": {"nom": "Fruit du Serment", "couleur": Color("c9d6e6"),
+			"passif": "Riposte", "pouvoir": "Rempart", "competence": "Charge",
+			"ultime": "Jugement", "recharge": 15.0, "recharge_competence": 8.0},
 }
 const SCRIPTS: Dictionary = {
 	"seuil": preload("res://scenes/heros/pouvoirs/fruit_seuil.gd"),
 	"echo": preload("res://scenes/heros/pouvoirs/fruit_echo.gd"),
 	"ronce": preload("res://scenes/heros/pouvoirs/fruit_ronce.gd"),
+	"braise": preload("res://scenes/heros/pouvoirs/fruit_braise.gd"),
+	"serment": preload("res://scenes/heros/pouvoirs/fruit_serment.gd"),
 }
 
 ## Les emplacements de la barre de compétences (voir `ui/barre_competences/`).
@@ -70,7 +80,7 @@ const AXE_ULTIME: JoyAxis = JOY_AXIS_TRIGGER_RIGHT
 ## La lueur qui entoure le héros quand un pouvoir est chargé.
 const FORCE_LUEUR: float = 1.6
 
-## Le fruit mangé : "seuil", "echo", "ronce", ou "" (aucun).
+## Le fruit mangé : une des clés de FRUITS, ou "" (aucun).
 var fruit: String = ""
 ## De 0 à JAUGE_MAX. Pleine, l'ultime est prêt.
 var jauge: float = 0.0
@@ -96,6 +106,7 @@ func _ready() -> void:
 	Evenements.contre_reussi.connect(_on_contre_reussi)
 	Evenements.ennemi_tue.connect(_on_ennemi_tue)
 	Evenements.boss_vaincu.connect(_on_boss_vaincu)
+	Evenements.heros_mort.connect(_on_heros_mort)
 	_heros.esquive_commencee.connect(_on_esquive_commencee)
 	# Une lueur accrochée au héros : elle s'allume quand un pouvoir est chargé.
 	_lueur = OmniLight3D.new()
@@ -234,9 +245,17 @@ func _on_coup_porte(coup: Coup, cible: Node3D) -> void:
 	_effet._quand_le_heros_frappe(coup, ennemi)
 
 
-func _on_contre_reussi(_attaquant: Node3D) -> void:
-	if _effet != null and ultime_debloque():
+func _on_contre_reussi(attaquant: Node3D) -> void:
+	if _effet == null:
+		return
+	if ultime_debloque():
 		remplir_la_jauge(JAUGE_PAR_CONTRE)
+	_effet._quand_le_heros_pare(attaquant)
+
+
+func _on_heros_mort() -> void:
+	if _effet != null:
+		_effet._quand_le_heros_tombe()
 
 
 func _on_esquive_commencee() -> void:

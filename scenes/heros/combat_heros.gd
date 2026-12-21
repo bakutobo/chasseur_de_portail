@@ -152,13 +152,18 @@ var est_en_garde: bool:
 ## un contre. Quand le joueur relâche, le bouclier retourne dans le dos.
 var leve_le_bouclier: bool:
 	get:
-		return not est_en_attaque and Input.is_action_pressed("contrer")
+		return bouclier_impose or (not est_en_attaque and Input.is_action_pressed("contrer"))
+## Vrai pendant la Charge du Fruit du Serment : le bouclier est levé sans que
+## le joueur ait à garder le bouton enfoncé.
+var bouclier_impose: bool = false
 ## Le numéro du coup en cours dans le combo : 1, 2 ou 3 (0 = pas encore de combo).
 ## L'animation s'en sert pour choisir le bon geste.
 var numero_coup: int = 0
 ## Le prochain geste fait ce multiple de ses dégâts (2 = double), puis on
-## revient à 1. Le Passage du Fruit du Seuil s'en sert.
+## revient à 1. Le Passage du Fruit du Seuil et la Riposte du Serment s'en servent.
 var bonus_prochain_geste: float = 1.0
+## Tous les coups font ce multiple de leurs dégâts (la Lame ardente du Fruit de Braise).
+var multiplicateur_degats: float = 1.0
 
 var _armes: Array[Arme] = []
 var _numero_arme: int = 0
@@ -484,7 +489,7 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 		return
 
 	# 1. Les dégâts, dans l'ordre du cahier des charges.
-	var degats: float = (arme.degats + force - 1) * multiplicateur * _bonus_du_geste
+	var degats: float = (arme.degats + force - 1) * multiplicateur * _bonus_du_geste * multiplicateur_degats
 	if arme.nom == NOM_DE_L_EPEE:
 		degats *= Partie.bonus_de_l_epee()   # les paliers achetés chez l'armurier
 	if arme.multiplicateur_dos > 1.0 and _est_dans_le_dos(ennemi):
