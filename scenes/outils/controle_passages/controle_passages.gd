@@ -43,6 +43,7 @@ func _ready() -> void:
 	await get_tree().create_timer(ATTENTE_DE_LA_CARTE).timeout
 	_controler_les_places()
 	_controler_les_chemins()
+	_controler_les_cotes_de_l_estrade()
 	print("[passages] %s" % ("tout est libre" if _problemes == 0 else "%d PROBLÈMES" % _problemes))
 	get_tree().quit()
 
@@ -113,6 +114,23 @@ func _controler_les_chemins() -> void:
 	for salle: Dictionary in _chateau.SALLES:
 		for fiche: Dictionary in salle["apparitions"]:
 			_controler_un_chemin("%s, créature %s" % [salle["nom"], _arrivee(fiche)], _arrivee(fiche), _sol_du_seuil(salle))
+
+
+# Les marches du trône se montent par devant : par le côté, le bord est trop
+# haut, et une créature qui voudrait y passer resterait bloquée.
+func _controler_les_cotes_de_l_estrade() -> void:
+	var carte: RID = (_chateau.get_node("Navigation") as NavigationRegion3D).get_navigation_map()
+	for cote: float in [-1.0, 1.0]:
+		for z: float in [-174.4, -174.7, -175.0, -175.3]:
+			var chemin: PackedVector3Array = NavigationServer3D.map_get_path(carte,
+					Vector3(cote * 6.0, 0.0, z), Vector3(0.0, 1.2, -178.0), true)
+			for i: int in range(1, chemin.size()):
+				var a: Vector3 = chemin[i - 1]
+				var b: Vector3 = chemin[i]
+				if absf(a.x) > 5.0 and absf(b.x) < 5.0:
+					var part: float = (absf(a.x) - 5.0) / (absf(a.x) - absf(b.x))
+					if lerpf(a.z, b.z, part) < -174.3:
+						_probleme("on monte sur l'estrade par le côté, depuis x %.0f, z %.1f" % [cote * 6.0, z])
 
 
 func _sol_du_seuil(salle: Dictionary) -> Vector3:
