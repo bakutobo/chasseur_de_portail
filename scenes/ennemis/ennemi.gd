@@ -92,6 +92,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Arrêt sur image d'un coup (voir `GelDeCoup`) : elle ne fait plus rien.
+	if GelDeCoup.est_fige(self):
+		return
 	_temps_etourdi = maxf(0.0, _temps_etourdi - delta)
 	_temps_depuis_le_dernier_coup += delta
 	if _temps_depuis_le_dernier_coup >= DELAI_AVANT_RETOUR_DE_L_EQUILIBRE:

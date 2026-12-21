@@ -29,6 +29,11 @@ class_name Creature
 ## créature légère (ou moyenne, au deuxième coup) voit son attaque coupée.
 ## Voir `coups_pour_l_interrompre`.
 ##
+## CHACUNE SON TOUR. Avant de préparer un coup, elle prend un jeton (voir
+## `JetonsDAttaque`) : une seule créature à la fois prépare un coup au corps à
+## corps contre le héros, et un seul tireur. Les autres attendent juste hors
+## de leur portée, face au héros.
+##
 ## Chaque créature a sa scène et un petit script qui commence par
 ## `extends Creature`. Elle règle ses chiffres dans l'inspecteur (PV, dégâts,
 ## vitesse...) et peut réécrire trois fonctions : `_frapper`,
@@ -76,6 +81,19 @@ const FORCE_ECART: float = 4.0
 ## Sous cette vitesse, elle joue l'animation de repos.
 const VITESSE_MINIMALE: float = 0.3
 
+## Chacune son tour (voir `JetonsDAttaque`). Sans jeton, elle attend juste
+## hors de sa portée, à `portee_attaque` + MARGE_D_ATTENTE, à un pas près
+## (ECART_D_ATTENTE). Elle demande un jeton dès qu'elle est à moins de cette
+## distance d'attente + MARGE_D_ENGAGEMENT. Trop près, elle recule à cette
+## part de sa vitesse.
+const MARGE_D_ATTENTE: float = 1.2
+const ECART_D_ATTENTE: float = 0.4
+const MARGE_D_ENGAGEMENT: float = 2.0
+const PART_VITESSE_RECUL: float = 0.55
+## Elle rend son jeton si elle n'a pas réussi à attaquer en ce temps (sa cible
+## s'est enfuie, un mur la gêne...).
+const DUREE_MAX_D_UN_JETON: float = 3.0
+
 ## Ce qui se voit.
 const FONDU_ANIMATION: float = 0.12
 const DUREE_FLASH: float = 0.12
@@ -93,6 +111,8 @@ const FORCE_D_UN_COUP_NORMAL: float = 4.0
 const VITESSE_REDRESSEMENT: float = 5.0
 ## Même une créature qui ne recule jamais (un boss) penche un peu.
 const PART_PENCHE_SANS_RECUL: float = 0.25
+## Figée par un coup (voir `GelDeCoup`), elle tremble un peu sur place.
+const TREMBLEMENT_GEL: float = 0.035
 const COULEUR_FLASH: Color = Color(1.0, 1.0, 1.0, 0.85)
 const COULEUR_ALERTE: Color = Color("ff3020")
 const OPACITE_ALERTE: float = 0.55
@@ -177,6 +197,9 @@ var _temps_avant_chemin: float = 0.0  # Avant de redemander son chemin.
 var _pause_attaque: float = 0.0       # Avant de pouvoir préparer un nouveau coup.
 var _a_frappe: bool = false           # Le coup de cette attaque est-il déjà parti ?
 var _coups_pendant_preparation: int = 0  # Les coups reçus pendant qu'elle prévient.
+var _attend_son_tour: bool = false    # Prête à frapper, mais une autre a le jeton.
+var _temps_d_attente: float = 0.0     # Depuis combien de temps elle attend son tour.
+var _temps_avec_jeton: float = 0.0    # Depuis combien de temps elle a son jeton.
 var _temps_flash: float = 0.0
 # Pour trouver la pointe de son arme (l'éclat qui prévient d'un coup).
 var _garde_de_lame: GardeDeLame = null
@@ -192,6 +215,7 @@ var _taille: float = 1.0
 var _voile: StandardMaterial3D = null
 # Marcher, trotter, courir avec les bons gestes (voir `deplacement_anime.gd`).
 var _deplacement: DeplacementAnime = null
+var _position_du_modele: Vector3 = Vector3.ZERO   # Où est son modèle quand elle ne tremble pas.
 
 @onready var _modele: Node3D = $Modele
 var _squelette: Skeleton3D
@@ -204,6 +228,7 @@ var _encaisse: EncaisserCoup
 
 func _ready() -> void:
 	super()  # Fait d'abord le `_ready` d'Ennemi (remplit les points de vie).
+	_position_du_modele = _modele.position
 	_voile = StandardMaterial3D.new()
 	_voile.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_voile.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -226,11 +251,19 @@ func _ready() -> void:
 	if _tombe_en_corps_inerte():
 		_corps_inerte = CorpsInerte.preparer(squelette)
 	_jouer(&"repos")
+	# Si elle disparaît (fin de zone, fin de mesure...), son jeton est rendu.
+	tree_exiting.connect(_rendre_son_jeton)
 
 
 func _process(delta: float) -> void:
 	_temps_flash = maxf(0.0, _temps_flash - delta)
 	_voile.albedo_color = _couleur_du_voile()
+	# Figée par un coup : elle tremble un peu, comme sous le choc.
+	if GelDeCoup.est_fige(self):
+		_modele.position = _position_du_modele + Vector3(randf_range(-1.0, 1.0), 0.0,
+				randf_range(-1.0, 1.0)) * TREMBLEMENT_GEL
+	else:
+		_modele.position = _position_du_modele
 	# Elle se redresse peu à peu après un coup.
 	_angle_penche *= exp(-VITESSE_REDRESSEMENT * delta)
 	if etat != Etat.MORTE:
@@ -325,6 +358,11 @@ func _agir(delta: float) -> void:
 func _changer_etat(nouvel_etat: Etat) -> void:
 	etat = nouvel_etat
 	_temps_etat = 0.0
+	# Son attaque est finie ou coupée, elle est sonnée, ou morte : elle rend
+	# son jeton (voir `JetonsDAttaque`). Elle le prend pendant la poursuite :
+	# on ne revient jamais à la poursuite en le gardant.
+	if etat != Etat.PREPARATION and etat != Etat.ATTAQUE:
+		JetonsDAttaque.rendre(self)
 	_alerte.visible = false   # Plus de « ! » : c'est l'éclat sur l'arme qui prévient.
 	_a_brille = false
 	match etat:
@@ -369,10 +407,26 @@ func _agir_en_poursuite(delta: float) -> void:
 	var vers_cible: Vector3 = _a_plat(cible.global_position - global_position)
 	var distance: float = vers_cible.length()
 
-	if distance <= portee_attaque * PART_PORTEE_POUR_PREPARER and _pause_attaque <= 0.0:
-		_tourner_vers(vers_cible, 1.0)  # Elle fait face d'un coup, puis ne tourne plus.
-		_changer_etat(Etat.PREPARATION)
-		return
+	# Chacune son tour (voir `JetonsDAttaque`) : prête à frapper, elle demande
+	# un jeton dès qu'elle arrive près de sa cible. Sans jeton, elle attend à
+	# bonne distance (voir `_vitesse_de_poursuite`).
+	var a_son_tour: bool = JetonsDAttaque.porte_un_jeton(self)
+	var est_prete: bool = _pause_attaque <= 0.0
+	if est_prete and not a_son_tour and distance <= _distance_d_attente() + MARGE_D_ENGAGEMENT:
+		a_son_tour = JetonsDAttaque.prendre(self, cible, _sorte_d_attaque(), _temps_d_attente, _est_vue())
+		_temps_avec_jeton = 0.0
+		_temps_d_attente = 0.0 if a_son_tour else _temps_d_attente + delta
+	_attend_son_tour = est_prete and not a_son_tour
+	if a_son_tour:
+		# Elle ne garde pas son jeton si elle n'arrive pas à rejoindre sa cible.
+		_temps_avec_jeton += delta
+		if _temps_avec_jeton > DUREE_MAX_D_UN_JETON:
+			JetonsDAttaque.rendre(self)
+			a_son_tour = false
+		elif distance <= portee_attaque * PART_PORTEE_POUR_PREPARER:
+			_tourner_vers(vers_cible, 1.0)  # Elle fait face d'un coup, puis ne tourne plus.
+			_changer_etat(Etat.PREPARATION)
+			return
 
 	_temps_avant_chemin -= delta
 	vitesse_voulue = _vitesse_de_poursuite(vers_cible, distance)
@@ -434,10 +488,24 @@ func _frapper() -> void:
 
 ## La vitesse qu'elle veut avoir pendant la poursuite. Par défaut : elle suit
 ## son chemin vers la cible, et s'arrête quand elle est assez près.
-func _vitesse_de_poursuite(_vers_cible: Vector3, distance: float) -> Vector3:
+## Ce n'est pas son tour (`_attend_son_tour`) : elle reste juste hors de sa
+## portée, face à sa cible, et recule si la cible s'approche.
+func _vitesse_de_poursuite(vers_cible: Vector3, distance: float) -> Vector3:
+	if _attend_son_tour:
+		var distance_voulue: float = _distance_d_attente()
+		if distance < distance_voulue - ECART_D_ATTENTE:
+			return -vers_cible.normalized() * vitesse * PART_VITESSE_RECUL
+		if distance <= distance_voulue + ECART_D_ATTENTE:
+			return Vector3.ZERO
 	if distance <= portee_attaque * PART_PORTEE_POUR_S_ARRETER:
 		return Vector3.ZERO
 	return _direction_vers(cible.global_position) * vitesse
+
+
+## La sorte de jeton qu'elle prend pour attaquer (voir `JetonsDAttaque`).
+## Le Mage, qui tire de loin, prend un jeton DISTANCE.
+func _sorte_d_attaque() -> JetonsDAttaque.Sorte:
+	return JetonsDAttaque.Sorte.CORPS_A_CORPS
 
 
 ## Appelé à chaque image pendant l'état ATTAQUE (le bond du Rôdeur, par exemple).
@@ -545,6 +613,22 @@ func _retrecir_le_corps(taille: float, centre: Vector3, departs: Dictionary) -> 
 
 
 # --- Outils pour les créatures ---------------------------------------------
+
+## Là où elle attend son tour : juste hors de sa portée.
+func _distance_d_attente() -> float:
+	return portee_attaque + MARGE_D_ATTENTE
+
+
+## Vrai si la caméra du joueur la voit (sinon, elle attend plus longtemps
+## son tour : on n'est presque jamais frappé par ce qu'on ne voit pas).
+func _est_vue() -> bool:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	return camera == null or camera.is_position_in_frustum(global_position + Vector3.UP)
+
+
+func _rendre_son_jeton() -> void:
+	JetonsDAttaque.rendre(self)
+
 
 ## Envoie la fiche du coup à chaque cible de la liste.
 func _blesser(cibles: Array[Node3D], multiplicateur: float = 1.0) -> void:

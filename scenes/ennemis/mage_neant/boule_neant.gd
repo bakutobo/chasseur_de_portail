@@ -129,7 +129,7 @@ func _on_body_entered(corps: Node3D) -> void:
 		coup.etourdissement = ETOURDISSEMENT_RENVOI
 		coup.est_contre = true
 		corps.recevoir_coup(coup)
-		Rythme.figer(ARRET_IMAGE_RENVOI)
+		GelDeCoup.figer([corps], ARRET_IMAGE_RENVOI)
 		Evenements.coup_porte.emit(coup, corps)  # Chiffre de dégâts, compteur de coups.
 		_eclater()
 		return

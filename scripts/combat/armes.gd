@@ -55,7 +55,7 @@ static func _creer_poings() -> Arme:
 			"nom": "Uppercut", "animation": &"Punch_Cross", "est_un_uppercut": true,
 			"duree": 0.7, "debut_frappe": 0.24, "fin_frappe": 0.44, "moment_touche": 0.32,
 			"multiplicateur_degats": 1.8, "force_recul": 6.0,
-			"etourdissement": 0.4, "arret_image": 0.07,
+			"etourdissement": 0.4, "arret_image": 0.1,
 			"pas": 0.6, "rotation_du_corps": 48.0, "flexion": 0.2,
 		}),
 	]
@@ -88,7 +88,7 @@ static func _creer_katana() -> Arme:
 			"nom": "Coup final", "animation": &"Sword_Attack",
 			"duree": 0.8, "debut_frappe": 0.36, "fin_frappe": 0.58, "moment_touche": 0.46,
 			"multiplicateur_degats": 1.8, "force_recul": 7.0,
-			"etourdissement": 0.5, "arret_image": 0.09,
+			"etourdissement": 0.5, "arret_image": 0.12,
 		}),
 	]
 	return arme

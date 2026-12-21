@@ -265,6 +265,11 @@ func _physics_process(delta: float) -> void:
 	if est_en_cinematique:
 		_mettre_a_jour_camera()
 		return
+	# Arrêt sur image d'un coup (voir `GelDeCoup`) : il ne bouge plus, ses
+	# chronos s'arrêtent, mais la caméra suit toujours la souris.
+	if GelDeCoup.est_fige(self):
+		_mettre_a_jour_camera()
+		return
 	_mettre_a_jour_chronos(delta)
 	_tourner_camera_manette(delta)
 	_suivre_la_cible(delta)

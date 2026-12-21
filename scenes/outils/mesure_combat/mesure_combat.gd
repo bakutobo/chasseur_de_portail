@@ -66,6 +66,9 @@ var _attaques_heros_coupees: int = 0
 var _gel_reel: float = 0.0
 var _gels: int = 0
 var _etait_fige: bool = false
+var _gel_local_reel: float = 0.0
+var _gels_locaux: int = 0
+var _heros_etait_fige: bool = false
 var _instant: int = 0
 
 
@@ -122,6 +125,8 @@ func _ready() -> void:
 	_titre("Arrêts sur image")
 	_ligne("- Le jeu entier figé (`Engine.time_scale = 0`) : %d fois, %.0f ms en moyenne." % [
 			_gels, 1000.0 * _gel_reel / maxf(1.0, _gels)])
+	_ligne("- Le héros figé avec la créature touchée, le reste du jeu continue (`GelDeCoup`) : %d fois, %.0f ms en moyenne." % [
+			_gels_locaux, 1000.0 * _gel_local_reel / maxf(1.0, _gels_locaux)])
 
 	_ecrire_le_rapport()
 	get_tree().quit()
@@ -137,6 +142,13 @@ func _process(_delta: float) -> void:
 	if fige and not _etait_fige:
 		_gels += 1
 	_etait_fige = fige
+	# Les gels du héros seul (voir `GelDeCoup`) : le reste du jeu continue.
+	var heros_fige: bool = _heros != null and GelDeCoup.est_fige(_heros)
+	if heros_fige and _heros_etait_fige:
+		_gel_local_reel += (maintenant - _instant) / 1000000.0
+	if heros_fige and not _heros_etait_fige:
+		_gels_locaux += 1
+	_heros_etait_fige = heros_fige
 	_instant = maintenant
 
 

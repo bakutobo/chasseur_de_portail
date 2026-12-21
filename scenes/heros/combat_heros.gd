@@ -104,10 +104,17 @@ const DEGATS_ONDE_DE_LAME: float = 1.2
 const RECUL_ONDE_DE_LAME: float = 16.0
 
 ## Effets de rythme (« Les effets de rythme »).
+## Seuls le héros et la créature touchée se figent (voir `GelDeCoup`) : le
+## reste du jeu continue. Plus le coup est fort, plus le gel est long.
 const ARRET_IMAGE_NORMAL: float = 0.05
-const ARRET_IMAGE_CRITIQUE: float = 0.09
+const ARRET_IMAGE_CRITIQUE: float = 0.12
 const ARRET_IMAGE_MORT_EN_PLUS: float = 0.035
 const PAS_D_ARRET_IMAGE: float = -1.0
+## Quand le héros est touché, lui et celui qui frappe se figent aussi un
+## instant : on sent le coup reçu, et on voit qui l'a donné.
+const ARRET_IMAGE_BLESSE: float = 0.06
+const ARRET_IMAGE_BLESSE_LOURD: float = 0.1
+const DEGATS_D_UN_COUP_LOURD: int = 25
 const SECOUSSE_COUP: float = 0.25
 const SECOUSSE_CRITIQUE: float = 0.5
 const SECOUSSE_MORT_EN_PLUS: float = 0.15
@@ -178,6 +185,7 @@ var _bonus_du_geste: float = 1.0
 func _ready() -> void:
 	_armes = Armes.creer_toutes()
 	arme = _armes[0]
+	Evenements.heros_blesse.connect(_on_heros_blesse)
 	# On annonce l'arme de départ une fois que tout le jeu est prêt à écouter.
 	equiper.call_deferred(0)
 
@@ -205,6 +213,10 @@ func _input(evenement: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Pendant l'arrêt sur image d'un coup, le geste s'arrête. Un clic donné
+	# pendant ce temps reste en mémoire (voir `_input`).
+	if GelDeCoup.est_fige(owner):
+		return
 	_mettre_a_jour_chronos(delta)
 	if _veut_attaquer():
 		_essayer_attaquer()
@@ -515,7 +527,7 @@ func _frapper(cible: Node3D, multiplicateur: float, direction: Vector3, force_re
 		var arret: float = maxf(ARRET_IMAGE_CRITIQUE, arret_image) if est_critique else arret_image
 		if est_achevee:
 			arret += ARRET_IMAGE_MORT_EN_PLUS
-		Rythme.figer(arret)
+		GelDeCoup.figer([owner, ennemi], arret)
 
 	Evenements.coup_porte.emit(fiche, ennemi)
 
@@ -558,6 +570,16 @@ func _essayer_contrer() -> void:
 		return
 	_temps_garde = DUREE_GARDE
 	_recharge_garde = RECHARGE_GARDE
+
+
+# Le héros vient d'être touché : lui et celui qui l'a frappé se figent un instant.
+func _on_heros_blesse(coup: Coup) -> void:
+	var duree: float = ARRET_IMAGE_BLESSE_LOURD if coup.degats >= DEGATS_D_UN_COUP_LOURD \
+			else ARRET_IMAGE_BLESSE
+	var figes: Array = [owner]
+	if coup.attaquant is Ennemi:
+		figes.append(coup.attaquant)
+	GelDeCoup.figer(figes, duree)
 
 
 # --- Petits outils ---------------------------------------------------------
