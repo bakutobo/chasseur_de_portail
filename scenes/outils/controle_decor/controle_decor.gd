@@ -26,16 +26,24 @@ extends Node3D
 ##         godot --headless --path . res://scenes/outils/controle_decor/controle_decor.tscn
 ##     Après `--` :
 ##         --zone=ville     seulement la ville (ou --zone=chateau)
-##         --generer        écrit aussi `scenes/zones/ville_accueil/decor_solide.tscn` :
-##                          une boîte solide pour chaque objet sans collision de la ville
+##         --generer        écrit aussi le `decor_solide.tscn` de chaque zone contrôlée
+##                          (à côté de sa scène) : une boîte pour chaque objet sans collision
 ## Le rapport va dans `captures/controles/decor_<date>.md`.
+##
+## LIMITE : on ne regarde que le rez-de-chaussée (le sol à 0). Au château, la
+## galerie de l'étage et la crypte ne sont pas contrôlées, ni ce qui est sous un
+## balcon ou un plafond solide.
 
 const ZONES: Dictionary = {
 	"ville": "res://scenes/zones/ville_accueil/ville_accueil.tscn",
 	"chateau": "res://scenes/zones/chateau/chateau.tscn",
 }
 const DOSSIER_DU_RAPPORT: String = "res://captures/controles/"
-const SCENE_GENEREE: String = "res://scenes/zones/ville_accueil/decor_solide.tscn"
+## Les boîtes générées de chaque zone.
+const SCENES_GENEREES: Dictionary = {
+	"ville": "res://scenes/zones/ville_accueil/decor_solide.tscn",
+	"chateau": "res://scenes/zones/chateau/decor_solide.tscn",
+}
 
 ## La taille d'un carré du quadrillage (en mètres).
 const PAS: float = 0.15
@@ -71,6 +79,9 @@ const COUCHE_DU_MONDE: int = 1
 const CLASSES_IGNOREES: Array[StringName] = [&"Habitant", &"Cheval", &"Poule", &"Pigeons", &"OiseauxDuCiel"]
 const NOMS_IGNORES: Array[String] = ["Sol", "Paves", "Eau", "Tissus", "Portail", "Lointain", "Montagne", "Ciel",
 		"ObjetsDeLaVille"]
+## Les morceaux du décor qui bougent : une boîte fixe resterait dans le vide
+## quand ils sont partis (la grande porte du trône se referme, les tombeaux s'ouvrent).
+const NOMS_QUI_BOUGENT: Array[String] = ["PorteTrone", "Couvercle"]
 ## Des repères du décor de la ville (fichier Blender `ville_accueil.py`), pour
 ## donner un nom aux objets trouvés. Godot : x = x de Blender, z = −y de Blender.
 const OBJETS_CONNUS: Dictionary = {
@@ -105,7 +116,7 @@ func _ready() -> void:
 	for nom: String in ZONES:
 		if options.has("zone") and options["zone"] != nom:
 			continue
-		await _controler_la_zone(nom, options.has("generer") and nom == "ville")
+		await _controler_la_zone(nom, options.has("generer"))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOSSIER_DU_RAPPORT))
 	var chemin: String = DOSSIER_DU_RAPPORT + "decor_%s.md" % date
 	var fichier: FileAccess = FileAccess.open(chemin, FileAccess.WRITE)
@@ -132,7 +143,7 @@ func _controler_la_zone(nom: String, generer: bool) -> void:
 	await get_tree().physics_frame
 	var boite: AABB = _boite_de_la_zone(zone)
 	_quadriller(boite)
-	var objets: Array[Dictionary] = _objets_sans_collision()
+	var objets: Array[Dictionary] = _objets_sans_collision(nom)
 	var passages: Array[Dictionary] = _passages_dans_le_decor(zone, objets)
 	var poules: Array[Dictionary] = _poules_dans_le_decor(zone)
 	var marcheurs: Dictionary = await _regarder_marcher_les_habitants(zone)
@@ -141,7 +152,7 @@ func _controler_la_zone(nom: String, generer: bool) -> void:
 	_ecrire(nom, objets, passages, poules)
 	_ecrire_les_marcheurs(marcheurs)
 	if generer:
-		_generer_les_boites(objets)
+		_generer_les_boites(objets, SCENES_GENEREES[nom])
 	for forme: Node in formes:
 		forme.queue_free()
 	zone.queue_free()
@@ -172,7 +183,9 @@ func _poser_la_forme_dessinee(zone: Node3D) -> Array[Node]:
 func _est_ignore(noeud: Node, zone: Node) -> bool:
 	var parent: Node = noeud
 	while parent != null and parent != zone:
-		for nom: String in NOMS_IGNORES:
+		if parent is Creature:
+			return true   # les gardes figés sur leurs socles, le boss sur son trône
+		for nom: String in NOMS_IGNORES + NOMS_QUI_BOUGENT:
 			if String(parent.name).begins_with(nom):
 				return true
 		var script: Script = parent.get_script() as Script
@@ -263,7 +276,7 @@ func _solide_tout_pres(case: Vector2i) -> bool:
 
 
 # Les objets : des groupes de carrés « vus mais pas solides » qui se touchent.
-func _objets_sans_collision() -> Array[Dictionary]:
+func _objets_sans_collision(zone: String) -> Array[Dictionary]:
 	var colonnes: int = _quadrillage["colonnes"]
 	var lignes: int = _quadrillage["lignes"]
 	var deja_vu: PackedByteArray = PackedByteArray()
@@ -288,7 +301,7 @@ func _objets_sans_collision() -> Array[Dictionary]:
 						deja_vu[suivante.y * colonnes + suivante.x] = 1
 						a_voir.append(suivante)
 			if cases.size() >= CARRES_MINIMUM:
-				objets.append(_decrire_l_objet(cases))
+				objets.append(_decrire_l_objet(cases, zone))
 	objets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cases"].size() > b["cases"].size())
 	for numero: int in objets.size():
 		objets[numero]["numero"] = numero + 1
@@ -299,7 +312,7 @@ func _est_un_trou(case: Vector2i) -> bool:
 	return _valeur("vu", case) == 1 and not _solide_tout_pres(case)
 
 
-func _decrire_l_objet(cases: Array[Vector2i]) -> Dictionary:
+func _decrire_l_objet(cases: Array[Vector2i], zone: String) -> Dictionary:
 	var mini: Vector2i = cases[0]
 	var maxi: Vector2i = cases[0]
 	var plus_haut: float = 0.0
@@ -309,7 +322,8 @@ func _decrire_l_objet(cases: Array[Vector2i]) -> Dictionary:
 		plus_haut = maxf(plus_haut, (_quadrillage["hauteur"] as PackedFloat32Array)[case.y * _quadrillage["colonnes"] + case.x])
 	var centre: Vector3 = (_centre_de(mini) + _centre_de(maxi)) * 0.5
 	return {"cases": cases, "centre": centre, "largeur": (maxi.x - mini.x + 1) * PAS,
-			"profondeur": (maxi.y - mini.y + 1) * PAS, "hauteur": plus_haut, "nom": _nom_probable(centre)}
+			"profondeur": (maxi.y - mini.y + 1) * PAS, "hauteur": plus_haut,
+			"nom": _nom_probable(centre) if zone == "ville" else "objet"}
 
 
 func _nom_probable(centre: Vector3) -> String:
@@ -495,7 +509,7 @@ func _ecrire(nom: String, objets: Array[Dictionary], passages: Array[Dictionary]
 # Écrit une scène avec une boîte solide par objet sans collision. Chaque objet
 # est découpé en bandes (une par rangée de carrés), puis les bandes pareilles
 # qui se suivent sont réunies : les boîtes suivent la forme de l'objet.
-func _generer_les_boites(objets: Array[Dictionary]) -> void:
+func _generer_les_boites(objets: Array[Dictionary], scene: String) -> void:
 	var boites: Array[Dictionary] = []
 	for objet: Dictionary in objets:
 		var rangees: Dictionary = {}
@@ -552,7 +566,7 @@ func _generer_les_boites(objets: Array[Dictionary]) -> void:
 		texte.append("transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %.3f, %.3f, %.3f)" % [centre.x, centre.y, centre.z])
 		texte.append("shape = SubResource(\"Boite_%d\")" % numero)
 		texte.append("")
-	var fichier: FileAccess = FileAccess.open(SCENE_GENEREE, FileAccess.WRITE)
+	var fichier: FileAccess = FileAccess.open(scene, FileAccess.WRITE)
 	fichier.store_string("\n".join(texte))
 	fichier.close()
-	print("Boîtes écrites : %d, dans %s" % [boites.size(), SCENE_GENEREE])
+	print("Boîtes écrites : %d, dans %s" % [boites.size(), scene])
