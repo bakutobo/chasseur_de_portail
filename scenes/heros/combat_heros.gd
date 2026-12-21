@@ -47,6 +47,9 @@ const SCENE_ONDE_LAME: PackedScene = preload("res://scenes/effets/onde_lame/onde
 const NOMBRE_DE_COUPS: int = 3
 ## L'arme que l'armurier sait renforcer (voir `Partie.bonus_de_l_epee`).
 const NOM_DE_L_EPEE: String = "Epee"
+## La place des armes dans `Armes.creer_toutes()`.
+const NUMERO_EPEE: int = 1
+const NUMERO_ARC: int = 2
 ## Le combo continue si on refrappe moins de ce temps après la FIN du geste.
 const DELAI_COMBO: float = 0.5
 const MULTIPLICATEUR_ATTENTE_FINAL: float = 1.6
@@ -180,6 +183,8 @@ var _bonus_du_geste: float = 1.0
 
 # Le nœud qui porte les modèles des armes, dans les mains du héros.
 @onready var _modeles_armes: Node3D = $"../Visuel/Armes"
+# Le tir à l'arc a son propre nœud (voir `arc_heros.gd`).
+@onready var _arc: ArcHeros = $"../Arc"
 
 
 func _ready() -> void:
@@ -201,15 +206,21 @@ func _input(evenement: InputEvent) -> void:
 		_essayer_contrer()
 	elif evenement.is_action_pressed("equiper_poings"):
 		equiper(0)
-	elif evenement.is_action_pressed("equiper_dague") or evenement.is_action_pressed("equiper_katana"):
-		equiper(1)  # Touche 2 (ou 3) : l'épée.
+	elif evenement.is_action_pressed("equiper_dague"):
+		equiper(NUMERO_EPEE)  # Touche 2 : l'épée.
+	elif evenement.is_action_pressed("equiper_katana"):
+		# Touche 3 : l'arc, une fois acheté chez l'armurier.
+		if Partie.possede_l_arc:
+			equiper(NUMERO_ARC)
+		else:
+			Sons.jouer("refus")
 	elif evenement.is_action_pressed("rengainer"):
 		# Touche X : range l'épée au fourreau, ou la ressort.
 		equiper(1 if _numero_arme == 0 else 0)
 	elif evenement.is_action_pressed("equiper_arme_suivante"):
-		equiper(_numero_arme + 1)
+		_passer_a_l_arme_voisine(1)
 	elif evenement.is_action_pressed("equiper_arme_precedente"):
-		equiper(_numero_arme - 1)
+		_passer_a_l_arme_voisine(-1)
 
 
 func _physics_process(delta: float) -> void:
@@ -218,13 +229,21 @@ func _physics_process(delta: float) -> void:
 	if GelDeCoup.est_fige(owner):
 		return
 	_mettre_a_jour_chronos(delta)
-	if _veut_attaquer():
+	if _veut_attaquer() and not arme.est_a_distance:
 		_essayer_attaquer()
 	if est_en_attaque:
 		_avancer_coup(delta)
 
 
-## Prend l'arme numéro `numero` (0 = poings, 1 = dague, 2 = katana, 3 = lance).
+# Avec la manette, on fait le tour des armes. On saute l'arc s'il n'est pas acheté.
+func _passer_a_l_arme_voisine(sens: int) -> void:
+	var numero: int = posmod(_numero_arme + sens, _armes.size())
+	if numero == NUMERO_ARC and not Partie.possede_l_arc:
+		numero = posmod(numero + sens, _armes.size())
+	equiper(numero)
+
+
+## Prend l'arme numéro `numero` (0 = poings, 1 = épée, 2 = arc).
 func equiper(numero: int) -> void:
 	_numero_arme = posmod(numero, _armes.size())
 	arme = _armes[_numero_arme]
@@ -239,6 +258,7 @@ func equiper(numero: int) -> void:
 func annuler_attaque() -> void:
 	est_en_attaque = false
 	_coup = null
+	_arc.annuler()
 	_bonus_du_geste = 1.0
 	_deplacement_demande = Vector3.ZERO
 	for lame: Lame in _lames:
@@ -253,6 +273,8 @@ func facteur_vitesse() -> float:
 		return VITESSE_BOUCLIER_LEVE
 	if est_en_attaque:
 		return VITESSE_EN_ATTAQUE
+	if _arc.vise:
+		return ArcHeros.VITESSE_EN_VISANT
 	return 1.0
 
 
@@ -435,6 +457,8 @@ func _porter_coup() -> void:
 # mesure leur lame.
 func _preparer_lames() -> void:
 	_lames.clear()
+	if arme.est_a_distance:
+		return
 	for modele: Node in _modeles_armes.find_children(arme.nom, "Node3D", true, false):
 		_lames.append(Lame.creer(modele as Node3D, arme.part_du_manche, arme.rayon_lame))
 

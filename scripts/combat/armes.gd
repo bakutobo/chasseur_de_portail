@@ -17,11 +17,11 @@ const CONE: CoupArme.Forme = CoupArme.Forme.CONE
 const LIGNE: CoupArme.Forme = CoupArme.Forme.LIGNE
 
 
-## Fabrique les armes, dans l'ordre des touches 1 et 2.
+## Fabrique les armes, dans l'ordre des touches 1, 2 et 3.
 ## (La dague et la lance reviendront quand elles auront leurs propres gestes :
 ## on fait d'abord une arme vraiment réussie.)
 static func creer_toutes() -> Array[Arme]:
-	return [_creer_poings(), _creer_katana()]
+	return [_creer_poings(), _creer_katana(), _creer_arc()]
 
 
 # Les temps de chaque coup (`duree`, `debut_frappe`, `fin_frappe`) sont lus sur
@@ -92,6 +92,12 @@ static func _creer_katana() -> Arme:
 		}),
 	]
 	return arme
+
+
+# L'arc : pas de lame ni de combo. Ses dégâts, sa vitesse et ses temps sont en
+# haut de `scenes/heros/arc_heros.gd`.
+static func _creer_arc() -> Arme:
+	return _creer_arme({"nom": "Arc", "couleur": Color("ffffff"), "est_a_distance": true})
 
 
 static func _creer_arme(reglages: Dictionary) -> Arme:

@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/chevalier.glb" id="2_modele"]
 [ext_resource type="Script" path="res://scenes/heros/combat_heros.gd" id="3_combat"]
 [ext_resource type="Script" path="res://scenes/heros/animation_heros.gd" id="8_animation"]
+[ext_resource type="Script" path="res://scenes/heros/arc_heros.gd" id="92_arc"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/epee.glb" id="6_katana"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/bouclier.glb" id="7_bouclier"]
 
@@ -96,6 +97,9 @@ script = ExtResource("3_combat")
 
 [node name="Animation" type="Node" parent="Modele"]
 script = ExtResource("8_animation")
+
+[node name="Arc" type="Node3D" parent="Modele"]
+script = ExtResource("92_arc")
 
 [node name="Bouclier" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)

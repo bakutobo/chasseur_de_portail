@@ -1,0 +1,397 @@
+extends Node3D
+class_name ArcHeros
+## ArcHeros : le tir à l'arc du héros.
+##
+## Ce nœud est accroché sous `Heros/Modele`, à côté de `Combat`. `Combat` sait
+## quelle arme est en main ; quand c'est l'arc, c'est ce nœud qui tire.
+##
+## Comment se passe UN tir :
+##   1. ENCOCHE : le joueur appuie sur `attaquer`. Le héros se met de profil,
+##      prend une flèche au carquois et la pose sur la corde ;
+##   2. BANDE : tant que le bouton reste enfoncé, il tire la corde (`tension`
+##      monte de 0 à 1). La caméra se rapproche, le héros marche lentement ;
+##   3. le joueur relâche : la flèche part. Plus l'arc est bandé, plus elle va
+##      vite, loin, et plus elle fait mal ;
+##   4. RELACHE : la corde vibre, puis il peut tirer de nouveau.
+## Un clic rapide tire quand même, dès que la corde est un peu tendue.
+## Esquiver, lever le bouclier ou être touché annule le tir (`annuler`).
+##
+## VISER : la flèche va vers ce qui est au milieu de l'écran, ou vers la poitrine
+## de l'ennemi ciblé. On calcule de combien viser plus haut pour qu'elle retombe
+## au bon endroit. On ne devine PAS où la cible va aller : si elle bouge, on
+## peut rater.
+##
+## La pose du corps est dans `geste_de_l_arc.gd`, la flèche dans `fleche.gd`,
+## et le nombre de flèches dans `Partie`.
+
+enum Etat { REPOS, ENCOCHE, BANDE, RELACHE }
+
+const MODELE_ARC: PackedScene = preload("res://assets/modeles/arc/arc.glb")
+const MODELE_FLECHE: PackedScene = preload("res://assets/modeles/arc/fleche.glb")
+const MODELE_CARQUOIS: PackedScene = preload("res://assets/modeles/arc/carquois.glb")
+const SCENE_IMPACT: PackedScene = preload("res://scenes/effets/impact/impact.tscn")
+## Le nom de l'arme dans `armes.gd`.
+const NOM_DE_L_ARC: String = "Arc"
+
+# --- Les réglages du tir ---
+const DUREE_SORTIR: float = 0.7
+## Pour laisser la place au bouclier, il le range bien plus vite.
+const DUREE_RANGER: float = 0.4
+const DUREE_ENCOCHER: float = 0.45
+const DUREE_BANDER: float = 0.75
+const DUREE_RELACHER: float = 0.35
+## Un clic rapide : la flèche part dès que la corde est tendue à ce point.
+const TENSION_MINIMALE: float = 0.25
+## Au-dessus, le coup compte : la créature sursaute. En dessous, elle continue.
+const TENSION_QUI_FAIT_REAGIR: float = 0.5
+const VITESSE_FAIBLE: float = 20.0
+const VITESSE_FORTE: float = 55.0
+const DEGATS_FAIBLES: float = 1.0
+const DEGATS_FORTS: float = 4.0
+## Une flèche dans la tête fait ce multiple de dégâts (et pas de hasard).
+const MULTIPLICATEUR_TETE: float = 2.0
+const FORCE_RECUL: float = 3.0
+const ARRET_IMAGE: float = 0.05
+const ARRET_IMAGE_TETE: float = 0.1
+## Au-delà, la flèche retombe avant le point visé : il faut viser plus haut.
+const DISTANCE_BIEN_VISEE: float = 28.0
+const PORTEE_DU_REGARD: float = 90.0
+## Une créature aussi près, devant lui : il tire sur elle sans viser. (De si
+## près, la caméra regarde par-dessus elle.)
+const DISTANCE_A_BOUT_PORTANT: float = 2.4
+const OUVERTURE_A_BOUT_PORTANT: float = 0.6
+const HAUTEUR_DE_LA_POITRINE: float = 1.2
+## Pendant qu'il vise : la part de sa vitesse de marche (4,8 m/s).
+const VITESSE_EN_VISANT: float = 0.42
+
+# --- Les gestes ---
+const VITESSE_POUR_VISER: float = 5.0
+const VITESSE_POUR_BAISSER: float = 3.0
+const VITESSE_MAIN_DROITE: float = 7.0
+const VITESSE_DES_JAMBES: float = 7.0
+## La main prend la flèche au carquois à ce moment du geste d'encocher.
+const MOMENT_FLECHE_PRISE: float = 0.3
+## Les jambes suivent la marche, mais pas plus loin que ça de côté : au-delà,
+## le héros marche à reculons.
+const MILIEU_DES_JAMBES: float = deg_to_rad(-55.0)
+const HAUTEUR_DE_TIR_MAX: float = deg_to_rad(55.0)
+## La corde vibre après le tir.
+const VIBRATIONS_PAR_SECONDE: float = 16.0
+const FORCE_VIBRATION: float = 0.05
+const ETINCELLES: int = 4
+
+var etat: Etat = Etat.REPOS
+var tension: float = 0.0
+## Vrai tant que le héros est occupé à tirer (caméra, vitesse, direction).
+var vise: bool:
+	get:
+		return etat != Etat.REPOS
+## La part de la visée déjà faite, de 0 à 1 (pour la caméra).
+var visee: float:
+	get:
+		return _geste.visee if _geste != null else 0.0
+
+var _geste: GesteDeLArc = null
+var _temps: float = 0.0
+var _bouton_enfonce: bool = false
+var _tir_demande: bool = false
+var _vibration: float = 0.0
+var _visee_annoncee: Vector2 = Vector2(-1, -1)
+
+var _arc: Node3D = null
+var _maillage_arc: MeshInstance3D = null
+var _fleche: Node3D = null
+var _carquois: Node3D = null
+var _fleches_du_carquois: Node3D = null
+
+@onready var _heros: Heros = owner as Heros
+@onready var _combat: CombatHeros = $"../Combat"
+@onready var _animation: AnimationHeros = $"../Animation"
+@onready var _armes: Node3D = $"../Visuel/Armes"
+
+
+func _ready() -> void:
+	_geste = _animation.geste_de_l_arc
+	_arc = MODELE_ARC.instantiate()
+	_fleche = MODELE_FLECHE.instantiate()
+	_carquois = MODELE_CARQUOIS.instantiate()
+	for objet: Node3D in [_arc, _fleche, _carquois]:
+		objet.visible = false
+	_armes.add_child(_arc)
+	_armes.add_child(_fleche)
+	_armes.get_node(^"Hanche").add_child(_carquois)
+	_carquois.transform = _geste.carquois_sur_les_hanches()
+	_maillage_arc = _arc.find_children("*", "MeshInstance3D", true, false)[0]
+	_fleches_du_carquois = _carquois.find_child("Fleches", true, false)
+	# L'arc et la flèche suivent les mains, une fois tout le corps en place.
+	_geste.get_skeleton().skeleton_updated.connect(_placer_les_modeles)
+	Evenements.fleches_changees.connect(_on_fleches_changees)
+
+
+func _input(evenement: InputEvent) -> void:
+	# Un clic qui sert à reprendre la souris ne doit pas tirer.
+	if evenement is InputEventMouseButton and evenement.is_pressed() \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if evenement.is_action_pressed("attaquer"):
+		_bouton_enfonce = true
+		_tir_demande = true
+		if _arc_en_main() and Partie.fleches == 0:
+			Sons.jouer("refus")
+	elif evenement.is_action_released("attaquer"):
+		_bouton_enfonce = false
+
+
+func _physics_process(delta: float) -> void:
+	if GelDeCoup.est_fige(owner):
+		return
+	_sortir_ou_ranger(delta)
+	if vise and not _peut_tirer():
+		annuler()
+	_temps += delta
+	match etat:
+		Etat.REPOS:
+			if _tir_demande and _peut_tirer() and _geste.sortie >= 1.0:
+				_commencer()
+		Etat.ENCOCHE:
+			if _temps >= DUREE_ENCOCHER:
+				_changer_d_etat(Etat.BANDE)
+				Sons.jouer("arc_bander", null, -4.0)
+		Etat.BANDE:
+			tension = minf(1.0, _temps / DUREE_BANDER)
+			if not _bouton_enfonce and tension >= TENSION_MINIMALE:
+				_tirer()
+		Etat.RELACHE:
+			if _temps >= DUREE_RELACHER:
+				if (_bouton_enfonce or _tir_demande) and Partie.fleches > 0:
+					_commencer()
+				else:
+					_changer_d_etat(Etat.REPOS)
+	# Un clic donné quand il ne peut pas tirer est vite oublié.
+	if not _bouton_enfonce and etat == Etat.REPOS:
+		_tir_demande = false
+	_animer(delta)
+	_annoncer_la_visee()
+
+
+## Arrête le tir en cours (esquive, bouclier, coup reçu, autre arme).
+func annuler() -> void:
+	if etat == Etat.REPOS:
+		return
+	_changer_d_etat(Etat.REPOS)
+	tension = 0.0
+	# Il faut appuyer de nouveau pour recommencer.
+	_bouton_enfonce = false
+	_tir_demande = false
+
+
+## Vers où le héros doit se tourner pendant qu'il vise (à plat).
+func direction_de_visee() -> Vector3:
+	var vers: Vector3 = _point_vise() - _heros.global_position
+	vers.y = 0.0
+	return vers.normalized() if vers.length() > 0.5 else _heros.direction_regard()
+
+
+# --- Les étapes du tir -------------------------------------------------------
+
+func _arc_en_main() -> bool:
+	return _combat.arme != null and _combat.arme.nom == NOM_DE_L_ARC
+
+
+func _peut_tirer() -> bool:
+	return _arc_en_main() and _heros.peut_agir() and not _heros.est_en_cinematique \
+			and not _combat.leve_le_bouclier and (Partie.fleches > 0 or etat == Etat.RELACHE)
+
+
+func _commencer() -> void:
+	_tir_demande = false
+	tension = 0.0
+	_changer_d_etat(Etat.ENCOCHE)
+
+
+func _changer_d_etat(nouvel_etat: Etat) -> void:
+	etat = nouvel_etat
+	_temps = 0.0
+
+
+func _tirer() -> void:
+	var force: float = tension
+	var arc: Transform3D = _arc.global_transform
+	var vitesse: float = lerpf(VITESSE_FAIBLE, VITESSE_FORTE, force)
+	var depart: Vector3 = arc.origin + arc.basis.y.normalized() * GesteDeLArc.FLECHE_SUR_L_ARC.y
+	var direction: Vector3 = _direction_du_tir(depart, _point_vise(), vitesse)
+	var fleche := Fleche.new()
+	var monde: Node = Partie.zone_actuelle if Partie.zone_actuelle != null else _heros.get_parent()
+	monde.add_child(fleche)
+	fleche.creature_touchee.connect(_on_creature_touchee.bind(force, _combat.bonus_prochain_geste))
+	_combat.bonus_prochain_geste = 1.0
+	Partie.utiliser_une_fleche()
+	# On contrôle depuis l'épaule : une créature collée au héros est touchée aussi.
+	var epaule: Vector3 = _heros.global_position + Vector3.UP * (depart.y - _heros.global_position.y)
+	fleche.lancer(depart - direction * GesteDeLArc.CORDE_AU_REPOS, direction * vitesse, _heros, epaule)
+	Sons.jouer("arc_tir", null, lerpf(-6.0, 0.0, force))
+	_vibration = force
+	tension = 0.0
+	_changer_d_etat(Etat.RELACHE)
+
+
+# Ce que le joueur vise : l'ennemi ciblé, ou ce qui est au milieu de l'écran.
+func _point_vise() -> Vector3:
+	var cible: Node3D = _heros.cible_verrouillee()
+	if cible != null and is_instance_valid(cible):
+		return _heros.point_de_la_cible()
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return _heros.global_position + _heros.direction_regard() * PORTEE_DU_REGARD
+	var milieu: Vector2 = get_viewport().get_visible_rect().size * 0.5
+	var depart: Vector3 = camera.project_ray_origin(milieu)
+	var regard: Vector3 = camera.project_ray_normal(milieu)
+	var a_plat: Vector3 = Vector3(regard.x, 0.0, regard.z).normalized()
+	var devant: Array[Node3D] = ZonesTouche.cone(get_world_3d(), _heros.global_position, a_plat,
+			DISTANCE_A_BOUT_PORTANT, OUVERTURE_A_BOUT_PORTANT, ZonesTouche.MASQUE_ENNEMIS)
+	if not devant.is_empty():
+		return devant[0].global_position + Vector3.UP * HAUTEUR_DE_LA_POITRINE
+	# Ce qui est entre la caméra et le héros ne compte pas.
+	var recul: float = maxf(0.0, (_heros.global_position + Vector3.UP * 1.4 - depart).dot(regard))
+	var question := PhysicsRayQueryParameters3D.create(depart + regard * (recul + 0.4),
+			depart + regard * PORTEE_DU_REGARD, Fleche.masque(), [_heros.get_rid()])
+	var reponse: Dictionary = get_world_3d().direct_space_state.intersect_ray(question)
+	return depart + regard * PORTEE_DU_REGARD if reponse.is_empty() else reponse["position"]
+
+
+# La direction à donner à la flèche pour qu'elle retombe sur `but`.
+#
+# La flèche met `temps` secondes pour y aller. Pendant ce temps, elle tombe de
+# gravité × temps² / 2. On vise donc plus haut d'autant. Deux essais suffisent :
+# le premier donne à peu près le temps du trajet, le second le corrige.
+func _direction_du_tir(depart: Vector3, but: Vector3, vitesse: float) -> Vector3:
+	var vers: Vector3 = but - depart
+	var distance: float = vers.length()
+	if distance < 0.5:
+		return _heros.direction_regard()
+	var part: float = 1.0
+	if _heros.cible_verrouillee() == null:
+		part = minf(1.0, DISTANCE_BIEN_VISEE / distance)
+	var plus_haut: float = 0.0
+	for _essai: int in 2:
+		var temps: float = (vers + Vector3.UP * plus_haut).length() * part / vitesse
+		plus_haut = minf(Fleche.GRAVITE * temps * temps * 0.5 / part, distance)
+	return (vers + Vector3.UP * plus_haut).normalized()
+
+
+func _on_creature_touchee(ennemi: Ennemi, os: String, point: Vector3, direction: Vector3,
+		force: float, bonus: float) -> void:
+	if ennemi.est_mort:
+		return
+	var a_la_tete: bool = os.to_lower().contains("head")
+	var degats: float = (lerpf(DEGATS_FAIBLES, DEGATS_FORTS, force) + _combat.force - 1) * bonus
+	if a_la_tete:
+		degats *= MULTIPLICATEUR_TETE
+	var fiche := Coup.new()
+	fiche.degats = maxi(1, roundi(degats))
+	fiche.direction = Vector3(direction.x, 0.0, direction.z).normalized()
+	fiche.force_recul = FORCE_RECUL * force
+	fiche.est_critique = a_la_tete
+	fiche.est_une_fleche = true
+	fiche.est_sans_reaction = force < TENSION_QUI_FAIT_REAGIR and not a_la_tete
+	fiche.attaquant = _combat
+	ennemi.recevoir_coup(fiche)
+	Sons.jouer("fleche_armure" if ennemi is Boss or ennemi is GardeMaudite else "fleche_chair", point)
+	var impact: Impact = SCENE_IMPACT.instantiate()
+	add_child(impact)
+	impact.global_position = point
+	impact.lancer(CombatHeros.COULEUR_ETINCELLES, ETINCELLES, false)
+	if not fiche.est_sans_reaction:
+		# Seule la créature se fige : le héros est loin, il continue.
+		GelDeCoup.figer([ennemi], ARRET_IMAGE_TETE if a_la_tete else ARRET_IMAGE)
+	Evenements.coup_porte.emit(fiche, ennemi)
+
+
+# --- La pose et les modèles --------------------------------------------------
+
+# L'arc va du dos à la main, ou l'inverse. Il laisse la place au bouclier.
+func _sortir_ou_ranger(delta: float) -> void:
+	var le_veut: bool = _arc_en_main() and not _combat.leve_le_bouclier and not _heros.est_mort
+	if le_veut and _geste.sortie == 0.0:
+		Sons.jouer("arc_sortir")
+	_geste.sortie = move_toward(_geste.sortie, 1.0 if le_veut else 0.0,
+			delta / (DUREE_SORTIR if le_veut else DUREE_RANGER))
+
+
+func _animer(delta: float) -> void:
+	_geste.visee = move_toward(_geste.visee, 1.0 if vise else 0.0,
+			delta * (VITESSE_POUR_VISER if vise else VITESSE_POUR_BAISSER))
+	_geste.main_droite = move_toward(_geste.main_droite, 1.0 if vise else 0.0, delta * VITESSE_MAIN_DROITE)
+	match etat:
+		Etat.ENCOCHE:
+			_geste.lacher = 0.0
+			_geste.a_la_corde = clampf((_temps / DUREE_ENCOCHER - MOMENT_FLECHE_PRISE)
+					/ (1.0 - MOMENT_FLECHE_PRISE), 0.0, 1.0)
+		Etat.BANDE:
+			_geste.a_la_corde = 1.0
+		Etat.RELACHE:
+			_geste.lacher = minf(1.0, _temps / (DUREE_RELACHER * 0.3))
+	# On tire vite au début, puis de plus en plus dur, comme un vrai arc.
+	_geste.tension = sin(tension * PI * 0.5) if etat == Etat.BANDE \
+			else (1.0 if etat == Etat.RELACHE else 0.0)
+	if vise:
+		var arc: Vector3 = _heros.global_position + Vector3.UP * 1.5
+		var vers: Vector3 = _direction_du_tir(arc, _point_vise(), VITESSE_FORTE)
+		var angle: float = clampf(asin(clampf(vers.y, -1.0, 1.0)), -HAUTEUR_DE_TIR_MAX, HAUTEUR_DE_TIR_MAX)
+		_geste.hauteur_de_tir = lerpf(_geste.hauteur_de_tir, angle, minf(1.0, 14.0 * delta))
+	_tourner_les_jambes(delta)
+	_vibration = move_toward(_vibration, 0.0, delta / DUREE_RELACHER)
+
+
+# En visant, le buste reste vers la cible : ce sont les jambes qui vont où le
+# joueur marche. Vers l'arrière, il marche à reculons.
+func _tourner_les_jambes(delta: float) -> void:
+	var vitesse: Vector3 = _heros.velocity
+	vitesse.y = 0.0
+	var avance: bool = vitesse.length() > 0.3
+	var angle: float = GesteDeLArc.ANGLE_DES_JAMBES_A_L_ARRET
+	var a_reculons: bool = false
+	if avance:
+		var locale: Vector3 = global_basis.inverse() * vitesse
+		# Le modèle regarde vers -Z, le squelette vers +Z : on retourne.
+		angle = atan2(-locale.x, -locale.z)
+		var ecart: float = wrapf(angle - MILIEU_DES_JAMBES, -PI, PI)
+		a_reculons = absf(ecart) > PI * 0.5
+		if a_reculons:
+			ecart = wrapf(ecart + PI, -PI, PI)
+		angle = MILIEU_DES_JAMBES + ecart
+	_animation.marche_a_reculons = a_reculons and vise
+	var part: float = minf(1.0, VITESSE_DES_JAMBES * delta)
+	_geste.angle_des_jambes = lerpf(_geste.angle_des_jambes, angle, part)
+	_geste.marche = lerpf(_geste.marche, 1.0 if avance else 0.0, part)
+
+
+func _placer_les_modeles() -> void:
+	var a_l_arc: bool = Partie.possede_l_arc
+	_arc.visible = a_l_arc
+	_carquois.visible = a_l_arc
+	if not a_l_arc:
+		_fleche.visible = false
+		return
+	var squelette: Transform3D = _geste.get_skeleton().global_transform
+	_arc.global_transform = squelette * _geste.pose_de_l_arc
+	_fleche.global_transform = squelette * _geste.pose_de_la_fleche
+	_fleche.visible = etat == Etat.BANDE \
+			or (etat == Etat.ENCOCHE and _temps >= DUREE_ENCOCHER * MOMENT_FLECHE_PRISE)
+	# La corde : tirée par la main, ou qui vibre juste après le tir.
+	var corde: float = _geste.tension if etat == Etat.BANDE else 0.0
+	if _vibration > 0.0:
+		corde = sin(_vibration * TAU * VIBRATIONS_PAR_SECONDE * DUREE_RELACHER) * FORCE_VIBRATION * _vibration
+	_maillage_arc.set_blend_shape_value(0, corde)
+
+
+func _on_fleches_changees(nombre: int, _maximum: int) -> void:
+	_fleches_du_carquois.visible = nombre > 0
+
+
+# Le viseur de l'interface écoute (voir `ui/viseur_arc/`).
+func _annoncer_la_visee() -> void:
+	var maintenant := Vector2(_geste.visee if vise else 0.0, tension)
+	if maintenant != _visee_annoncee:
+		_visee_annoncee = maintenant
+		Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y)

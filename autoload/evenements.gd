@@ -117,6 +117,15 @@ signal or_change(total: int, gain: int)
 @warning_ignore("unused_signal")
 signal potions_changees(nombre: int, maximum: int)
 
+## Le nombre de flèches a changé (tir, flèche ramassée, achat, retour en ville).
+@warning_ignore("unused_signal")
+signal fleches_changees(nombre: int, maximum: int)
+
+## Le héros vise à l'arc. `part` : de 0 (il ne vise pas) à 1 ; `tension` : de
+## 0 à 1 (arc bandé à fond). Le viseur de l'interface écoute.
+@warning_ignore("unused_signal")
+signal visee_a_l_arc(part: float, tension: float)
+
 ## Une créature vient de lâcher de l'or à cet endroit (pour l'afficher).
 @warning_ignore("unused_signal")
 signal or_lache(quantite: int, position: Vector3)

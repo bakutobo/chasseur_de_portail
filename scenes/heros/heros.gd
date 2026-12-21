@@ -123,6 +123,13 @@ const CHAMP_DE_VISION: float = 70.0
 const ZOOM_MAX_DEGRES: float = 7.0
 ## L'anneau de garde grossit un peu au début de la garde.
 const GROSSISSEMENT_BOUCLIER: float = 0.8
+## Quand il vise à l'arc : la caméra se rapproche, passe par-dessus l'épaule
+## droite et resserre l'image, encore un peu plus quand l'arc est bandé.
+const DISTANCE_CAMERA_ARC: float = 2.7
+const DECALAGE_CAMERA_ARC: float = 0.65
+const ZOOM_ARC_DEGRES: float = 8.0
+const ZOOM_ARC_BANDE_DEGRES: float = 6.0
+const VITESSE_ROTATION_ARC: float = 14.0
 
 ## Multiplie la marche et le sprint (statistique Vitesse, monture : plus tard).
 @export var multiplicateur_vitesse: float = 1.0
@@ -179,6 +186,7 @@ var _temps_traction: float = 0.0
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
 @onready var _combat: CombatHeros = $Modele/Combat
+@onready var _arc: ArcHeros = $Modele/Arc
 @onready var _ciblage: Ciblage = $Ciblage
 @onready var _pouvoirs: PouvoirsHeros = $Pouvoirs
 @onready var _animation: AnimationHeros = $Modele/Animation
@@ -249,9 +257,12 @@ func _process(delta: float) -> void:
 			DECALAGE_CAMERA_CIBLAGE if _ciblage.cible != null else 0.0,
 			VITESSE_DECALAGE_CIBLAGE * delta)
 	# Les effets de rythme (voir l'autoload Rythme) : tremblement et zoom.
-	_camera.h_offset = Rythme.decalage_camera.x + _decalage_ciblage
+	var part_arc: float = smoothstep(0.0, 1.0, _arc.visee)
+	_bras_camera.spring_length = lerpf(distance_camera, DISTANCE_CAMERA_ARC, part_arc)
+	_camera.h_offset = Rythme.decalage_camera.x + lerpf(_decalage_ciblage, DECALAGE_CAMERA_ARC, part_arc)
 	_camera.v_offset = Rythme.decalage_camera.y
-	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES
+	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES \
+			- (ZOOM_ARC_DEGRES + ZOOM_ARC_BANDE_DEGRES * _arc.tension) * part_arc
 
 	# Plus d'anneau coloré pendant la garde : c'est le geste de parade qui la montre.
 	_bouclier.visible = false
@@ -333,6 +344,11 @@ func peut_agir() -> bool:
 ## L'ennemi que le héros cible, ou `null`.
 func cible_verrouillee() -> Ennemi:
 	return _ciblage.cible
+
+
+## Le milieu du corps de l'ennemi ciblé (à n'appeler que s'il y en a un).
+func point_de_la_cible() -> Vector3:
+	return _ciblage.point_vise()
 
 
 ## Le nœud qui donne les coups du héros (c'est lui, « l'attaquant » des fiches de coup).
@@ -549,7 +565,7 @@ func _lire_direction() -> Vector3:
 
 
 func _deplacer_au_sol(direction: Vector3, delta: float) -> void:
-	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx()
+	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() and not _arc.vise
 	var vitesse: float = VITESSE_SPRINT if est_en_sprint else VITESSE_MARCHE
 	# Le héros ralentit pendant un coup (45 %) et pendant la garde (30 %).
 	vitesse *= multiplicateur_vitesse * _combat.facteur_vitesse()
@@ -655,15 +671,20 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort and _temps_sonne <= 0.0:
 		regard = _ciblage.point_vise() - global_position
 		regard.y = 0.0
+	# S'il vise à l'arc, il fait face à ce qu'il vise, même en marchant.
+	var vitesse_rotation: float = VITESSE_ROTATION_MODELE
+	if _arc.vise:
+		regard = _arc.direction_de_visee()
+		vitesse_rotation = VITESSE_ROTATION_ARC
 	# Pendant un coup, le héros garde la direction de sa frappe.
 	if not regard.is_zero_approx() and not _combat.est_en_attaque:
 		var angle_voulu: float = atan2(-regard.x, -regard.z)
-		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, VITESSE_ROTATION_MODELE * delta))
+		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, vitesse_rotation * delta))
 		_modele.rotation.y = _angle_modele
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
-			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom != "Poings")
+			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom == CombatHeros.NOM_DE_L_EPEE)
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:

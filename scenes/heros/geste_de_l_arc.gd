@@ -1,0 +1,413 @@
+extends SkeletonModifier3D
+class_name GesteDeLArc
+## GesteDeLArc : pose le corps du héros quand il a un arc.
+##
+## Aucun des packs d'animations n'a de geste de tir à l'arc. Le geste est donc
+## fait par le calcul, comme celui du fourreau : le geste normal se joue (repos,
+## marche...), puis ce nœud replace les os qu'il faut.
+##
+## Il sait faire quatre choses, qui se mélangent en douceur :
+##   - PORTER l'arc le long du corps, dans la main gauche (`sortie`) ;
+##   - VISER : le corps se met de profil, le bras gauche se tend (`visee`) ;
+##   - ENCOCHER : la main droite prend une flèche au carquois et la pose sur
+##     la corde (`main_droite` et `a_la_corde`) ;
+##   - BANDER : la main droite tire la corde jusqu'à la joue (`tension`).
+##
+## Ce nœud ne décide de rien : `arc_heros.gd` change ces nombres, qui vont tous
+## de 0 à 1, et ce nœud en déduit la pose. Il range aussi l'endroit où doivent
+## être l'arc et la flèche (`pose_de_l_arc`, `pose_de_la_fleche`).
+##
+## Repère du squelette : X = la gauche du héros, Y = le haut, Z = devant lui.
+
+## L'arc est sorti : 0 = dans le dos, 1 = dans la main gauche.
+var sortie: float = 0.0
+## Le corps est en position de tir.
+var visee: float = 0.0
+## La corde est tirée : 0 = au repos, 1 = jusqu'à la joue.
+var tension: float = 0.0
+## Le geste commande la main droite (0 = elle suit le geste normal).
+var main_droite: float = 0.0
+## Le trajet de la main droite : 0 = au carquois, 1 = sur la corde.
+var a_la_corde: float = 0.0
+## Juste après le tir, la main droite part en arrière.
+var lacher: float = 0.0
+## L'angle de tir vers le haut, en radians.
+var hauteur_de_tir: float = 0.0
+## Vers où vont les jambes (radians, 0 = devant), et si elles marchent.
+var angle_des_jambes: float = ANGLE_DES_JAMBES_A_L_ARRET
+var marche: float = 0.0
+
+## Où sont l'arc et la flèche, dans le repère du squelette.
+var pose_de_l_arc: Transform3D = Transform3D.IDENTITY
+var pose_de_la_fleche: Transform3D = Transform3D.IDENTITY
+
+## L'arc au repos, la corde est à cette distance de la poignée ; bandé, à
+## l'autre (les mesures du modèle, voir `arc.py`).
+const CORDE_AU_REPOS: float = 0.17
+const CORDE_BANDEE: float = 0.64
+## À l'arrêt, les hanches sont un peu de profil, un pied devant l'autre.
+const ANGLE_DES_JAMBES_A_L_ARRET: float = deg_to_rad(-40.0)
+const ECART_DES_JAMBES: float = deg_to_rad(14.0)
+const BASSIN_PLUS_BAS: float = 0.025
+## La poitrine se met de profil : l'épaule gauche vers la cible.
+const ANGLE_DE_LA_POITRINE: float = deg_to_rad(-76.0)
+## Le bas du dos, le milieu, puis le haut : chacun tourne un peu plus.
+const PARTS_DU_DOS: Array[float] = [0.3, 0.65, 1.0]
+## Le dos ne garde qu'un peu du balancement de la marche : on vise droit.
+const FERMETE_DU_DOS: float = 0.88
+## La part de l'angle de tir faite par le dos (le reste par les bras).
+const PART_DU_DOS_POUR_VISER_HAUT: float = 0.45
+
+## La poignée de l'arc, quand il vise : où elle est depuis l'épaule gauche.
+const POIGNEE_X: float = -0.175
+const POIGNEE_DEPUIS_L_EPAULE: Vector3 = Vector3(0.0, 0.104, 0.62)
+## Le poignet gauche, depuis la poignée.
+const POIGNET_GAUCHE: Vector3 = Vector3(0.030, -0.02, -0.085)
+## La main droite sur la corde, dans le repère de l'arc.
+const POIGNET_DROIT: Vector3 = Vector3(0.022, 0.0, 0.115)
+## La flèche posée contre l'arc (repère de l'arc).
+const FLECHE_SUR_L_ARC: Vector3 = Vector3(0.012, 0.022, 0.0)
+
+## L'arc porté le long du corps : le poignet depuis l'épaule, les doigts et la
+## paume. La branche du haut pointe devant lui, un peu vers le haut.
+const PORT_DEPUIS_L_EPAULE: Vector3 = Vector3(0.10, -0.475, 0.07)
+const PORT_DOIGTS: Vector3 = Vector3(0.06, -0.9, 0.42)
+const PORT_PAUME: Vector3 = Vector3(-1.0, 0.0, 0.12)
+const PORT_COUDE: Vector3 = Vector3(0.55, 0.0, -0.8)
+## En marchant, le bras se balance encore un peu.
+const BALANCEMENT: float = 0.3
+
+## Pour prendre l'arc dans son dos, la main passe par-dessus l'épaule gauche.
+const DOS_DEPUIS_L_EPAULE: Vector3 = Vector3(0.05, 0.2, -0.14)
+const DOS_DOIGTS: Vector3 = Vector3(-0.2, -0.45, -1.0)
+const DOS_PAUME: Vector3 = Vector3(-0.8, -0.6, 0.3)
+const DOS_COUDE: Vector3 = Vector3(0.35, 0.6, 0.7)
+## Les moments du geste : la main arrive dans le dos, puis l'arc la suit.
+const MOMENT_MAIN_AU_DOS: float = 0.45
+const MOMENT_ARC_EN_MAIN: float = 0.62
+
+## L'arc rangé : à plat dans le dos, penché, par-dessus le bouclier.
+const DOS_DE_L_ARC: Vector3 = Vector3(0.0, -0.03, -0.275)
+const PENCHE_DANS_LE_DOS: float = deg_to_rad(-38.0)
+## Le carquois, à la hanche droite.
+const CARQUOIS: Vector3 = Vector3(-0.245, 1.02, -0.045)
+const PENCHE_DU_CARQUOIS: float = deg_to_rad(28.0)
+## Où la main attrape la flèche, au-dessus du bord du carquois.
+const PRISE_DE_LA_FLECHE: float = 0.24
+## Entre le carquois et la corde, la main passe par ce point (depuis le bassin).
+const DETOUR: Vector3 = Vector3(-0.42, 0.62, 0.22)
+
+## Les doigts repliés, en degrés, phalange par phalange.
+const DOIGTS_SUR_L_ARC: Array[float] = [62.0, 70.0, 45.0]
+const DOIGTS_SUR_LA_CORDE: Dictionary = {
+	"Index": [15.0, 75.0, 50.0], "Middle": [15.0, 75.0, 50.0],
+	"Ring": [20.0, 75.0, 50.0], "Little": [55.0, 80.0, 50.0],
+}
+const PHALANGES: Array[String] = ["Proximal", "Intermediate", "Distal"]
+const DOIGTS_OUVERTS: float = 0.25
+
+# Les os d'un bras, et ce qu'il faut savoir d'eux au repos.
+class Bras:
+	var signe: float = 1.0        # 1 = gauche, -1 = droit.
+	var haut: int = -1
+	var bas: int = -1
+	var main: int = -1
+	var longueur_haut: float = 0.0
+	var longueur_bas: float = 0.0
+	var phalanges: Array[Dictionary] = []   # { os, doigt, rang, repos, axe }
+
+var _gauche: Bras = null
+var _droit: Bras = null
+var _hanches: int = -1
+var _dos: Array[int] = []
+var _cou: int = -1
+var _tete: int = -1
+var _cuisses: Array[int] = []
+var _pieds: Array[int] = []
+# L'arc vu depuis la main gauche : il y est fixé.
+var _arc_dans_la_main: Transform3D = Transform3D.IDENTITY
+
+
+## À appeler une fois, quand ce nœud est dans le squelette.
+func installer() -> void:
+	var squelette: Skeleton3D = get_skeleton()
+	_gauche = _apprendre_un_bras("Left", 1.0)
+	_droit = _apprendre_un_bras("Right", -1.0)
+	_hanches = squelette.find_bone(&"Hips")
+	for nom: String in ["Spine", "Chest", "UpperChest"]:
+		_dos.append(squelette.find_bone(nom))
+	_cou = squelette.find_bone(&"Neck")
+	_tete = squelette.find_bone(&"Head")
+	for cote: String in ["Left", "Right"]:
+		_cuisses.append(squelette.find_bone(cote + "UpperLeg"))
+		_pieds.append(squelette.find_bone(cote + "Foot"))
+	var main: Transform3D = Transform3D(
+			_orientation_de_la_main(_gauche, Vector3(0, 0, 1), Vector3(-1, 0, 0)), POIGNET_GAUCHE)
+	_arc_dans_la_main = main.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	squelette.skeleton_updated.connect(_placer_les_objets)
+
+
+## Le carquois, accroché aux hanches (à poser dans leur repère).
+func carquois_sur_les_hanches() -> Transform3D:
+	var repos: Transform3D = get_skeleton().get_bone_global_rest(_hanches)
+	return repos.affine_inverse() * _carquois_au_repos()
+
+
+func _carquois_au_repos() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, PENCHE_DU_CARQUOIS) * Basis(Vector3.UP, PI * 0.5), CARQUOIS)
+
+
+# Godot appelle cette fonction à chaque image, juste après le geste en cours.
+func _process_modification() -> void:
+	if sortie <= 0.0 and visee <= 0.0 and main_droite <= 0.0:
+		return
+	var squelette: Skeleton3D = get_skeleton()
+	if visee > 0.0:
+		_poser_les_jambes(squelette)
+		_poser_le_dos(squelette)
+	if sortie > 0.0:
+		_poser_le_bras_gauche(squelette)
+	if main_droite > 0.0:
+		_poser_le_bras_droit(squelette)
+
+
+# Une fois le corps en place, on note où sont l'arc et la flèche.
+func _placer_les_objets() -> void:
+	var squelette: Skeleton3D = get_skeleton()
+	if squelette == null or _gauche == null:
+		return
+	var poitrine: Transform3D = squelette.get_bone_global_pose(_dos[2])
+	var au_dos: Transform3D = poitrine * Transform3D(
+			Basis(Vector3.BACK, PENCHE_DANS_LE_DOS) * Basis(Vector3.UP, PI * 0.5), DOS_DE_L_ARC)
+	var suivi: float = smoothstep(MOMENT_MAIN_AU_DOS - 0.05, MOMENT_ARC_EN_MAIN, sortie)
+	pose_de_l_arc = au_dos.interpolate_with(_arc_en_main(squelette), suivi)
+	# La flèche : dans la main droite, puis couchée sur l'arc.
+	var sur_l_arc: Transform3D = pose_de_l_arc * Transform3D(Basis.IDENTITY,
+			FLECHE_SUR_L_ARC + Vector3(0.0, 0.0, distance_de_la_corde()))
+	var main: Transform3D = squelette.get_bone_global_pose(_droit.main)
+	var doigts: Vector3 = main.basis.y.normalized()
+	var carquois: Transform3D = _carquois_maintenant(squelette)
+	var vers_le_bas: Basis = Basis.looking_at(-carquois.basis.y.normalized(), Vector3.RIGHT)
+	var en_main := Transform3D(vers_le_bas.slerp(sur_l_arc.basis.orthonormalized(),
+			smoothstep(0.15, 0.85, a_la_corde)), main.origin + doigts * POIGNET_DROIT.z)
+	pose_de_la_fleche = en_main.interpolate_with(sur_l_arc, smoothstep(0.75, 1.0, a_la_corde))
+
+
+## La distance entre la poignée et la corde, pour la tension en cours.
+func distance_de_la_corde() -> float:
+	return lerpf(CORDE_AU_REPOS, CORDE_BANDEE, tension)
+
+
+func _arc_en_main(squelette: Skeleton3D) -> Transform3D:
+	return squelette.get_bone_global_pose(_gauche.main) * _arc_dans_la_main
+
+
+func _carquois_maintenant(squelette: Skeleton3D) -> Transform3D:
+	return squelette.get_bone_global_pose(_hanches) * carquois_sur_les_hanches()
+
+
+# --- Le corps ----------------------------------------------------------------
+
+func _poser_les_jambes(squelette: Skeleton3D) -> void:
+	var hanches: Transform3D = squelette.get_bone_global_pose(_hanches)
+	hanches.basis = Basis(Vector3.UP, angle_des_jambes * visee) * hanches.basis
+	var campe: float = visee * (1.0 - marche)
+	hanches.origin.y -= BASSIN_PLUS_BAS * campe
+	squelette.set_bone_global_pose(_hanches, hanches)
+	if campe <= 0.0:
+		return
+	# À l'arrêt : le pied gauche devant, le droit derrière, bien campé.
+	for i: int in 2:
+		var angle: float = ECART_DES_JAMBES * campe * (-1.0 if i == 0 else 1.0)
+		var axe: Vector3 = hanches.basis.x.normalized()
+		var pied: Basis = squelette.get_bone_global_pose(_pieds[i]).basis
+		var cuisse: Transform3D = squelette.get_bone_global_pose(_cuisses[i])
+		cuisse.basis = Basis(axe, angle) * cuisse.basis
+		squelette.set_bone_global_pose(_cuisses[i], cuisse)
+		_orienter(squelette, _pieds[i], pied)   # Le pied reste à plat.
+
+
+func _poser_le_dos(squelette: Skeleton3D) -> void:
+	# On lit les os avant d'y toucher : bouger le bas du dos déplace le haut.
+	var os: Array[int] = [_dos[0], _dos[1], _dos[2], _cou, _tete]
+	var avant: Array[Basis] = []
+	for numero: int in os:
+		avant.append(squelette.get_bone_global_pose(numero).basis.orthonormalized())
+	var penche: float = -hauteur_de_tir * PART_DU_DOS_POUR_VISER_HAUT
+	for i: int in 3:
+		var voulu: Basis = Basis(Vector3.RIGHT, penche * PARTS_DU_DOS[i]) \
+				* Basis(Vector3.UP, lerpf(angle_des_jambes, ANGLE_DE_LA_POITRINE, PARTS_DU_DOS[i]))
+		_orienter(squelette, os[i], avant[i].slerp(voulu, visee * FERMETE_DU_DOS))
+	# Le cou fait la moitié du chemin, la tête regarde la cible.
+	var cou: Basis = Basis(Vector3.RIGHT, penche) * Basis(Vector3.UP, ANGLE_DE_LA_POITRINE * 0.55)
+	var tete: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir * 0.85) * Basis(Vector3.UP, ANGLE_DE_LA_POITRINE * 0.05)
+	_orienter(squelette, _cou, avant[3].slerp(cou, visee))
+	_orienter(squelette, _tete, avant[4].slerp(tete, visee))
+
+
+# --- Les bras ----------------------------------------------------------------
+
+func _poser_le_bras_gauche(squelette: Skeleton3D) -> void:
+	var epaule: Vector3 = squelette.get_bone_global_pose(_gauche.haut).origin
+	var poignet_du_geste: Vector3 = squelette.get_bone_global_pose(_gauche.main).origin
+
+	# L'arc le long du corps.
+	var place: Vector3 = epaule + PORT_DEPUIS_L_EPAULE
+	place.z += (poignet_du_geste.z - epaule.z) * BALANCEMENT
+	var main: Basis = _orientation_de_la_main(_gauche, PORT_DOIGTS, PORT_PAUME)
+	var coude: Vector3 = PORT_COUDE
+
+	# L'arc levé vers la cible.
+	if visee > 0.0:
+		var part: float = smoothstep(0.0, 1.0, visee)
+		var tir := Basis(Vector3.RIGHT, -hauteur_de_tir)
+		var poignee: Vector3 = Vector3(POIGNEE_X, epaule.y, epaule.z) + tir * POIGNEE_DEPUIS_L_EPAULE
+		place = place.lerp(poignee + tir * POIGNET_GAUCHE, part)
+		main = main.slerp(tir * _orientation_de_la_main(_gauche, Vector3(0, 0, 1), Vector3(-1, 0, 0)), part)
+		coude = coude.lerp(Vector3(0.6, -0.8, 0.0), part)
+
+	# La main va chercher l'arc dans le dos, puis revient avec.
+	var au_dos: float = 1.0 - smoothstep(MOMENT_MAIN_AU_DOS, 1.0, sortie)
+	if au_dos > 0.0:
+		place = place.lerp(epaule + DOS_DEPUIS_L_EPAULE, au_dos)
+		# Entre les deux, la main passe loin du corps, pas à travers l'épaule.
+		place += Vector3(0.16, 0.0, 0.2) * sin(au_dos * PI)
+		main = main.slerp(_orientation_de_la_main(_gauche, DOS_DOIGTS, DOS_PAUME), au_dos)
+		coude = coude.lerp(DOS_COUDE, au_dos)
+
+	var force: float = smoothstep(0.0, MOMENT_MAIN_AU_DOS, sortie)
+	_plier_le_bras(squelette, _gauche, place, main, coude, force)
+	var ferme: float = lerpf(DOIGTS_OUVERTS, 1.0, smoothstep(MOMENT_MAIN_AU_DOS - 0.1, MOMENT_MAIN_AU_DOS, sortie))
+	_fermer_les_doigts(squelette, _gauche, ferme, force)
+
+
+func _poser_le_bras_droit(squelette: Skeleton3D) -> void:
+	# Au carquois : la main descend sur les plumes.
+	var carquois: Transform3D = _carquois_maintenant(squelette)
+	var haut: Vector3 = carquois.basis.y.normalized()
+	var au_carquois: Vector3 = carquois.origin + haut * (PRISE_DE_LA_FLECHE + POIGNET_DROIT.z)
+	var main_carquois: Basis = _orientation_de_la_main(_droit, -haut, Vector3(1, 0, 0))
+	# Sur la corde.
+	var arc: Transform3D = _arc_en_main(squelette)
+	var recul: float = 0.13 * lacher
+	var a_la_joue: Vector3 = arc * (POIGNET_DROIT + Vector3(0.05 * lacher, 0.0, distance_de_la_corde() + recul))
+	var main_corde: Basis = _orientation_de_la_main(_droit,
+			arc.basis * Vector3(-0.12, 0.0, -1.0), arc.basis * Vector3(-1.0, 0.0, 0.1))
+	# Entre les deux, un arc de cercle qui passe à côté de l'épaule.
+	var t: float = smoothstep(0.0, 1.0, a_la_corde)
+	var detour: Vector3 = squelette.get_bone_global_pose(_hanches).origin + DETOUR
+	var place: Vector3 = au_carquois.lerp(detour, t).lerp(detour.lerp(a_la_joue, t), t)
+	var coude: Vector3 = Vector3(-0.7, 0.0, -0.7).lerp(Vector3(-0.5, 0.35, -0.6), t)
+	var force: float = smoothstep(0.0, 1.0, main_droite)
+	_plier_le_bras(squelette, _droit, place, main_carquois.slerp(main_corde, t), coude, force)
+	_fermer_les_doigts(squelette, _droit, lerpf(1.0, DOIGTS_OUVERTS, lacher), force)
+
+
+# Pose un bras : le poignet à `place`, la main orientée comme `main`, le coude
+# du côté de `vers_le_coude`. `force` : 0 = le geste normal, 1 = cette pose.
+func _plier_le_bras(squelette: Skeleton3D, bras: Bras, place: Vector3, main: Basis,
+		vers_le_coude: Vector3, force: float) -> void:
+	var os: Array[int] = [bras.haut, bras.bas, bras.main]
+	var geste: Array[Quaternion] = []
+	for numero: int in os:
+		geste.append(squelette.get_bone_pose_rotation(numero))
+
+	# Un triangle dont on connaît les trois côtés : le bras, l'avant-bras, et
+	# la distance entre l'épaule et le poignet. On en déduit le coude.
+	var epaule: Vector3 = squelette.get_bone_global_pose(bras.haut).origin
+	var a: float = bras.longueur_haut
+	var b: float = bras.longueur_bas
+	var vers: Vector3 = place - epaule
+	var distance: float = clampf(vers.length(), 0.12, (a + b) * 0.998)
+	var axe: Vector3 = vers.normalized()
+	var x: float = (a * a - b * b + distance * distance) / (2.0 * distance)
+	var hauteur: float = sqrt(maxf(a * a - x * x, 0.0))
+	var pole: Vector3 = (vers_le_coude - axe * vers_le_coude.dot(axe)).normalized()
+	var coude: Vector3 = epaule + axe * x + pole * hauteur
+	var d1: Vector3 = (coude - epaule).normalized()
+	var d2: Vector3 = (epaule + axe * distance - coude).normalized()
+	var plan: Vector3 = d1.cross(d2).normalized()
+
+	var repos: Basis = _repere(Vector3(bras.signe, 0, 0), Vector3(0, -bras.signe, 0))
+	_orienter_depuis_le_repos(squelette, bras.haut, repos, _repere(d1, plan))
+	# L'avant-bras vrille à moitié avec la main, comme un vrai.
+	var paume_du_coude: Vector3 = _repere(d2, plan) * repos.inverse() * Vector3.DOWN
+	var paume: Vector3 = main * squelette.get_bone_global_rest(bras.main).basis.orthonormalized().inverse() * Vector3.DOWN
+	paume = (paume - d2 * paume.dot(d2)).normalized()
+	var milieu: Vector3 = paume_du_coude + paume
+	if milieu.length() < 0.2:
+		milieu = paume_du_coude
+	_orienter_depuis_le_repos(squelette, bras.bas,
+			_repere(Vector3(bras.signe, 0, 0), Vector3.DOWN), _repere(d2, milieu))
+	_orienter(squelette, bras.main, main)
+
+	if force < 1.0:
+		for i: int in os.size():
+			squelette.set_bone_pose_rotation(os[i],
+					geste[i].slerp(squelette.get_bone_pose_rotation(os[i]), force))
+
+
+# `ferme` : 0 = main ouverte, 1 = doigts serrés.
+func _fermer_les_doigts(squelette: Skeleton3D, bras: Bras, ferme: float, force: float) -> void:
+	for phalange: Dictionary in bras.phalanges:
+		var angles: Array = DOIGTS_SUR_L_ARC if bras.signe > 0.0 else DOIGTS_SUR_LA_CORDE[phalange["doigt"]]
+		var voulu: Quaternion = (phalange["repos"] as Quaternion) \
+				* Quaternion(phalange["axe"], deg_to_rad(angles[phalange["rang"]]) * ferme)
+		squelette.set_bone_pose_rotation(phalange["os"],
+				squelette.get_bone_pose_rotation(phalange["os"]).slerp(voulu, force))
+
+
+# --- Petits outils -----------------------------------------------------------
+
+func _apprendre_un_bras(cote: String, signe: float) -> Bras:
+	var squelette: Skeleton3D = get_skeleton()
+	var bras := Bras.new()
+	bras.signe = signe
+	bras.haut = squelette.find_bone(cote + "UpperArm")
+	bras.bas = squelette.find_bone(cote + "LowerArm")
+	bras.main = squelette.find_bone(cote + "Hand")
+	var epaule: Vector3 = squelette.get_bone_global_rest(bras.haut).origin
+	var coude: Vector3 = squelette.get_bone_global_rest(bras.bas).origin
+	var poignet: Vector3 = squelette.get_bone_global_rest(bras.main).origin
+	bras.longueur_haut = epaule.distance_to(coude)
+	bras.longueur_bas = coude.distance_to(poignet)
+	for doigt: String in DOIGTS_SUR_LA_CORDE:
+		for rang: int in PHALANGES.size():
+			var os: int = squelette.find_bone(cote + doigt + PHALANGES[rang])
+			if os < 0:
+				continue
+			# Les doigts plient autour de l'axe du pouce, vers la paume.
+			var repos: Basis = squelette.get_bone_global_rest(os).basis.orthonormalized()
+			bras.phalanges.append({
+				"os": os, "doigt": doigt, "rang": rang,
+				"repos": squelette.get_bone_rest(os).basis.get_rotation_quaternion(),
+				"axe": (repos.inverse() * Vector3(0, 0, -signe)).normalized(),
+			})
+	return bras
+
+
+# L'orientation de la main quand ses doigts pointent vers `doigts` et que sa
+# paume regarde vers `paume`.
+func _orientation_de_la_main(bras: Bras, doigts: Vector3, paume: Vector3) -> Basis:
+	var au_repos: Basis = _repere(Vector3(bras.signe, 0, 0), Vector3.DOWN)
+	return _repere(doigts, paume) * au_repos.inverse() \
+			* get_skeleton().get_bone_global_rest(bras.main).basis.orthonormalized()
+
+
+# Une orientation dont le premier axe suit `direction`, le deuxième `normale`.
+func _repere(direction: Vector3, normale: Vector3) -> Basis:
+	var d: Vector3 = direction.normalized()
+	var n: Vector3 = (normale - d * normale.dot(d)).normalized()
+	return Basis(d, n, d.cross(n))
+
+
+func _orienter_depuis_le_repos(squelette: Skeleton3D, os: int, repos: Basis, voulu: Basis) -> void:
+	_orienter(squelette, os, voulu * repos.inverse()
+			* squelette.get_bone_global_rest(os).basis.orthonormalized())
+
+
+# Donne à un os cette orientation, sans le déplacer.
+func _orienter(squelette: Skeleton3D, os: int, orientation: Basis) -> void:
+	var pose: Transform3D = squelette.get_bone_global_pose(os)
+	pose.basis = orientation.orthonormalized()
+	squelette.set_bone_global_pose(os, pose)

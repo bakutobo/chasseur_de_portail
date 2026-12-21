@@ -119,6 +119,10 @@ var _main_sur_le_fourreau: TenueDeLame = null
 var _cible_de_la_main: Marker3D = null
 # Empêche l'épée d'entrer dans le corps du héros (voir `garde_de_lame.gd`).
 var _garde_de_lame: GardeDeLame = null
+## Pose le corps quand le héros a un arc (commandé par `arc_heros.gd`).
+var geste_de_l_arc: GesteDeLArc = null
+## Vrai quand il recule en visant à l'arc : la marche se joue à l'envers.
+var marche_a_reculons: bool = false
 var _encaisse: EncaisserCoup = null
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
 var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
@@ -166,6 +170,10 @@ func _ready() -> void:
 	_preparer_les_gestes()
 	_preparer_le_bras_arme()
 	_preparer_le_fourreau()
+	geste_de_l_arc = GesteDeLArc.new()
+	geste_de_l_arc.name = "GesteDeLArc"
+	_squelette.add_child(geste_de_l_arc)
+	geste_de_l_arc.installer()
 	# Les pieds se posent sur le vrai sol (marches, pentes : voir `pieds_au_sol.gd`).
 	SolDesPieds.ecouter()
 	# Les effets de combat sont dessinés une fois au chargement de chaque zone.
@@ -400,6 +408,8 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 			fondu = FONDU_GARDE  # Il se redresse doucement.
 		_joueur.play(nom, fondu)
 	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
+	if marche_a_reculons and nom == &"Walk":
+		_joueur.speed_scale *= -1.0
 
 
 # --- Le fourreau -----------------------------------------------------------
