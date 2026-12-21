@@ -197,6 +197,9 @@ func _ready() -> void:
 	_bras_camera.spring_length = distance_camera
 	# La caméra ne doit pas rester coincée dans le corps du héros.
 	_bras_camera.add_excluded_object(get_rid())
+	# Elle bute aussi sur la vraie forme des bâtiments (voir `SolDesPieds`) :
+	# sinon elle entrait dans les étages des maisons, qu'on voyait alors sans murs.
+	_bras_camera.collision_mask |= SolDesPieds.COUCHE_CAMERA
 	Evenements.zone_changee.connect(_on_zone_changee)
 	_combat.attaque_commencee.connect(_on_combat_attaque_commencee)
 	_combat.arme_changee.connect(_on_combat_arme_changee)

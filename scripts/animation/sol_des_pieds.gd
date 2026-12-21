@@ -14,6 +14,15 @@ class_name SolDesPieds
 
 ## La couche 11 : seulement pour les pieds.
 const COUCHE: int = 1 << 10
+## La couche 13 : seulement pour la caméra. Les murs invisibles des maisons
+## (`Collisions-colonly`) s'arrêtent à 6 m de haut et ne suivent pas les
+## étages qui débordent sur la rue : la caméra, placée haut, entrait dans les
+## étages, et de l'intérieur on ne voit pas les murs (ils ne sont peints que
+## dehors). On lui donne donc la vraie forme des bâtiments.
+const COUCHE_CAMERA: int = 1 << 12
+## Pour la caméra : seulement les gros morceaux (pas les lanternes, les pots,
+## les pavés), sinon elle sauterait à chaque petit objet.
+const NOMS_DES_PETITS: Array[String] = ["Details", "Paves", "Sol"]
 const NOMS_IGNORES: Array[String] = ["Lointain", "Eau", "Tissu"]
 
 static var _ecoute: bool = false
@@ -45,15 +54,26 @@ static func preparer(zone: Node) -> void:
 	sol.name = "SolDesPieds"
 	sol.collision_layer = COUCHE
 	sol.collision_mask = 0
+	var murs: StaticBody3D = StaticBody3D.new()
+	murs.name = "MursDeLaCamera"
+	murs.collision_layer = COUCHE_CAMERA
+	murs.collision_mask = 0
 	for maillage: MeshInstance3D in decor.find_children("*", "MeshInstance3D", true, false):
 		if maillage.mesh == null or NOMS_IGNORES.any(func(nom: String) -> bool: return String(maillage.name).contains(nom)):
 			continue
+		var place: Transform3D = (zone as Node3D).global_transform.affine_inverse() * maillage.global_transform \
+				if zone is Node3D else maillage.global_transform
 		var forme: CollisionShape3D = CollisionShape3D.new()
 		forme.shape = _forme_de(maillage.mesh)
+		forme.transform = place
 		sol.add_child(forme)
-		forme.transform = (zone as Node3D).global_transform.affine_inverse() * maillage.global_transform \
-				if zone is Node3D else maillage.global_transform
+		if not NOMS_DES_PETITS.any(func(nom: String) -> bool: return String(maillage.name).begins_with(nom)):
+			var mur: CollisionShape3D = CollisionShape3D.new()
+			mur.shape = forme.shape
+			mur.transform = place
+			murs.add_child(mur)
 	zone.add_child(sol)
+	zone.add_child(murs)
 
 
 static func _forme_de(maillage: Mesh) -> Shape3D:
