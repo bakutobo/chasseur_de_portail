@@ -165,12 +165,20 @@ const ELITE_OPACITE: float = 0.22
 ## son attaque (comme les petits ennemis d'Elden Ring, qui sursautent quand
 ## on les touche) :
 ##   1 = légère : le premier coup l'arrête (Rôdeur, Ombre, Mage) ;
-##   2 = moyenne : elle encaisse le premier, le deuxième l'arrête (Garde) ;
+##   2 = moyenne : son armure ne se met en place qu'à la fin de son
+##       avertissement (voir `debut_de_l_armure`) : un coup avant l'arrête,
+##       après elle encaisse le premier et le deuxième l'arrête (Garde) ;
 ##   0 = lourde : jamais. Seul son équilibre qui casse l'arrête (Colosse).
 ## Une fois son coup parti (état ATTAQUE), il va au bout. Mais juste après la
 ## touche, une créature légère ou moyenne sursaute de nouveau si on la
 ## frappe : c'est le moment de la punir.
 @export var coups_pour_l_interrompre: int = 1
+## Pour une créature moyenne : à partir de quelle part de son avertissement
+## son armure tient (0,9 = les derniers 10 %). Avant, un seul coup l'arrête :
+## un joueur qui réagit à son signal a le temps de la couper (mesuré : un
+## joueur qui frappe 0,25 s après le début du signal touche 0,55 s après). 1 = pas d'armure
+## avant la fin (rien ne change pour une créature légère ou lourde).
+@export_range(0.0, 1.0) var debut_de_l_armure: float = 1.0
 ## Vrai : elle continue de viser sa cible pendant l'avertissement (le Mage).
 @export var vise_pendant_preparation: bool = false
 ## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
@@ -536,8 +544,9 @@ func _quand_blesse(coup: Coup) -> void:
 		Etat.PREPARATION:
 			# Elle prévient : selon sa sorte, ce coup peut couper son attaque.
 			_coups_pendant_preparation += 1
-			if coups_pour_l_interrompre > 0 \
-					and _coups_pendant_preparation >= coups_pour_l_interrompre:
+			var part: float = _temps_etat / maxf(0.05, duree_avertissement)
+			if coups_pour_l_interrompre > 0 and (part < debut_de_l_armure \
+					or _coups_pendant_preparation >= coups_pour_l_interrompre):
 				_etre_interrompue()
 		Etat.ATTAQUE:
 			# Son coup est parti : il va au bout. Mais une fois la touche passée,
