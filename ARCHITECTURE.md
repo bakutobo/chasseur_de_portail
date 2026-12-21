@@ -605,3 +605,34 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
 - **Les outils** : `scenes/outils/essai_brumefer` (y jouer directement),
   `controle_brumefer` (le vrai héros fait les trajets et parle aux marchands)
   et `images_brumefer` (captures et mesure des FPS).
+
+## 20. La mine de Brumefer
+
+La zone `scenes/zones/mine/` : cinq lieux l'un sous l'autre (entrée, puits,
+galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
+`BossSol` est au milieu du sol, rien ne s'y bat encore.
+
+- **Le décor** vient de `assets/modeles/scripts_blender/mine.py`
+  (`assets/modeles/decor/mine/mine.glb`). `matieres_mine.gd` l'habille avec les
+  textures CC0 déjà dans le projet, `ambiance_mine.gd` n'allume que le lieu où
+  l'on est et ses voisins. Lumière chaude pour les lanternes, violet réservé aux
+  cristaux et aux maudits.
+- **Les combats** : le tableau `SALLES` de `mine.gd`, lu par `SalleMine`. C'est
+  une `SalleChateau` dont les créatures viennent par groupes, au fil de la
+  descente, par des galeries situées devant le héros. Pour changer un combat,
+  on ne touche qu'à ce tableau.
+- **Les chutes** : la zone `Vide` ramène au bord le héros et les créatures (jamais
+  à côté du héros). `rattrapage`, sur le pont, fait venir les groupes qu'un
+  héros tombé d'un palier aurait sautés. Une salle ne peut pas rester bloquée.
+- **Le Piocheur** (`scenes/ennemis/piocheur/`) : il prévient 0,9 s, frappe là où
+  tombe le bec de sa pioche, et reste planté 1,5 s s'il rate (coups reçus
+  × 1,5). Un coup paré ou bloqué n'est pas raté.
+- **Le Porte-lanterne** (`scenes/ennemis/porte_lanterne/`) : il écoute le signal
+  `blesse` des créatures de son cercle (5,5 m) et leur rend la moitié des PV
+  perdus avant qu'on regarde si elles sont mortes. `ennemi.gd` n'en sait rien.
+- **Leurs modèles** : `assets/modeles/scripts_blender/mineurs.py`, sur le squelette
+  des autres créatures (`creatures.py`).
+- **Les outils** : `scenes/outils/controle_mine/` contient `controle_mine` (un héros
+  piloté fait les quatre combats), `controle_ennemis_mine` (les règles des deux
+  créatures) et `mesure_mine` (images par seconde, comparées au château).
+  `scenes/outils/images_mine/` prend les images du décor et des créatures.

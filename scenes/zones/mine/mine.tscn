@@ -80,7 +80,7 @@ titre = "Retour à Brumefer"
 [node name="Vide" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -28, -46)
 collision_layer = 64
-collision_mask = 2
+collision_mask = 6
 
 [node name="Forme" type="CollisionShape3D" parent="Vide"]
 shape = SubResource("Forme_vide")
@@ -88,7 +88,7 @@ shape = SubResource("Forme_vide")
 [node name="Filet" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -60, -90)
 collision_layer = 64
-collision_mask = 2
+collision_mask = 6
 
 [node name="Forme" type="CollisionShape3D" parent="Filet"]
 shape = SubResource("Forme_filet")
@@ -127,50 +127,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -22.9, -145)
 
 [node name="Bord_11" type="Marker3D" parent="RetoursAuBord"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -26.9, -170)
-
-[node name="Apparitions" type="Node3D" parent="."]
-
-[node name="Entree_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0, -15)
-
-[node name="Entree_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 0, -17)
-
-[node name="Puits_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.75, -4, -59.75)
-
-[node name="Puits_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13.75, -8, -59.75)
-
-[node name="Puits_03" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, -12, -32.25)
-
-[node name="Galerie_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.5, -16, -88)
-
-[node name="Galerie_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, -18, -84)
-
-[node name="Veine_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, -20, -117)
-
-[node name="Veine_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 40, -20, -117)
-
-[node name="Veine_03" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, -23, -146)
-
-[node name="Veine_04" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 38, -23, -146)
-
-[node name="Veine_05" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, -23, -138)
-
-[node name="Fonderie_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, -27, -182)
-
-[node name="Fonderie_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 36, -27, -182)
 
 [node name="BossApparition" type="Marker3D" parent="."]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, -27, -190)
