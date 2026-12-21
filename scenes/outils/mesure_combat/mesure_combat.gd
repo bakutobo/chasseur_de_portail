@@ -47,12 +47,16 @@ const DEGATS_EN_PLUS_PAR_SALLE: float = 0.07
 ## « Au signal » : les créatures ont ce multiple de leurs PV, pour survivre à
 ## plusieurs essais (sinon le premier coup les tue et on ne mesure rien).
 const SOLIDITE_AU_SIGNAL: float = 4.0
+## « Au signal » : le héros appuie ce temps après le début de l'avertissement,
+## le temps qu'il faut à un joueur pour voir le signe et réagir.
+const TEMPS_DE_REACTION: float = 0.25
 
 var _heros: Heros
 var _combat: CombatHeros
 var _zone: Node3D
 var _rapport: PackedStringArray = []
 var _sortie: String = ""
+var _seulement: String = ""   # « au_signal » : ne mesurer que ces duels.
 
 # Les compteurs d'un essai (remis à zéro au début de chaque essai).
 var _coups_portes: int = 0
@@ -76,6 +80,8 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--sortie="):
 			_sortie = argument.get_slice("=", 1)
+		if argument.begins_with("--seulement="):
+			_seulement = argument.get_slice("=", 1)
 	var jeu: Node = (load("res://scenes/principal/principal.tscn") as PackedScene).instantiate()
 	add_child(jeu)
 	await _attendre(2.0)
@@ -98,8 +104,20 @@ func _ready() -> void:
 	_titre("Mesure du combat (" + Time.get_datetime_string_from_system() + ")")
 	_ligne("Héros : niveau %d, Force %d, palier de l'épée %d, %d PV." % [
 			Partie.niveau, _combat.force, Partie.palier_epee, _heros.points_de_vie_max])
-	_fiches()
+	if _seulement != "au_signal":
+		await _mesurer_les_fiches_et_les_duels()
+	_titre("Duels : le héros frappe 0,25 s après le début de l'avertissement, le temps de réagir (créatures 4 fois plus solides, pour durer)")
+	_entete_duel()
+	for nom: String in ["rodeur", "ombre_rapide", "garde_maudite", "colosse"]:
+		await _duel(nom, "au_signal", 0, SOLIDITE_AU_SIGNAL)
+	if _seulement != "au_signal":
+		await _mesurer_les_groupes()
+	_ecrire_le_rapport()
+	get_tree().quit()
 
+
+func _mesurer_les_fiches_et_les_duels() -> void:
+	_fiches()
 	_titre("Duels : le héros frappe sans arrêt, sans esquiver ni parer")
 	_entete_duel()
 	for nom: String in ["rodeur", "garde_maudite", "ombre_rapide", "colosse"]:
@@ -107,11 +125,8 @@ func _ready() -> void:
 	for nom: String in ["rodeur", "garde_maudite", "colosse"]:
 		await _duel(nom, "frappe", RANG_SALLE_4)
 
-	_titre("Duels : le héros frappe juste quand la créature commence à prévenir (créatures 4 fois plus solides, pour durer)")
-	_entete_duel()
-	for nom: String in ["rodeur", "ombre_rapide", "garde_maudite", "colosse"]:
-		await _duel(nom, "au_signal", 0, SOLIDITE_AU_SIGNAL)
 
+func _mesurer_les_groupes() -> void:
 	_titre("Groupes, renforcés comme dans la salle 4")
 	_ligne("| Groupe | Héros | Durée | Coups portés | Attaques lancées | Une attaque toutes les | Au plus en même temps | Coupées | Coups reçus | PV perdus | Première chute | Tuées |")
 	_ligne("|---|---|---|---|---|---|---|---|---|---|---|---|")
@@ -127,9 +142,6 @@ func _ready() -> void:
 			_gels, 1000.0 * _gel_reel / maxf(1.0, _gels)])
 	_ligne("- Le héros figé avec la créature touchée, le reste du jeu continue (`GelDeCoup`) : %d fois, %.0f ms en moyenne." % [
 			_gels_locaux, 1000.0 * _gel_local_reel / maxf(1.0, _gels_locaux)])
-
-	_ecrire_le_rapport()
-	get_tree().quit()
 
 
 func _process(_delta: float) -> void:
@@ -255,6 +267,7 @@ func _jouer(creatures: Array[Creature], mode: String) -> Dictionary:
 	var t: float = 0.0
 	var prochain_appui: float = 0.0
 	var premiere_chute: float = -1.0
+	var appuis_prevus: Array[float] = []   # « Au signal » : quand appuyer.
 	while t < DUREE_MAX_D_UN_ESSAI:
 		await get_tree().physics_frame
 		t += IMAGE
@@ -280,11 +293,14 @@ func _jouer(creatures: Array[Creature], mode: String) -> Dictionary:
 				if avant == Creature.Etat.PREPARATION and maintenant != Creature.Etat.ATTAQUE:
 					coupees += 1
 				if maintenant == Creature.Etat.PREPARATION and mode == "au_signal":
-					_appuyer()
+					appuis_prevus.append(t + TEMPS_DE_REACTION)
 				etats[creature] = maintenant
 		en_meme_temps = maxi(en_meme_temps, occupees)
 		if vivantes == 0:
 			break
+		if not appuis_prevus.is_empty() and t >= appuis_prevus[0]:
+			appuis_prevus.pop_front()
+			_appuyer()
 		if mode == "frappe" and t >= prochain_appui:
 			prochain_appui = t + ECART_ENTRE_APPUIS
 			_appuyer()

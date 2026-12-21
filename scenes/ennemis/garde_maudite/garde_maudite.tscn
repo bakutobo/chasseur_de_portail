@@ -15,12 +15,13 @@ points_de_vie_max = 6
 degats = 16
 vitesse = 2.4
 portee_attaque = 2.3
-duree_avertissement = 0.65
+duree_avertissement = 0.8
 experience = 2
 or_lache = 5
 duree_attaque = 0.7
 moment_de_la_touche = 0.12
 coups_pour_l_interrompre = 2
+debut_de_l_armure = 0.9
 rayon = 0.6
 vitesse_de_l_animation = 1.6
 

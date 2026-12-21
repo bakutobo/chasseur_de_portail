@@ -116,8 +116,10 @@ const PAS_D_ARRET_IMAGE: float = -1.0
 ## Quand le héros est touché, lui et celui qui frappe se figent aussi un
 ## instant : on sent le coup reçu, et on voit qui l'a donné.
 const ARRET_IMAGE_BLESSE: float = 0.06
+## Un coup d'au moins DEGATS_D_UN_COUP_LOURD (le Colosse) fige plus longtemps.
+## (Ce n'est pas le seuil qui jette le héros à terre : voir `heros.gd`.)
 const ARRET_IMAGE_BLESSE_LOURD: float = 0.1
-const DEGATS_D_UN_COUP_LOURD: int = 25
+const DEGATS_D_UN_COUP_LOURD: int = 20
 const SECOUSSE_COUP: float = 0.25
 const SECOUSSE_CRITIQUE: float = 0.5
 const SECOUSSE_MORT_EN_PLUS: float = 0.15
