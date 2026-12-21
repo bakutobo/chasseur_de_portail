@@ -1,0 +1,323 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/zones/brumefer/brumefer.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
+[ext_resource type="PackedScene" path="res://assets/modeles/decor/brumefer/brumefer.glb" id="3_decor"]
+[ext_resource type="Shader" path="res://scenes/zones/chateau/ciel_chateau.gdshader" id="4_ciel"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciel/crepuscule_qwantani_4k.hdr" id="5_hdr"]
+[ext_resource type="Script" path="res://scenes/zones/brumefer/ambiance_brumefer.gd" id="6_ambiance"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/habitant.gd" id="10_habitant"]
+[ext_resource type="Script" path="res://scenes/zones/brumefer/marchand_brumefer.gd" id="11_marchand"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysan.glb" id="20_paysan"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysanne.glb" id="21_paysanne"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/marchand.glb" id="22_marchand"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/forgeron.glb" id="23_forgeron"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/foule_boucle.ogg" id="30_foule"]
+
+[sub_resource type="NavigationMesh" id="Carte_chemins"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+sample_partition_type = 1
+cell_size = 0.25
+cell_height = 0.25
+agent_height = 2.0
+agent_radius = 0.5
+agent_max_climb = 0.5
+agent_max_slope = 42.0
+
+[sub_resource type="FastNoiseLite" id="Bruit_nuages"]
+noise_type = 1
+frequency = 0.006
+fractal_octaves = 6
+fractal_lacunarity = 2.1
+fractal_gain = 0.52
+
+[sub_resource type="NoiseTexture2D" id="Texture_nuages"]
+width = 1024
+height = 1024
+seamless = true
+seamless_blend_skirt = 0.2
+generate_mipmaps = true
+noise = SubResource("Bruit_nuages")
+
+[sub_resource type="ShaderMaterial" id="Ciel_du_soir"]
+shader = ExtResource("4_ciel")
+shader_parameter/ciel_hdr = ExtResource("5_hdr")
+shader_parameter/bruit_nuages = SubResource("Texture_nuages")
+shader_parameter/exposition = 0.34
+shader_parameter/teinte = Vector3(0.8, 0.92, 1.12)
+shader_parameter/desaturation = 0.5
+shader_parameter/zenith_sombre = 0.42
+shader_parameter/couverture = 0.36
+shader_parameter/douceur = 0.32
+shader_parameter/opacite_nuages = 0.88
+shader_parameter/ombre_nuages = Color(0.27, 0.3, 0.37, 1)
+shader_parameter/bord_couchant = Color(1, 0.8, 0.7, 1)
+shader_parameter/force_couchant = 0.2
+shader_parameter/force_lune = 0.0
+shader_parameter/direction_lune = Vector3(0, -1, 0.05)
+shader_parameter/force_etoiles = 0.0
+shader_parameter/couleur_sous_horizon = Color(0.3, 0.33, 0.4, 1)
+shader_parameter/force_ambiance = 0.8
+
+[sub_resource type="Sky" id="Ciel"]
+sky_material = SubResource("Ciel_du_soir")
+process_mode = 3
+
+[sub_resource type="Environment" id="Environnement_brumefer"]
+background_mode = 2
+sky = SubResource("Ciel")
+ambient_light_source = 3
+ambient_light_color = Color(0.45, 0.52, 0.68, 1)
+ambient_light_sky_contribution = 0.5
+ambient_light_energy = 1.0
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.4
+ssil_enabled = true
+ssil_intensity = 0.7
+glow_enabled = true
+glow_intensity = 0.5
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_light_color = Color(0.36, 0.41, 0.52, 1)
+fog_light_energy = 0.9
+fog_density = 0.0045
+fog_sky_affect = 0.15
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.011
+volumetric_fog_albedo = Color(0.68, 0.73, 0.84, 1)
+volumetric_fog_emission = Color(0.012, 0.014, 0.02, 1)
+volumetric_fog_anisotropy = 0.4
+volumetric_fog_length = 80.0
+volumetric_fog_ambient_inject = 0.3
+adjustment_enabled = true
+adjustment_contrast = 1.07
+adjustment_saturation = 0.92
+
+[sub_resource type="Curve3D" id="Courbe_basse"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -5, 0, 53, 0, 0, 0, 0, 0, 0, -4, 0, 41, 0, 0, 0, 0, 0, 0, 3.5, 0, 33, 0, 0, 0, 0, 0, 0, 4, 0, 25),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Courbe_forge"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 4, 5, 7, 0, 0, 0, 0, 0, 0, 4.2, 5, -5, 0, 0, 0, 0, 0, 0, -3, 5, -15, 0, 0, 0, 0, 0, 0, 3, 5, -23),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Courbe_mine"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 3, 10, -42, 0, 0, 0, 0, 0, 0, -3.2, 10, -47, 0, 0, 0, 0, 0, 0, -7, 10, -52, 0, 0, 0, 0, 0, 0, -2.6, 10, -61),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[node name="Brumefer" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("Carte_chemins")
+
+[node name="Decor" type="Node3D" parent="Navigation"]
+
+[node name="Ville" parent="Navigation/Decor" instance=ExtResource("3_decor")]
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.298836, 0.640856, 0, 0.906308, 0.422618, -0.707107, -0.298836, 0.640856, 0, 40, 0)
+light_color = Color(0.72, 0.8, 1, 1)
+light_energy = 1.05
+light_angular_distance = 1.5
+light_volumetric_fog_energy = 1.2
+shadow_enabled = true
+shadow_blur = 1.6
+directional_shadow_max_distance = 95.0
+directional_shadow_pancake_size = 60.0
+
+[node name="Environnement" type="WorldEnvironment" parent="."]
+environment = SubResource("Environnement_brumefer")
+
+[node name="Ambiance" type="Node3D" parent="." node_paths=PackedStringArray("decor", "soleil", "environnement")]
+script = ExtResource("6_ambiance")
+decor = NodePath("../Navigation/Decor")
+soleil = NodePath("../Soleil")
+environnement = NodePath("../Environnement")
+
+[node name="DepartHeros" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 50)
+
+[node name="RetourDeLaMine" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 10, -57)
+
+[node name="Chemins" type="Node3D" parent="."]
+
+[node name="RueBasse" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_basse")
+
+[node name="RueDeLaForge" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_forge")
+
+[node name="CourDeLaMine" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_mine")
+
+[node name="Habitants" type="Node3D" parent="."]
+
+[node name="Toujours" type="Node3D" parent="Habitants"]
+
+[node name="SiEteinte" type="Node3D" parent="Habitants"]
+
+[node name="SiRallumee" type="Node3D" parent="Habitants"]
+
+[node name="MarchandPotions" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(10.3, 0, 34)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("22_marchand")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="Marchand" type="Area3D" parent="Habitants/Toujours/MarchandPotions"]
+script = ExtResource("11_marchand")
+nom_affiche = "le marchand de potions"
+titre_boutique = "Le marchand de potions"
+
+[node name="Habitante" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(5.6, 5, -8.2)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.96
+
+[node name="Marchand" type="Area3D" parent="Habitants/Toujours/Habitante"]
+script = ExtResource("11_marchand")
+sorte = 1
+nom_affiche = "une habitante"
+replique = "La mine a été prise par des monstres. Depuis, la forge est froide et plus personne n'ose y descendre."
+replique_rallumee = "La mine est à nous de nouveau. Écoute le marteau : Brumefer respire enfin !"
+
+[node name="MineurDeLaRue" type="Node3D" parent="Habitants/Toujours" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/RueBasse")
+depart = 0.1
+vitesse = 0.95
+taille = 1.02
+
+[node name="MineurAuFeu" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(-5.7, 0, 26.5)
+rotation = Vector3(0, -2.2565, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="Forgeron" type="Node3D" parent="Habitants/SiEteinte"]
+position = Vector3(-15.2, 5, -9.4)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("23_forgeron")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="Marchand" type="Area3D" parent="Habitants/SiEteinte/Forgeron"]
+script = ExtResource("11_marchand")
+nom_affiche = "le forgeron"
+titre_boutique = "Le forgeron"
+
+[node name="Forgeron" type="Node3D" parent="Habitants/SiRallumee" node_paths=PackedStringArray("enclume")]
+position = Vector3(-15.2, 5, -9.4)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("23_forgeron")
+facon_de_vivre = 2
+geste_sur_place = &"Idle"
+enclume = NodePath("../../../Navigation/Decor/Ville/Enclume")
+
+[node name="Marchand" type="Area3D" parent="Habitants/SiRallumee/Forgeron"]
+script = ExtResource("11_marchand")
+nom_affiche = "le forgeron"
+titre_boutique = "Le forgeron"
+
+[node name="PaysanneDeLaRue" type="Node3D" parent="Habitants/SiRallumee" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../../Chemins/RueBasse")
+depart = 0.7
+vitesse = 1
+taille = 0.94
+
+[node name="MineurDeLaForge" type="Node3D" parent="Habitants/SiRallumee" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/RueDeLaForge")
+depart = 0.2
+vitesse = 1.1
+taille = 0.98
+
+[node name="PaysanneDeLaForge" type="Node3D" parent="Habitants/SiRallumee" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../../Chemins/RueDeLaForge")
+depart = 0.8
+vitesse = 0.95
+taille = 0.97
+
+[node name="MineurDeLaMine" type="Node3D" parent="Habitants/SiRallumee" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/CourDeLaMine")
+depart = 0.5
+vitesse = 1.05
+taille = 1.03
+
+[node name="BavardeAuFeu" type="Node3D" parent="Habitants/SiRallumee"]
+position = Vector3(-3.6, 0, 28.4)
+rotation = Vector3(0, 0.8354, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.93
+
+[node name="ClientDesPotions" type="Node3D" parent="Habitants/SiRallumee"]
+position = Vector3(7.3, 0, 33.2)
+rotation = Vector3(0, -1.8314, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.99
+
+[node name="ContremaitreDeLaMine" type="Node3D" parent="Habitants/SiRallumee"]
+position = Vector3(4.2, 10, -51.6)
+rotation = Vector3(0, -1.3826, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 1.02
+
+[node name="Foule" type="AudioStreamPlayer" parent="Habitants/SiRallumee"]
+stream = ExtResource("30_foule")
+volume_db = -22.0
+autoplay = true
+bus = &"Ambiances"
+
+[node name="DepartRouteDuFort" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30, 5, -17)
+
+[node name="PortailDeLaMine" parent="." instance=ExtResource("2_portail")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -70)
+zone = "res://scenes/zones/mine/mine.tscn"
+titre = "La mine"
