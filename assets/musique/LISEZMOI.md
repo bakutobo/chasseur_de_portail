@@ -12,3 +12,25 @@ d'un boss dans `autoload/sons.gd` (`MUSIQUES_DE_BOSS`).
 
 Attention : avec l'offre gratuite de Suno, une musique ne peut servir qu'à un usage non commercial.
 Avant de vendre le jeu, il faudra la régénérer avec une offre payante, ou la remplacer.
+
+## Les deux musiques du château à faire avec Suno
+
+Le jeu les prend tout seul dès que les fichiers sont posés ici, avec ces noms
+exacts (en .mp3) : `chateau_exploration.mp3` et `chateau_combat.mp3`.
+Sans eux, il garde `donjon.ogg` et `combat.ogg`. Le passage de l'une à
+l'autre se fait quand les herses d'une salle tombent, puis quand elles remontent
+(`Sons.combat_de_salle`, dans `autoload/sons.gd`).
+
+Dans Suno : mode « Custom », cocher « Instrumental », coller le style, et
+mettre le titre. Garder une version qui finit proprement (elle tourne en boucle).
+
+**chateau_exploration** (on avance dans le château, pas encore de combat)
+- Titre : Ruines du Crépuscule
+- Style : `dark medieval fantasy ambient, slow tempo 70 bpm, low cello drones, distant choir pads without words, sparse harp and bowed psaltery, soft frame drum, cold castle reverb, melancholic and tense, cinematic game soundtrack, instrumental, seamless loop`
+
+**chateau_combat** (les herses sont tombées, les créatures arrivent)
+- Titre : Herses de Fer
+- Style : `dark medieval battle music, 130 bpm, driving taiko and war drums, staccato low strings, brass stabs, hurdy-gurdy riff, tense choir without words, gritty and urgent but not epic orchestral pop, cinematic action game soundtrack, instrumental, seamless loop`
+
+Même remarque que pour le boss : avec l'offre gratuite de Suno, ces musiques
+ne peuvent servir qu'à un usage non commercial.

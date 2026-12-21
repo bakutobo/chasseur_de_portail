@@ -60,6 +60,15 @@ const MUSIQUES: Dictionary = {
 	"Chateau": "donjon",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
+## Les musiques faites avec Suno remplacent celles du calcul dès que leur
+## fichier est posé dans assets/musique/ : celle d'avant → celle faite avec Suno.
+const MUSIQUES_SUNO: Dictionary = {
+	"donjon": "chateau_exploration",
+}
+## Dans un donjon, quand les herses d'une salle tombent, la musique passe à
+## celle du combat, puis revient quand la salle est nettoyée.
+const MUSIQUE_DE_SALLE: String = "chateau_combat"
+const MUSIQUE_DE_SALLE_SANS_SUNO: String = "combat"
 ## La musique propre à un boss (son nom affiché), si son fichier existe dans
 ## assets/musique/ (.ogg ou .mp3). Sinon, c'est MUSIQUE_DE_BOSS.
 const MUSIQUES_DE_BOSS: Dictionary = {
@@ -232,6 +241,15 @@ func jouer_musique(nom: String, en_plus: float = 0.0) -> void:
 	add_child(_lecteur_de_musique)
 	_lecteur_de_musique.play()
 	create_tween().tween_property(_lecteur_de_musique, "volume_db", VOLUME_MUSIQUE + en_plus, DUREE_DU_FONDU)
+
+
+## Le combat d'une salle de donjon commence (`commence` vrai) ou se termine :
+## la musique passe à celle du combat, puis revient à celle de la zone.
+func combat_de_salle(commence: bool) -> void:
+	if not commence:
+		jouer_musique(_musique_de_la_zone)
+		return
+	jouer_musique(MUSIQUE_DE_SALLE if musique_existe(MUSIQUE_DE_SALLE) else MUSIQUE_DE_SALLE_SANS_SUNO)
 
 
 ## Vrai si la musique `nom` existe (en .ogg ou en .mp3).
@@ -434,6 +452,9 @@ func _on_zone_changee(zone: Node3D) -> void:
 	_zone = String(zone.name)
 	_temps_avant_lieu = 0.0
 	_musique_de_la_zone = MUSIQUES.get(_zone, "")
+	var suno: String = MUSIQUES_SUNO.get(_musique_de_la_zone, "")
+	if suno != "" and musique_existe(suno):
+		_musique_de_la_zone = suno
 	jouer_musique(_musique_de_la_zone)
 
 

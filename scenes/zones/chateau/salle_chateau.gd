@@ -191,6 +191,7 @@ func _fabriquer_portail(position_portail: Vector3) -> void:
 
 
 func _baisser_les_herses() -> void:
+	Sons.combat_de_salle(true)
 	for herse: StaticBody3D in _herses:
 		herse.visible = true
 		(herse.get_child(0) as CollisionShape3D).set_deferred(&"disabled", false)
@@ -246,6 +247,7 @@ func _on_portail_vague_terminee() -> void:
 
 func _terminer() -> void:
 	_lever_les_herses()
+	Sons.combat_de_salle(false)
 	_annonce.text = "%s : nettoyée\n+%d %% de vie" % [nom, roundi(PART_DE_SOIN * 100.0)]
 	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
 	if heros != null:
