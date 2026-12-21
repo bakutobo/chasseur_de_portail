@@ -90,6 +90,10 @@ const INTOUCHABLE_APRES_ETRE_SONNE: float = 0.3
 const SECOUSSE_COUP_LOURD: float = 1.0
 ## Le bouclier arrête un coup s'il vient assez de face (1 = pile en face).
 const FACE_DU_BOUCLIER: float = 0.2
+## La parade ne marche que contre un coup qui arrive DE FACE : à moins de
+## 80° de l'endroit où le héros regarde (0,17 = cos 80°). Un coup dans le dos
+## ou sur le flanc le touche, même en garde.
+const FACE_DE_LA_PARADE: float = 0.17
 ## Le choc sur le bouclier fait reculer moitié moins qu'un coup reçu.
 const RECUL_SUR_LE_BOUCLIER: float = 0.5
 
@@ -427,7 +431,7 @@ func regarder_vers(point: Vector3, part: float) -> void:
 
 
 ## Un coup arrive sur le héros. Trois cas, dans cet ordre :
-##   1. il est en garde : c'est un contre, l'attaquant le paie ;
+##   1. il est en garde et le coup vient de face : c'est un contre, l'attaquant le paie ;
 ##   2. il est intouchable (esquive, ou déjà blessé il y a un instant) : rien ;
 ##   3. son bouclier est levé et le coup vient de face : le bouclier l'arrête ;
 ##   4. sinon, il est blessé.
@@ -435,15 +439,14 @@ func regarder_vers(point: Vector3, part: float) -> void:
 func recevoir_coup(coup: Coup) -> bool:
 	if est_mort:
 		return false
-	if _combat.est_en_garde and not coup.est_imparable:
+	if _combat.est_en_garde and not coup.est_imparable and _vient_de_face(coup, FACE_DE_LA_PARADE):
 		_combat.reussir_contre(coup)
 		return false
 	if est_intouchable:
 		if _temps_esquive_parfaite_possible > 0.0 and _recharge_esquive_parfaite <= 0.0:
 			_reussir_esquive_parfaite()
 		return false
-	if _combat.leve_le_bouclier and not coup.est_imparable \
-			and direction_regard().dot(coup.direction) < -FACE_DU_BOUCLIER:
+	if _combat.leve_le_bouclier and not coup.est_imparable and _vient_de_face(coup, FACE_DU_BOUCLIER):
 		# Le bouclier encaisse : pas de blessure, mais le choc fait reculer.
 		_recul = coup.direction * coup.force_recul * RECUL_SUR_LE_BOUCLIER
 		Rythme.secouer(SECOUSSE_BLESSE * 0.5)
@@ -736,3 +739,11 @@ func _reprendre_orientation() -> void:
 	global_basis = Basis.IDENTITY
 	_modele.rotation.y = _angle_modele
 	_angle_vertical = ANGLE_CAMERA_DEPART
+
+
+# Vrai si le coup arrive par-devant (`seuil` : 0 = toute la moitié avant,
+# plus grand = plus étroit). Un coup sans direction compte comme de face.
+func _vient_de_face(coup: Coup, seuil: float) -> bool:
+	if coup.direction.is_zero_approx():
+		return true
+	return direction_regard().dot(coup.direction) < -seuil
