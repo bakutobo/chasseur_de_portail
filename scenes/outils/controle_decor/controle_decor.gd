@@ -61,6 +61,17 @@ const RAYON_D_UN_CORPS: float = 0.3
 const DUREE_DE_LA_PROMENADE: float = 40.0
 const ACCELERATION_DU_TEMPS: float = 4.0
 const RAYON_TRAVERSE: float = 0.18
+## Pour regarder les poules et les pigeons : un faux héros leur court après.
+## Il reste d'abord près des pigeons (ils s'envolent), puis traverse le
+## poulailler dans tous les sens (pendant ce temps les pigeons se reposent).
+const DUREE_DES_ANIMAUX: float = 160.0
+const DUREE_CHEZ_LES_PIGEONS: float = 4.0
+const DUREE_CHEZ_LES_POULES: float = 22.0
+const VITESSE_DU_FAUX_HEROS: float = 3.0
+## La moitié de l'épaisseur d'une poule ou d'un pigeon.
+const RAYON_D_UN_ANIMAL: float = 0.12
+## Au-dessus de cette hauteur, un pigeon vole.
+const HAUTEUR_DE_VOL_MINIMUM: float = 0.2
 ## Un objet plus petit que ça (en carrés) est ignoré (une marche, un bord).
 const CARRES_MINIMUM: int = 3
 ## Autour d'une collision, la boîte est souvent un peu plus petite que le
@@ -149,8 +160,10 @@ func _controler_la_zone(nom: String, generer: bool) -> void:
 	var marcheurs: Dictionary = await _regarder_marcher_les_habitants(zone)
 	print("%s : %d objets sans collision, %d passages dans le décor (%.1f s)" % [nom, objets.size(),
 			passages.size(), (Time.get_ticks_msec() - debut) / 1000.0])
+	var animaux: Dictionary = await _regarder_les_animaux(zone)
 	_ecrire(nom, objets, passages, poules)
 	_ecrire_les_marcheurs(marcheurs)
+	_ecrire_les_animaux(animaux)
 	if generer:
 		_generer_les_boites(objets, SCENES_GENEREES[nom])
 	for forme: Node in formes:
@@ -448,6 +461,102 @@ func _ecrire_les_marcheurs(marcheurs: Dictionary) -> void:
 	for nom: String in marcheurs:
 		_lignes.append("| %s | %d | %d | %.1f |" % [nom, marcheurs[nom]["dans_un_objet"], marcheurs[nom]["images"], marcheurs[nom]["chemin"]])
 	print("  habitants : %d images dans un objet sur %d" % [dedans, total])
+
+
+# On fait courir un faux héros après les poules et les pigeons, et on regarde
+# à chaque image s'ils sont dans un objet, un mur ou un toit.
+func _regarder_les_animaux(zone: Node3D) -> Dictionary:
+	var poules: Array[Node3D] = []
+	var pigeons: Array[Node3D] = []
+	var troupe: Node3D = null
+	for noeud: Node in zone.find_children("*", "Node3D", true, false):
+		var script: Script = noeud.get_script() as Script
+		if script != null and script.get_global_name() == &"Poule":
+			poules.append(noeud as Node3D)
+		elif script != null and script.get_global_name() == &"Pigeons":
+			troupe = noeud as Node3D
+			for oiseau: Node in troupe.get_children():
+				pigeons.append(oiseau as Node3D)
+	if poules.is_empty() or pigeons.is_empty():
+		return {}
+	var faux_heros: CharacterBody3D = CharacterBody3D.new()
+	faux_heros.add_to_group(&"heros")
+	add_child(faux_heros)
+	var centre: Vector3 = poules[0].get("centre")
+	var but: Vector3 = centre
+	var bilan: Dictionary = {}
+	for nom: String in ["Poules", "Pigeons au sol", "Pigeons en vol"]:
+		bilan[nom] = {"images": 0, "dans_un_objet": 0, "endroits": {}, "chemin": 0.0}
+	var avant: Dictionary = {}
+	Engine.time_scale = ACCELERATION_DU_TEMPS
+	var temps: float = 0.0
+	while temps < DUREE_DES_ANIMAUX:
+		await get_tree().physics_frame
+		var delta: float = get_physics_process_delta_time()
+		temps += delta
+		if fmod(temps, DUREE_CHEZ_LES_PIGEONS + DUREE_CHEZ_LES_POULES) < DUREE_CHEZ_LES_PIGEONS:
+			faux_heros.global_position = troupe.global_position
+		else:
+			if faux_heros.global_position.distance_to(but) < 0.2 or faux_heros.global_position.distance_to(centre) > 6.0:
+				var angle: float = randf() * TAU
+				but = centre + Vector3(cos(angle), 0.0, sin(angle)) * 3.0
+				if faux_heros.global_position.distance_to(centre) > 6.0:
+					faux_heros.global_position = but
+			faux_heros.global_position = faux_heros.global_position.move_toward(but, VITESSE_DU_FAUX_HEROS * delta)
+		for poule: Node3D in poules:
+			_compter(bilan["Poules"], poule, avant, _touche_du_decor(poule.global_position, RAYON_D_UN_ANIMAL))
+		for pigeon: Node3D in pigeons:
+			if pigeon.global_position.y < HAUTEUR_DE_VOL_MINIMUM:
+				_compter(bilan["Pigeons au sol"], pigeon, avant, _touche_du_decor(pigeon.global_position, RAYON_D_UN_ANIMAL))
+			else:
+				var de: Vector3 = avant.get(pigeon, pigeon.global_position)
+				_compter(bilan["Pigeons en vol"], pigeon, avant, _touche_en_vol(de, pigeon.global_position))
+	Engine.time_scale = 1.0
+	faux_heros.queue_free()
+	return bilan
+
+
+func _compter(bilan: Dictionary, animal: Node3D, avant: Dictionary, touche: bool) -> void:
+	var ici: Vector3 = animal.global_position
+	bilan["images"] += 1
+	bilan["chemin"] += ici.distance_to(avant.get(animal, ici))
+	avant[animal] = ici
+	if touche:
+		bilan["dans_un_objet"] += 1
+		var carre: String = "(%d, %d, %d)" % [roundi(ici.x), roundi(ici.y), roundi(ici.z)]
+		bilan["endroits"][carre] = bilan["endroits"].get(carre, 0) + 1
+
+
+# En vol : le pigeon touche-t-il une surface dessinée, ou en a-t-il traversé une ?
+func _touche_en_vol(de: Vector3, a: Vector3) -> bool:
+	var monde: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if de.distance_to(a) > 0.001 and not _rayon(monde, de, a, COUCHE_DU_DESSIN).is_empty():
+		return true
+	var boule: SphereShape3D = SphereShape3D.new()
+	boule.radius = RAYON_D_UN_ANIMAL
+	var question: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	question.shape = boule
+	question.transform.origin = a
+	question.collision_mask = COUCHE_DU_DESSIN
+	return not monde.intersect_shape(question, 1).is_empty()
+
+
+func _ecrire_les_animaux(animaux: Dictionary) -> void:
+	if animaux.is_empty():
+		return
+	_lignes.append("")
+	_lignes.append("### Les poules et les pigeons, poursuivis pendant %.0f s de jeu" % DUREE_DES_ANIMAUX)
+	_lignes.append("")
+	_lignes.append("| Animaux | Images dans le décor | Images regardées | Part | Chemin parcouru (m) | Endroits (x, y, z) |")
+	_lignes.append("|---|---|---|---|---|---|")
+	for nom: String in animaux:
+		var bilan: Dictionary = animaux[nom]
+		var endroits: Array = (bilan["endroits"] as Dictionary).keys()
+		endroits.sort_custom(func(a: String, b: String) -> bool: return bilan["endroits"][a] > bilan["endroits"][b])
+		var part: float = 100.0 * bilan["dans_un_objet"] / maxi(1, bilan["images"])
+		_lignes.append("| %s | %d | %d | %.1f %% | %.0f | %s |" % [nom, bilan["dans_un_objet"], bilan["images"],
+				part, bilan["chemin"], " ".join(PackedStringArray(endroits.slice(0, 8)))])
+		print("  %s : %d images dans le décor sur %d (%.1f %%)" % [nom, bilan["dans_un_objet"], bilan["images"], part])
 
 
 # Les poules se promènent dans un cercle : quelle part du cercle est occupée ?
