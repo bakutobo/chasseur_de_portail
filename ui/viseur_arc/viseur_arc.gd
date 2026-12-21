@@ -6,9 +6,10 @@ class_name ViseurArc
 ##   - Les quatre traits autour se resserrent pendant qu'il bande l'arc.
 ##     Quand l'arc arrive à fond, tout devient doré un court instant, avec un
 ##     anneau : c'est le moment de lâcher (tir parfait).
-##   - Les repères dessous (10, 20, 30) : où la flèche retombe à cette
-##     distance, en mètres. Plus l'arc est bandé, plus ils remontent.
-##   - Le bras fatigue : tout le viseur tremble.
+##   - La courbe en pointillé : le chemin de la flèche si on lâche maintenant.
+##     Plus l'arc est bandé, plus elle va loin. Au bout, un petit rond montre
+##     où elle se plante ; il devient rouge sur un ennemi.
+##   - Le bras fatigue : tout tremble, la courbe aussi.
 ##
 ## Il écoute `Evenements.visee_a_l_arc`.
 
@@ -19,16 +20,21 @@ const LONGUEUR_DES_TRAITS: float = 11.0
 const EPAISSEUR: float = 3.0
 const OMBRE: Color = Color(0, 0, 0, 0.55)
 const RAYON_DE_L_ANNEAU: float = 30.0
-const NOMS_DES_REPERES: Array[String] = ["10", "20", "30"]
-## La moitié de la largeur d'un repère : plus c'est loin, plus il est petit.
-const LARGEURS_DES_REPERES: Array[float] = [18.0, 13.0, 9.0]
-const TAILLE_DES_NOMS: int = 22
-const FORCE_DES_REPERES: float = 0.95
+## Les points de la courbe : du plus près au plus loin.
+const RAYON_PRES: float = 5.5
+const RAYON_LOIN: float = 3.0
+const FORCE_PRES: float = 0.8
+const FORCE_LOIN: float = 1.0
+## Sur l'écran, deux points ne sont jamais plus près que ça (en pixels).
+const ESPACE_A_L_ECRAN: float = 15.0
+const RAYON_DE_L_ARRIVEE: float = 11.0
 
 var _part: float = 0.0
 var _tension: float = 0.0
 var _place: Vector2 = Vector2.ZERO
-var _reperes: PackedVector2Array = PackedVector2Array()
+var _courbe: PackedVector2Array = PackedVector2Array()
+var _arrivee: Vector2 = Vector2.INF
+var _sur_un_ennemi: bool = false
 var _parfait: bool = false
 
 
@@ -38,12 +44,14 @@ func _ready() -> void:
 	Evenements.visee_a_l_arc.connect(_on_visee_a_l_arc)
 
 
-func _on_visee_a_l_arc(part: float, tension: float, place: Vector2, reperes: PackedVector2Array,
-		parfait: bool) -> void:
+func _on_visee_a_l_arc(part: float, tension: float, place: Vector2, courbe: PackedVector2Array,
+		arrivee: Vector2, sur_un_ennemi: bool, parfait: bool) -> void:
 	_part = part
 	_tension = tension
 	_place = place
-	_reperes = reperes
+	_courbe = courbe
+	_arrivee = arrivee
+	_sur_un_ennemi = sur_un_ennemi
 	_parfait = parfait
 	queue_redraw()
 
@@ -55,6 +63,7 @@ func _draw() -> void:
 	couleur.a = _part
 	var ombre: Color = OMBRE
 	ombre.a *= _part
+	_dessiner_la_courbe(couleur, ombre)
 	draw_circle(_place, RAYON_DU_POINT + 1.5, ombre)
 	draw_circle(_place, RAYON_DU_POINT, couleur)
 	var ecart: float = lerpf(ECART_AU_DEPART, ECART_BANDE, _tension)
@@ -62,23 +71,26 @@ func _draw() -> void:
 		_trait(_place + cote * ecart, _place + cote * (ecart + LONGUEUR_DES_TRAITS), couleur, ombre)
 	if _parfait:
 		draw_arc(_place, RAYON_DE_L_ANNEAU, 0.0, TAU, 40, couleur, EPAISSEUR, true)
-	_dessiner_les_reperes(ombre)
 
 
-# Une petite échelle sous le point, avec la distance à côté.
-func _dessiner_les_reperes(ombre: Color) -> void:
-	var couleur: Color = StyleJeu.TEXTE
-	couleur.a = _part * FORCE_DES_REPERES
-	var police: Font = get_theme_default_font()
-	for i: int in _reperes.size():
-		var ou: Vector2 = _reperes[i]
-		var cote := Vector2(LARGEURS_DES_REPERES[i], 0.0)
-		_trait(ou - cote, ou + cote, couleur, ombre)
-		var texte_ici: Vector2 = ou + Vector2(LARGEURS_DES_REPERES[0] + 8.0, TAILLE_DES_NOMS * 0.35)
-		draw_string_outline(police, texte_ici, NOMS_DES_REPERES[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TAILLE_DES_NOMS, 6, ombre)
-		draw_string(police, texte_ici, NOMS_DES_REPERES[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TAILLE_DES_NOMS, couleur)
+# Le chemin de la flèche, puis l'endroit où elle se plante.
+func _dessiner_la_courbe(couleur: Color, ombre: Color) -> void:
+	var dernier: Vector2 = Vector2.INF
+	for i: int in _courbe.size():
+		if dernier.is_finite() and _courbe[i].distance_to(dernier) < ESPACE_A_L_ECRAN:
+			continue
+		dernier = _courbe[i]
+		var loin: float = float(i) / maxf(1.0, _courbe.size() - 1.0)
+		var rayon: float = lerpf(RAYON_PRES, RAYON_LOIN, loin)
+		var force: float = lerpf(FORCE_PRES, FORCE_LOIN, loin)
+		draw_circle(_courbe[i], rayon + 1.0, Color(ombre, ombre.a * force))
+		draw_circle(_courbe[i], rayon, Color(couleur, couleur.a * force))
+	if not _arrivee.is_finite():
+		return
+	var arrivee: Color = Color(StyleJeu.SANG_VIF, _part) if _sur_un_ennemi else couleur
+	draw_arc(_arrivee, RAYON_DE_L_ARRIVEE, 0.0, TAU, 32, ombre, EPAISSEUR + 3.0, true)
+	draw_arc(_arrivee, RAYON_DE_L_ARRIVEE, 0.0, TAU, 32, arrivee, EPAISSEUR, true)
+	draw_circle(_arrivee, RAYON_LOIN + 1.0, arrivee)
 
 
 func _trait(debut: Vector2, fin: Vector2, couleur: Color, ombre: Color) -> void:

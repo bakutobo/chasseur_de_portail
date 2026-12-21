@@ -62,6 +62,30 @@ static func masque() -> int:
 	return COUCHE_DU_MONDE | ZonesTouche.MASQUE_ENNEMIS | ObjetPhysique.COUCHE | SolDesPieds.COUCHE_CAMERA
 
 
+## La courbe qu'une flèche va suivre, sans la tirer (mêmes calculs que le vrai
+## vol). Répond { points, touche } : les places de la pointe, à chaque
+## pas, jusqu'à ce qu'elle rencontre ; `touche` est `null` si elle ne rencontre rien.
+static func prevoir(monde: World3D, encoche: Vector3, vitesse: Vector3, controle: Vector3,
+		sauf: Array[RID]) -> Dictionary:
+	var points := PackedVector3Array()
+	var pas: float = 1.0 / Engine.physics_ticks_per_second
+	var avant: Vector3 = controle
+	for _image: int in roundi(DUREE_DE_VOL_MAX / pas):
+		var pointe: Vector3 = encoche + vitesse.normalized() * LONGUEUR
+		var question := PhysicsRayQueryParameters3D.create(avant, pointe, masque())
+		question.hit_from_inside = true
+		question.exclude = sauf
+		var reponse: Dictionary = monde.direct_space_state.intersect_ray(question)
+		if not reponse.is_empty():
+			points.append(reponse["position"])
+			return {"points": points, "touche": reponse["collider"]}
+		points.append(pointe)
+		avant = pointe
+		vitesse.y -= GRAVITE * pas
+		encoche += vitesse * pas
+	return {"points": points, "touche": null}
+
+
 func _ready() -> void:
 	add_to_group(GROUPE)
 	_modele = MODELE.instantiate()

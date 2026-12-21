@@ -79,8 +79,18 @@ func _essayer_les_tirs() -> void:
 	_placer(mannequin.global_position + Vector3(0, 0.1, 18.0))
 	await _viser(mannequin.global_position + Vector3.UP * 1.2)
 	var avant_trop_bas: int = _touches.size()
-	await _tirer(ATTENTE_ARC_BANDE)
-	await _attendre(1.2)
+	for vieille: Node in get_tree().get_nodes_in_group(Fleche.GROUPE):
+		vieille.queue_free()
+	_presser(&"attaquer", true)
+	await _attendre(ATTENTE_ARC_BANDE)
+	var prevue: Vector3 = (_arc.courbe_prevue()["points"] as PackedVector3Array)[-1]
+	_presser(&"attaquer", false)
+	await _attendre(1.3)
+	for fleche: Fleche in get_tree().get_nodes_in_group(Fleche.GROUPE):
+		var pointe: Vector3 = fleche.global_position \
+				- fleche.global_basis.z * (Fleche.LONGUEUR - Fleche.ENFONCEE_DANS_LE_DECOR)
+		_verifier(pointe.distance_to(prevue) < 0.25, "la flèche arrive à %.2f m du bout de la courbe affichée" %
+				pointe.distance_to(prevue))
 	_verifier(_touches.size() == avant_trop_bas, "à 18 m, viser droit sur le mannequin ne le touche pas")
 	await _essayer_le_bon_moment(mannequin)
 	# Un clic rapide : une flèche faible, qui ne fait pas sursauter.
@@ -97,8 +107,9 @@ func _essayer_les_tirs() -> void:
 		_ciblage()._changer_de_cible(mannequin)
 		await _attendre(0.6)
 		var avant_la_cible: int = _touches.size()
-		await _tirer_sur_la_cible(ATTENTE_ARC_BANDE, monte)
+		var annonce: bool = await _tirer_sur_la_cible(ATTENTE_ARC_BANDE, monte)
 		await _attendre(1.2)
+		_verifier(annonce == monte, "la courbe %s" % ("devient rouge sur l'ennemi" if monte else "s'arrête avant l'ennemi"))
 		_verifier(_touches.size() == avant_la_cible + (1 if monte else 0), "ennemi ciblé à 16 m, viseur %s" % (
 				"monté : touché (%s)" % _dire_le_coup() if monte else "laissé sur lui : raté"))
 		_ciblage()._changer_de_cible(null)
@@ -258,12 +269,12 @@ func _filmer() -> void:
 		await _tirer_sur_la_cible(ATTENTE_ARC_BANDE, monte)
 		await _attendre(1.6)
 	_ciblage()._changer_de_cible(null)
-	# 3. La vue du joueur : trop bas, puis avec le bon repère.
+	# 3. La vue du joueur : trop bas, puis la courbe sur le mannequin.
 	_heros.camera().make_current()
 	viseur.show()
 	for monte: bool in [false, true]:
 		_ciblage()._changer_de_cible(mannequin)
-		await _tirer_sur_la_cible(2.0 if monte else ATTENTE_ARC_BANDE, monte)
+		await _tirer_sur_la_cible(3.0 if monte else 2.2, monte)
 		await _attendre(1.3)
 	_ciblage()._changer_de_cible(null)
 	# Un rôdeur arrive : il faut le suivre et remonter le viseur.
@@ -320,7 +331,8 @@ func _tirer(duree: float) -> void:
 
 
 # Comme un joueur : il garde le viseur sur l'ennemi ciblé, monté de la chute.
-func _tirer_sur_la_cible(duree: float, monte: bool = true) -> void:
+# Répond vrai si la courbe arrivait sur une créature au moment de lâcher.
+func _tirer_sur_la_cible(duree: float, monte: bool = true) -> bool:
 	_presser(&"attaquer", true)
 	await _attendre(0.5)
 	for _image: int in roundi((duree - 0.5) * Engine.physics_ticks_per_second):
@@ -329,8 +341,10 @@ func _tirer_sur_la_cible(duree: float, monte: bool = true) -> void:
 			var distance: float = cible.global_position.distance_to(_heros.global_position)
 			_rapprocher_le_viseur(_heros.point_de_la_cible() + Vector3.UP * ArcHeros.chute(distance, 1.0), 0.2)
 		await get_tree().physics_frame
+	var arrive_sur_un_ennemi: bool = _arc.courbe_prevue()["touche"] is Ennemi
 	_presser(&"attaquer", false)
 	await _attendre(0.1)
+	return arrive_sur_un_ennemi
 
 
 func _rapprocher_le_viseur(point: Vector3, part: float) -> void:

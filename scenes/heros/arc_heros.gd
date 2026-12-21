@@ -17,8 +17,9 @@ class_name ArcHeros
 ## Esquiver, lever le bouclier ou être touché annule le tir (`annuler`).
 ##
 ## VISER : la flèche part vers le viseur, puis elle retombe. Rien ne corrige le
-## tir : le joueur vise au-dessus de l'ennemi, et devant lui s'il bouge. Les
-## petits repères sous le viseur (10, 20, 30 m) montrent où la flèche retombe.
+## tir : le joueur vise au-dessus de l'ennemi, et devant lui s'il bouge. Une
+## courbe en pointillé montre le chemin de la flèche et l'endroit où elle arrive
+## (`courbe_prevue`, `ui/viseur_arc/`).
 ##
 ## LE BON MOMENT : lâcher juste quand l'arc arrive à fond, c'est un tir parfait
 ## (plus de dégâts). Garder l'arc bandé trop longtemps fait trembler le bras.
@@ -68,8 +69,10 @@ const ARRET_IMAGE_TETE: float = 0.1
 const PORTEE_DU_REGARD: float = 60.0
 ## Un ennemi compte comme visé s'il est à moins de cet angle du viseur.
 const ECART_POUR_VISER_UN_ENNEMI: float = deg_to_rad(6.0)
-## Les repères de chute, en mètres.
-const DISTANCES_DES_REPERES: Array[float] = [10.0, 20.0, 30.0]
+## La courbe dessinée à l'écran : où elle commence, et l'espace entre deux
+## points (en mètres).
+const DEBUT_DE_LA_COURBE: float = 0.4
+const ESPACE_DES_POINTS: float = 0.2
 const HAUTEUR_DE_L_ARC: float = 1.5
 ## Une créature aussi près, devant lui : il tire sur elle sans viser. (De si
 ## près, la caméra regarde par-dessus elle.)
@@ -231,10 +234,9 @@ func _changer_d_etat(nouvel_etat: Etat) -> void:
 
 func _tirer() -> void:
 	var force: float = tension
-	var arc: Transform3D = _arc.global_transform
 	var parfait: bool = est_au_moment_parfait()
 	var bonus: float = _combat.bonus_prochain_geste * (MULTIPLICATEUR_PARFAIT if parfait else 1.0)
-	var depart: Vector3 = arc.origin + arc.basis.y.normalized() * GesteDeLArc.FLECHE_SUR_L_ARC.y
+	var depart: Vector3 = _depart_du_tir()
 	var direction: Vector3 = _direction_vers(depart, _point_vise())
 	var fleche := Fleche.new()
 	var monde: Node = Partie.zone_actuelle if Partie.zone_actuelle != null else _heros.get_parent()
@@ -251,6 +253,12 @@ func _tirer() -> void:
 	_vibration = force
 	tension = 0.0
 	_changer_d_etat(Etat.RELACHE)
+
+
+# Là où la flèche est posée contre l'arc.
+func _depart_du_tir() -> Vector3:
+	var arc: Transform3D = _arc.global_transform
+	return arc.origin + arc.basis.y.normalized() * GesteDeLArc.FLECHE_SUR_L_ARC.y
 
 
 func _direction_vers(depart: Vector3, but: Vector3) -> Vector3:
@@ -463,23 +471,38 @@ func _annoncer_la_visee() -> void:
 	var camera: Camera3D = _heros.camera()
 	var trait_du_viseur: Dictionary = _trait_du_viseur(camera)
 	var place: Vector2 = camera.unproject_position(trait_du_viseur["depart"] + trait_du_viseur["regard"] * 10.0)
-	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, place, _reperes(camera, trait_du_viseur),
-			est_au_moment_parfait())
+	var courbe: Dictionary = courbe_prevue()
+	var points: PackedVector3Array = courbe["points"]
+	var arrivee: Vector2 = Vector2.INF
+	if courbe["touche"] != null and not camera.is_position_behind(points[-1]):
+		arrivee = camera.unproject_position(points[-1])
+	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, place, _courbe_a_l_ecran(camera, points),
+			arrivee, courbe["touche"] is Ennemi, est_au_moment_parfait())
 
 
-# Où sont, sur l'écran, les repères de chute : si l'ennemi est à 20 m, on met le
-# repère « 20 » sur lui, et la flèche retombe là.
-func _reperes(camera: Camera3D, trait_du_viseur: Dictionary) -> PackedVector2Array:
+## La courbe que la flèche suivrait si on lâchait maintenant (voir `Fleche.prevoir`).
+## Vide tant que l'arc n'est pas assez bandé pour tirer.
+func courbe_prevue() -> Dictionary:
+	if etat != Etat.BANDE or tension < TENSION_MINIMALE:
+		return {"points": PackedVector3Array(), "touche": null}
+	var depart: Vector3 = _depart_du_tir()
+	var direction: Vector3 = _direction_vers(depart, _point_vise())
+	var epaule: Vector3 = _heros.global_position + Vector3.UP * (depart.y - _heros.global_position.y)
+	return Fleche.prevoir(get_world_3d(), depart - direction * GesteDeLArc.CORDE_AU_REPOS,
+			direction * vitesse_de_la_fleche(tension), epaule, [_heros.get_rid()])
+
+
+# La même courbe, sur l'écran : un point tous les `ESPACE_DES_POINTS` mètres.
+func _courbe_a_l_ecran(camera: Camera3D, points: PackedVector3Array) -> PackedVector2Array:
 	var places := PackedVector2Array()
-	if tension < TENSION_MINIMALE:
-		return places
-	var regard: Vector3 = trait_du_viseur["regard"]
-	var arc: Vector3 = _heros.global_position + Vector3.UP * HAUTEUR_DE_L_ARC
-	var recul: float = maxf(0.0, (arc - trait_du_viseur["depart"]).dot(regard))
-	for distance: float in DISTANCES_DES_REPERES:
-		var point: Vector3 = trait_du_viseur["depart"] + regard * (recul + distance)
-		point.y -= chute(arc.distance_to(point), tension)
-		if camera.is_position_behind(point):
-			break
-		places.append(camera.unproject_position(point))
+	var chemin: float = 0.0
+	var prochain: float = DEBUT_DE_LA_COURBE
+	for i: int in range(1, points.size()):
+		var morceau: float = points[i].distance_to(points[i - 1])
+		while prochain <= chemin + morceau and morceau > 0.0:
+			var point: Vector3 = points[i - 1].lerp(points[i], (prochain - chemin) / morceau)
+			if not camera.is_position_behind(point):
+				places.append(camera.unproject_position(point))
+			prochain += ESPACE_DES_POINTS
+		chemin += morceau
 	return places
