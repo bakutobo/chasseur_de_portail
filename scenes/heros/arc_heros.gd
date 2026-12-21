@@ -18,7 +18,7 @@ class_name ArcHeros
 ##
 ## VISER : la flèche part vers le viseur, puis elle retombe. Rien ne corrige le
 ## tir : le joueur vise au-dessus de l'ennemi, et devant lui s'il bouge. Une
-## courbe en pointillé montre le chemin de la flèche et l'endroit où elle arrive
+## courbe en couleur montre le chemin de la flèche et l'endroit où elle arrive
 ## (`courbe_prevue`, `ui/viseur_arc/`).
 ##
 ## LE BON MOMENT : lâcher juste quand l'arc arrive à fond, c'est un tir parfait
@@ -70,10 +70,15 @@ const PORTEE_DU_REGARD: float = 60.0
 ## Un ennemi compte comme visé s'il est à moins de cet angle du viseur.
 const ECART_POUR_VISER_UN_ENNEMI: float = deg_to_rad(6.0)
 ## La courbe dessinée à l'écran : où elle commence, et l'espace entre deux
-## points (en mètres).
+## de ses points (en mètres).
 const DEBUT_DE_LA_COURBE: float = 0.4
 const ESPACE_DES_POINTS: float = 0.2
 const HAUTEUR_DE_L_ARC: float = 1.5
+## Pour une courbe fluide : la vitesse à laquelle la visée suit les
+## changements (l'arc qui bouge avec la respiration, l'ennemi visé qui change).
+const DOUCEUR_DE_L_ARC: float = 9.0
+const DOUCEUR_DE_LA_DISTANCE: float = 12.0
+const PRIORITE_APRES_LA_CAMERA: int = 100
 ## Une créature aussi près, devant lui : il tire sur elle sans viser. (De si
 ## près, la caméra regarde par-dessus elle.)
 const DISTANCE_A_BOUT_PORTANT: float = 2.4
@@ -87,6 +92,7 @@ const VITESSE_POUR_VISER: float = 5.0
 const VITESSE_POUR_BAISSER: float = 3.0
 const VITESSE_MAIN_DROITE: float = 7.0
 const VITESSE_DES_JAMBES: float = 7.0
+const VITESSE_D_OUVERTURE: float = 5.0
 ## La main prend la flèche au carquois à ce moment du geste d'encocher.
 const MOMENT_FLECHE_PRISE: float = 0.3
 ## Les jambes suivent la marche, mais pas plus loin que ça de côté : au-delà,
@@ -114,7 +120,11 @@ var _temps: float = 0.0
 var _bouton_enfonce: bool = false
 var _tir_demande: bool = false
 var _vibration: float = 0.0
-var _visee_annoncee: Vector2 = Vector2(-1, -1)
+var _visee_etait_montree: bool = false
+# La visée, stabilisée (voir `_stabiliser_la_visee`).
+var _est_stabilisee: bool = false
+var _depart_depuis_le_heros: Vector3 = Vector3.ZERO
+var _distance_visee: float = PORTEE_DU_REGARD
 
 var _arc: Node3D = null
 var _maillage_arc: MeshInstance3D = null
@@ -129,6 +139,7 @@ var _fleches_du_carquois: Node3D = null
 
 
 func _ready() -> void:
+	process_priority = PRIORITE_APRES_LA_CAMERA
 	_geste = _animation.geste_de_l_arc
 	_arc = MODELE_ARC.instantiate()
 	_fleche = MODELE_FLECHE.instantiate()
@@ -160,6 +171,13 @@ func _input(evenement: InputEvent) -> void:
 		_bouton_enfonce = false
 
 
+# La courbe est refaite à chaque image, une fois la caméra en place : sinon elle
+# avancerait par petits à-coups.
+func _process(delta: float) -> void:
+	_stabiliser_la_visee(delta)
+	_annoncer_la_visee()
+
+
 func _physics_process(delta: float) -> void:
 	if GelDeCoup.est_fige(owner):
 		return
@@ -189,7 +207,6 @@ func _physics_process(delta: float) -> void:
 	if not _bouton_enfonce and etat == Etat.REPOS:
 		_tir_demande = false
 	_animer(delta)
-	_annoncer_la_visee()
 
 
 ## Arrête le tir en cours (esquive, bouclier, coup reçu, autre arme).
@@ -255,10 +272,39 @@ func _tirer() -> void:
 	_changer_d_etat(Etat.RELACHE)
 
 
-# Là où la flèche est posée contre l'arc.
+# D'où part la flèche : là où elle est posée contre l'arc. C'est la place
+# stabilisée, la même pour la courbe et pour le vrai tir.
 func _depart_du_tir() -> Vector3:
+	if not _est_stabilisee:
+		return _place_de_la_fleche()
+	return _heros.global_position + _sens_de_la_camera() * _depart_depuis_le_heros
+
+
+func _place_de_la_fleche() -> Vector3:
 	var arc: Transform3D = _arc.global_transform
 	return arc.origin + arc.basis.y.normalized() * GesteDeLArc.FLECHE_SUR_L_ARC.y
+
+
+func _sens_de_la_camera() -> Basis:
+	return Basis(Vector3.UP, _heros.camera().global_rotation.y)
+
+
+# L'arc bouge un peu avec le corps, et la distance visée saute quand le viseur
+# passe d'un ennemi à un mur. On adoucit les deux, sans toucher à la direction :
+# la courbe suit la souris tout de suite, mais elle ne tremblote plus.
+func _stabiliser_la_visee(delta: float) -> void:
+	if not vise:
+		_est_stabilisee = false
+		return
+	var depart: Vector3 = _sens_de_la_camera().inverse() * (_place_de_la_fleche() - _heros.global_position)
+	var distance: float = _distance_au_bout_du_viseur()
+	if not _est_stabilisee:
+		_est_stabilisee = true
+		_depart_depuis_le_heros = depart
+		_distance_visee = distance
+		return
+	_depart_depuis_le_heros = _depart_depuis_le_heros.lerp(depart, 1.0 - exp(-DOUCEUR_DE_L_ARC * delta))
+	_distance_visee = lerpf(_distance_visee, distance, 1.0 - exp(-DOUCEUR_DE_LA_DISTANCE * delta))
 
 
 func _direction_vers(depart: Vector3, but: Vector3) -> Vector3:
@@ -313,15 +359,23 @@ func _trait_du_viseur(camera: Camera3D) -> Dictionary:
 # faut savoir à quelle distance est la cible : c'est celle de l'ennemi qui est
 # dans la direction du viseur (même si on vise au-dessus de lui).
 func _point_vise() -> Vector3:
-	var camera: Camera3D = _heros.camera()
-	var trait_du_viseur: Dictionary = _trait_du_viseur(camera)
-	var depart: Vector3 = trait_du_viseur["depart"]
+	var trait_du_viseur: Dictionary = _trait_du_viseur(_heros.camera())
 	var regard: Vector3 = trait_du_viseur["regard"]
 	var a_plat: Vector3 = Vector3(regard.x, 0.0, regard.z).normalized()
 	var devant: Array[Node3D] = ZonesTouche.cone(get_world_3d(), _heros.global_position, a_plat,
 			DISTANCE_A_BOUT_PORTANT, OUVERTURE_A_BOUT_PORTANT, ZonesTouche.MASQUE_ENNEMIS)
 	if not devant.is_empty():
 		return devant[0].global_position + Vector3.UP * HAUTEUR_DE_LA_POITRINE
+	var distance: float = _distance_visee if _est_stabilisee else _distance_au_bout_du_viseur()
+	return trait_du_viseur["depart"] + regard * distance
+
+
+# La distance de ce que le joueur vise, le long du trait du viseur.
+func _distance_au_bout_du_viseur() -> float:
+	var trait_du_viseur: Dictionary = _trait_du_viseur(_heros.camera())
+	var depart: Vector3 = trait_du_viseur["depart"]
+	var regard: Vector3 = trait_du_viseur["regard"]
+	var a_plat: Vector3 = Vector3(regard.x, 0.0, regard.z).normalized()
 	var distance: float = _distance_de_l_ennemi_vise(depart, a_plat) \
 			/ maxf(0.2, Vector2(regard.x, regard.z).length())
 	# Ce qui est entre la caméra et le héros ne compte pas.
@@ -331,7 +385,7 @@ func _point_vise() -> Vector3:
 	var reponse: Dictionary = get_world_3d().direct_space_state.intersect_ray(question)
 	if not reponse.is_empty():
 		distance = minf(distance, depart.distance_to(reponse["position"]))
-	return depart + regard * distance
+	return distance
 
 
 # À quelle distance (à plat) est l'ennemi que le joueur vise. On ne regarde que
@@ -407,6 +461,8 @@ func _animer(delta: float) -> void:
 	# On tire vite au début, puis de plus en plus dur, comme un vrai arc.
 	_geste.tension = sin(tension * PI * 0.5) if etat == Etat.BANDE \
 			else (1.0 if etat == Etat.RELACHE else 0.0)
+	# Le buste s'ouvre en même temps que la corde recule.
+	_geste.ouverture = move_toward(_geste.ouverture, _geste.tension, VITESSE_D_OUVERTURE * delta)
 	if vise:
 		var arc: Vector3 = _heros.global_position + Vector3.UP * HAUTEUR_DE_L_ARC
 		var vers: Vector3 = _direction_vers(arc, _point_vise())
@@ -464,20 +520,17 @@ func _on_fleches_changees(nombre: int, _maximum: int) -> void:
 
 # Le viseur de l'interface écoute (voir `ui/viseur_arc/`).
 func _annoncer_la_visee() -> void:
-	var maintenant := Vector2(_geste.visee if vise else 0.0, tension)
-	if maintenant == _visee_annoncee and maintenant.x <= 0.0:
-		return
-	_visee_annoncee = maintenant
-	var camera: Camera3D = _heros.camera()
-	var trait_du_viseur: Dictionary = _trait_du_viseur(camera)
-	var place: Vector2 = camera.unproject_position(trait_du_viseur["depart"] + trait_du_viseur["regard"] * 10.0)
 	var courbe: Dictionary = courbe_prevue()
 	var points: PackedVector3Array = courbe["points"]
+	if points.is_empty() and not _visee_etait_montree:
+		return
+	_visee_etait_montree = not points.is_empty()
+	var camera: Camera3D = _heros.camera()
 	var arrivee: Vector2 = Vector2.INF
 	if courbe["touche"] != null and not camera.is_position_behind(points[-1]):
 		arrivee = camera.unproject_position(points[-1])
-	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, place, _courbe_a_l_ecran(camera, points),
-			arrivee, courbe["touche"] is Ennemi, est_au_moment_parfait())
+	Evenements.visee_a_l_arc.emit(_courbe_a_l_ecran(camera, points), arrivee,
+			courbe["touche"] is Ennemi, est_au_moment_parfait())
 
 
 ## La courbe que la flèche suivrait si on lâchait maintenant (voir `Fleche.prevoir`).

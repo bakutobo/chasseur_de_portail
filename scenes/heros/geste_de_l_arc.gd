@@ -25,6 +25,10 @@ var sortie: float = 0.0
 var visee: float = 0.0
 ## La corde est tirée : 0 = au repos, 1 = jusqu'à la joue.
 var tension: float = 0.0
+## Le buste s'ouvre pendant qu'il tire la corde : 0 = l'épaule droite est encore
+## en avant (la main attrape la corde), 1 = de profil. Sans ça, le bras droit
+## traverserait la poitrine pour atteindre la corde.
+var ouverture: float = 0.0
 ## Le geste commande la main droite (0 = elle suit le geste normal).
 var main_droite: float = 0.0
 ## Le trajet de la main droite : 0 = au carquois, 1 = sur la corde.
@@ -51,6 +55,7 @@ const ECART_DES_JAMBES: float = deg_to_rad(8.0)
 const BASSIN_PLUS_BAS: float = 0.01
 ## La poitrine se met de profil : l'épaule gauche vers la cible.
 const ANGLE_DE_LA_POITRINE: float = deg_to_rad(-76.0)
+const ANGLE_DE_LA_POITRINE_AU_DEPART: float = deg_to_rad(-26.0)
 ## Le bas du dos, le milieu, puis le haut : chacun tourne un peu plus.
 const PARTS_DU_DOS: Array[float] = [0.3, 0.65, 1.0]
 ## Le dos ne garde qu'un peu du balancement de la marche : on vise droit.
@@ -234,13 +239,14 @@ func _poser_le_dos(squelette: Skeleton3D) -> void:
 	for numero: int in os:
 		avant.append(squelette.get_bone_global_pose(numero).basis.orthonormalized())
 	var penche: float = -hauteur_de_tir * PART_DU_DOS_POUR_VISER_HAUT
+	var poitrine: float = lerpf(ANGLE_DE_LA_POITRINE_AU_DEPART, ANGLE_DE_LA_POITRINE, ouverture)
 	for i: int in 3:
 		var voulu: Basis = Basis(Vector3.RIGHT, penche * PARTS_DU_DOS[i]) \
-				* Basis(Vector3.UP, lerpf(angle_des_jambes, ANGLE_DE_LA_POITRINE, PARTS_DU_DOS[i]))
+				* Basis(Vector3.UP, lerpf(angle_des_jambes, poitrine, PARTS_DU_DOS[i]))
 		_orienter(squelette, os[i], avant[i].slerp(voulu, visee * FERMETE_DU_DOS))
 	# Le cou fait la moitié du chemin, la tête regarde la cible.
-	var cou: Basis = Basis(Vector3.RIGHT, penche) * Basis(Vector3.UP, ANGLE_DE_LA_POITRINE * 0.55)
-	var tete: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir * 0.85) * Basis(Vector3.UP, ANGLE_DE_LA_POITRINE * 0.05)
+	var cou: Basis = Basis(Vector3.RIGHT, penche) * Basis(Vector3.UP, poitrine * 0.55)
+	var tete: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir * 0.85) * Basis(Vector3.UP, poitrine * 0.05)
 	_orienter(squelette, _cou, avant[3].slerp(cou, visee))
 	_orienter(squelette, _tete, avant[4].slerp(tete, visee))
 
@@ -297,7 +303,8 @@ func _poser_le_bras_droit(squelette: Skeleton3D) -> void:
 	var t: float = smoothstep(0.0, 1.0, a_la_corde)
 	var detour: Vector3 = squelette.get_bone_global_pose(_hanches).origin + DETOUR
 	var place: Vector3 = au_carquois.lerp(detour, t).lerp(detour.lerp(a_la_joue, t), t)
-	var coude: Vector3 = Vector3(-0.7, 0.0, -0.7).lerp(Vector3(-0.5, 0.35, -0.6), t)
+	var coude: Vector3 = Vector3(-0.7, 0.0, -0.7).lerp(
+			Vector3(-1.0, 0.15, -0.2).lerp(Vector3(-0.5, 0.35, -0.6), ouverture), t)
 	var force: float = smoothstep(0.0, 1.0, main_droite)
 	_plier_le_bras(squelette, _droit, place, main_carquois.slerp(main_corde, t), coude, force)
 	_fermer_les_doigts(squelette, _droit, lerpf(1.0, DOIGTS_OUVERTS, lacher), force)

@@ -272,7 +272,7 @@ On maintient `attaquer` pour bander (la caméra se rapproche, le héros marche l
 | `scenes/heros/arc_heros.gd` (nœud `Modele/Arc`) | Les états de l'arc : REPOS, ENCOCHE, BANDE, RELACHE. **Les réglages de l'arc sont ici** (dégâts, vitesses, temps). |
 | `scenes/heros/geste_de_l_arc.gd` | Pose le corps par le calcul (`SkeletonModifier3D`) : les packs n'ont aucun geste d'arc. |
 | `scenes/effets/fleche/fleche.gd` | La flèche : elle vole, retombe, se plante, et se ramasse si elle n'est pas cassée. |
-| `ui/viseur_arc/viseur_arc.gd` | Le point vers lequel part la flèche ; ses traits se resserrent quand l'arc se bande, et il devient doré au moment parfait. Une courbe en pointillé montre le chemin de la flèche si on lâche maintenant (`Fleche.prevoir`, mêmes calculs que le vrai vol) ; le rond au bout devient rouge sur un ennemi. |
+| `ui/viseur_arc/viseur_arc.gd` | La courbe de la flèche si on lâche maintenant (`Fleche.prevoir`, mêmes calculs que le vrai vol) : rouge, verte quand elle arrive sur un ennemi, plus claire au moment parfait. Il n'y a pas de point au milieu de l'écran. |
 | `scenes/outils/essai_arc/essai_arc.tscn` | L'essai automatique de l'arc ; `-- --jouer` pour essayer soi-même, `-- --film` pour filmer. |
 
 Le bon côté de l'épée reste le combat de près. Un ennemi touché de loin vient vers le héros.

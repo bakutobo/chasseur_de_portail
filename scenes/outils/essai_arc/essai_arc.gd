@@ -109,7 +109,7 @@ func _essayer_les_tirs() -> void:
 		var avant_la_cible: int = _touches.size()
 		var annonce: bool = await _tirer_sur_la_cible(ATTENTE_ARC_BANDE, monte)
 		await _attendre(1.2)
-		_verifier(annonce == monte, "la courbe %s" % ("devient rouge sur l'ennemi" if monte else "s'arrête avant l'ennemi"))
+		_verifier(annonce == monte, "la courbe %s" % ("devient verte sur l'ennemi" if monte else "s'arrête avant l'ennemi"))
 		_verifier(_touches.size() == avant_la_cible + (1 if monte else 0), "ennemi ciblé à 16 m, viseur %s" % (
 				"monté : touché (%s)" % _dire_le_coup() if monte else "laissé sur lui : raté"))
 		_ciblage()._changer_de_cible(null)
@@ -277,6 +277,16 @@ func _filmer() -> void:
 		await _tirer_sur_la_cible(3.0 if monte else 2.2, monte)
 		await _attendre(1.3)
 	_ciblage()._changer_de_cible(null)
+	# Il passe d'un mannequin à l'autre : rouge, vert, rouge...
+	_placer(Vector3(0, 0.1, 6))
+	_presser(&"attaquer", true)
+	await _attendre(0.6)
+	for image: int in 150:
+		var x: float = -3.6 + 7.2 * smoothstep(0.0, 150.0, image)
+		_rapprocher_le_viseur(Vector3(x, 1.1 + ArcHeros.chute(12.0, 1.0), -6.0), 0.15)
+		await get_tree().physics_frame
+	_presser(&"attaquer", false)
+	await _attendre(0.8)
 	# Un rôdeur arrive : il faut le suivre et remonter le viseur.
 	var rodeur: Ennemi = RODEUR.instantiate()
 	Partie.zone_actuelle.add_child(rodeur)
@@ -288,7 +298,7 @@ func _filmer() -> void:
 	_ciblage()._changer_de_cible(null)
 	# Il tient l'arc trop longtemps : le viseur tremble.
 	_presser(&"attaquer", true)
-	await _attendre(4.6)
+	await _attendre(4.0)
 	_presser(&"attaquer", false)
 	await _attendre(0.8)
 	# 4. Un ennemi trop près : il range l'arc et reprend l'épée.
