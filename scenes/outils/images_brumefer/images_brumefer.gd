@@ -20,7 +20,7 @@ const DUREE_MESURE: float = 5.0
 ## Nom : [place de la caméra, point regardé].
 const VUES: Dictionary = {
 	"arrivee": [Vector3(0, 2.6, 55.5), Vector3(0, 7.5, 0)],
-	"vue_haute": [Vector3(30, 40, 62), Vector3(-2, 4, -8)],
+	"vue_haute": [Vector3(13, 27, 66), Vector3(-1.5, 3, 2)],
 	"forge": [Vector3(4.5, 7.6, 1.5), Vector3(-14, 8.2, -11)],
 	"forge_dedans": [Vector3(-9.5, 7.4, -5.0), Vector3(-19, 6.2, -10.5)],
 	"mine": [Vector3(1.5, 12.3, -40.5), Vector3(0, 17.5, -66)],
@@ -65,7 +65,11 @@ func _ready() -> void:
 	var vrai_heros: Node = jeu.get_node("Heros")
 	jeu.remove_child(vrai_heros)
 	vrai_heros.free()
+	var debut: int = Time.get_ticks_msec()
 	add_child(jeu)
+	for _image: int in 3:
+		await get_tree().process_frame
+	print("[mesure] chargement de Brumefer : %d ms" % (Time.get_ticks_msec() - debut))
 	(jeu.get_node("Interface") as CanvasLayer).visible = false
 	_camera = Camera3D.new()
 	_camera.fov = 70.0
@@ -99,7 +103,11 @@ func _mesurer() -> void:
 	await _attendre(5.0)
 	for nom: String in VUES_MESUREES:
 		await _mesurer_la_vue("brumefer" + _suffixe, nom, VUES[nom])
+	var debut: int = Time.get_ticks_msec()
 	Partie.changer_zone(VILLE)
+	for _image: int in 3:
+		await get_tree().process_frame
+	print("[mesure] chargement de la ville d'accueil : %d ms" % (Time.get_ticks_msec() - debut))
 	await _attendre(6.0)
 	for nom: String in VUES_DE_LA_VILLE:
 		await _mesurer_la_vue("ville_accueil", nom, VUES_DE_LA_VILLE[nom])

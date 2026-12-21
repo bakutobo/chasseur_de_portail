@@ -9,12 +9,15 @@ extends Node
 ##   3. une chute par chaque brèche du puits : le héros doit revenir au bord ;
 ##   4. la fonderie → le portail du retour, qui doit nous ramener à Brumefer,
 ##      devant l'entrée de la mine ;
-##   5. la route du fort : le héros force la barrière, elle doit tenir.
+##   5. la route du fort : le héros force la barrière, elle doit tenir ;
+##   6. les trois habitants à qui l'on parle : le forgeron et le marchand de
+##      potions ouvrent leur boutique, l'habitante dit sa phrase.
 ## Un trajet échoue si le héros n'avance presque plus pendant quelques secondes.
 ##
 ## LANCER, sans fenêtre et sans son, depuis le dossier du jeu :
 ##     godot --headless --audio-driver Dummy --fixed-fps 60 --path . res://scenes/outils/controle_brumefer/controle_brumefer.tscn
-## Ajouter `-- --sprint` pour refaire les trajets en courant.
+## Ajouter `-- --sprint` pour refaire les trajets en courant, `-- --rallumee`
+## pour la ville quand la forge brûle, `-- --marchands` pour l'étape 6 seulement.
 ##
 ## Avec `-- --captures` (en fenêtre, sans `--headless`), il fait seulement les
 ## images, dans `captures/brumefer/`. Le héros y est remplacé par une silhouette
@@ -79,6 +82,9 @@ func _controler() -> void:
 	_heros = get_tree().get_first_node_in_group(&"heros") as Heros
 	print("[controle] allure : ", "sprint" if _est_en_sprint else "marche")
 	await _attendre_la_zone(&"Brumefer")
+	if "--marchands" in OS.get_cmdline_user_args():
+		await _parler_a_tous()
+		return
 	_verifier("l'interface est là", _jeu.get_node("Interface").get_child_count() > 0)
 	_verifier("le héros part de DepartHeros", _heros.global_position.distance_to(Vector3(0, 0, 50)) < 1.0)
 
@@ -112,7 +118,44 @@ func _controler() -> void:
 	_verifier("la route du fort est bien fermée (héros à x = %.1f)" % _heros.global_position.x,
 			_heros.global_position.x > 30.0 and _heros.global_position.x < 33.0)
 
+	# 6. Les habitants à qui l'on parle.
+	await _parler_a_tous()
+
 	print("[controle] fini : ", "TOUT EST BON" if _echecs == 0 else "%d ÉCHEC(S)" % _echecs)
+
+
+func _parler_a_tous() -> void:
+	var trouves: int = 0
+	for marchand: MarchandBrumefer in Partie.zone_actuelle.find_children("Marchand", "MarchandBrumefer", true, false):
+		trouves += 1
+		var habitant: Habitant = marchand.get_parent()
+		# Devant lui, à deux mètres et demi, comme un joueur qui vient lui parler.
+		var devant: Vector3 = habitant.global_position - habitant.global_basis.z.normalized() * 2.5
+		_heros.teleporter(devant + Vector3.UP * 0.1, habitant.global_position - devant)
+		await _attendre_d_etre_au_sol()
+		await _patienter(20)
+		_verifier("%s : le rappel [G] s'affiche" % habitant.name, (marchand.get("_rappel") as Label3D).visible)
+		var touche := InputEventAction.new()
+		touche.action = &"interagir"
+		touche.pressed = true
+		Input.parse_input_event(touche)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if marchand.sorte == Marchand.Sorte.ARMURIER:
+			var boutiques: Array = get_tree().root.get_children().filter(func(n: Node) -> bool: return n is Boutique)
+			_verifier("%s : sa boutique s'ouvre (« %s »)" % [habitant.name,
+					(boutiques[0] as Boutique).titre if boutiques.size() == 1 else "?"], boutiques.size() == 1)
+			for boutique: Boutique in boutiques:
+				boutique.fermer()
+			await get_tree().create_timer(0.6, true, false, true).timeout
+			_verifier("%s : la boutique se referme" % habitant.name, not get_tree().paused
+					and get_tree().root.get_children().filter(func(n: Node) -> bool: return n is Boutique).is_empty())
+		else:
+			var bulle: Label3D = marchand.get("_bulle")
+			_verifier("%s dit : « %s »" % [habitant.name, bulle.text], bulle.visible and bulle.text != "")
+		touche.pressed = false
+		Input.parse_input_event(touche)
+	_verifier("trois habitants à qui parler", trouves == 3)
 
 
 # Demande un chemin au navmesh, puis le fait parcourir au héros. Si
