@@ -43,6 +43,7 @@ func _ready() -> void:
 	Evenements.coup_porte.connect(_on_coup_porte)
 	Evenements.contre_reussi.connect(_on_contre_reussi)
 	Evenements.esquive_parfaite.connect(_on_esquive_parfaite)
+	Evenements.tir_parfait.connect(_on_tir_parfait)
 	Evenements.heros_mort.connect(_on_heros_mort)
 	Evenements.heros_renait.connect(_on_heros_renait)
 
@@ -78,6 +79,10 @@ func _on_contre_reussi(_attaquant: Node3D) -> void:
 
 func _on_esquive_parfaite() -> void:
 	_afficher_message("ESQUIVE PARFAITE", COULEUR_ESQUIVE)
+
+
+func _on_tir_parfait() -> void:
+	_afficher_message("TIR PARFAIT", StyleJeu.LAITON_CLAIR)
 
 
 func _on_heros_mort() -> void:

@@ -26,7 +26,7 @@ const MODELE: PackedScene = preload("res://assets/modeles/arc/fleche.glb")
 ## De l'encoche (l'origine du modèle) à la pointe.
 const LONGUEUR: float = 0.89
 ## La flèche tombe moins vite qu'un caillou : elle est longue et légère.
-const GRAVITE: float = 6.0
+const GRAVITE: float = 14.0
 const DUREE_DE_VOL_MAX: float = 4.0
 ## De combien la pointe s'enfonce (dans le décor, dans un corps).
 const ENFONCEE_DANS_LE_DECOR: float = 0.1

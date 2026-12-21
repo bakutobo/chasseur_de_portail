@@ -16,10 +16,12 @@ class_name ArcHeros
 ## Un clic rapide tire quand même, dès que la corde est un peu tendue.
 ## Esquiver, lever le bouclier ou être touché annule le tir (`annuler`).
 ##
-## VISER : la flèche va vers ce qui est au milieu de l'écran, ou vers la poitrine
-## de l'ennemi ciblé. On calcule de combien viser plus haut pour qu'elle retombe
-## au bon endroit. On ne devine PAS où la cible va aller : si elle bouge, on
-## peut rater.
+## VISER : la flèche part vers le viseur, puis elle retombe. Rien ne corrige le
+## tir : le joueur vise au-dessus de l'ennemi, et devant lui s'il bouge. Les
+## petits repères sous le viseur (10, 20, 30 m) montrent où la flèche retombe.
+##
+## LE BON MOMENT : lâcher juste quand l'arc arrive à fond, c'est un tir parfait
+## (plus de dégâts). Garder l'arc bandé trop longtemps fait trembler le bras.
 ##
 ## La pose du corps est dans `geste_de_l_arc.gd`, la flèche dans `fleche.gd`,
 ## et le nombre de flèches dans `Partie`.
@@ -44,18 +46,31 @@ const DUREE_RELACHER: float = 0.35
 const TENSION_MINIMALE: float = 0.25
 ## Au-dessus, le coup compte : la créature sursaute. En dessous, elle continue.
 const TENSION_QUI_FAIT_REAGIR: float = 0.5
-const VITESSE_FAIBLE: float = 20.0
-const VITESSE_FORTE: float = 55.0
+## En mètres par seconde. Moins vite = une courbe plus haute (voir aussi
+## `Fleche.GRAVITE`).
+const VITESSE_FAIBLE: float = 14.0
+const VITESSE_FORTE: float = 32.0
 const DEGATS_FAIBLES: float = 1.0
-const DEGATS_FORTS: float = 4.0
+const DEGATS_FORTS: float = 5.0
 ## Une flèche dans la tête fait ce multiple de dégâts (et pas de hasard).
-const MULTIPLICATEUR_TETE: float = 2.0
+const MULTIPLICATEUR_TETE: float = 2.5
+## Le tir parfait : le temps pour lâcher, et ce qu'il fait gagner.
+const DUREE_DU_MOMENT_PARFAIT: float = 0.22
+const MULTIPLICATEUR_PARFAIT: float = 1.3
+## Arc bandé à fond, le bras tient ce temps sans trembler, puis il tremble de
+## plus en plus pendant ce temps-là.
+const DUREE_SANS_FATIGUE: float = 2.0
+const DUREE_POUR_TREMBLER: float = 2.5
+const TREMBLEMENT_MAX: float = deg_to_rad(2.2)
 const FORCE_RECUL: float = 3.0
 const ARRET_IMAGE: float = 0.05
 const ARRET_IMAGE_TETE: float = 0.1
-## Au-delà, la flèche retombe avant le point visé : il faut viser plus haut.
-const DISTANCE_BIEN_VISEE: float = 28.0
-const PORTEE_DU_REGARD: float = 90.0
+const PORTEE_DU_REGARD: float = 60.0
+## Un ennemi compte comme visé s'il est à moins de cet angle du viseur.
+const ECART_POUR_VISER_UN_ENNEMI: float = deg_to_rad(6.0)
+## Les repères de chute, en mètres.
+const DISTANCES_DES_REPERES: Array[float] = [10.0, 20.0, 30.0]
+const HAUTEUR_DE_L_ARC: float = 1.5
 ## Une créature aussi près, devant lui : il tire sur elle sans viser. (De si
 ## près, la caméra regarde par-dessus elle.)
 const DISTANCE_A_BOUT_PORTANT: float = 2.4
@@ -217,66 +232,116 @@ func _changer_d_etat(nouvel_etat: Etat) -> void:
 func _tirer() -> void:
 	var force: float = tension
 	var arc: Transform3D = _arc.global_transform
-	var vitesse: float = lerpf(VITESSE_FAIBLE, VITESSE_FORTE, force)
+	var parfait: bool = est_au_moment_parfait()
+	var bonus: float = _combat.bonus_prochain_geste * (MULTIPLICATEUR_PARFAIT if parfait else 1.0)
 	var depart: Vector3 = arc.origin + arc.basis.y.normalized() * GesteDeLArc.FLECHE_SUR_L_ARC.y
-	var direction: Vector3 = _direction_du_tir(depart, _point_vise(), vitesse)
+	var direction: Vector3 = _direction_vers(depart, _point_vise())
 	var fleche := Fleche.new()
 	var monde: Node = Partie.zone_actuelle if Partie.zone_actuelle != null else _heros.get_parent()
 	monde.add_child(fleche)
-	fleche.creature_touchee.connect(_on_creature_touchee.bind(force, _combat.bonus_prochain_geste))
+	fleche.creature_touchee.connect(_on_creature_touchee.bind(force, bonus))
 	_combat.bonus_prochain_geste = 1.0
 	Partie.utiliser_une_fleche()
 	# On contrôle depuis l'épaule : une créature collée au héros est touchée aussi.
 	var epaule: Vector3 = _heros.global_position + Vector3.UP * (depart.y - _heros.global_position.y)
-	fleche.lancer(depart - direction * GesteDeLArc.CORDE_AU_REPOS, direction * vitesse, _heros, epaule)
+	fleche.lancer(depart - direction * GesteDeLArc.CORDE_AU_REPOS, direction * vitesse_de_la_fleche(force), _heros, epaule)
 	Sons.jouer("arc_tir", null, lerpf(-6.0, 0.0, force))
+	if parfait:
+		Evenements.tir_parfait.emit()
 	_vibration = force
 	tension = 0.0
 	_changer_d_etat(Etat.RELACHE)
 
 
-# Ce que le joueur vise : l'ennemi ciblé, ou ce qui est au milieu de l'écran.
-func _point_vise() -> Vector3:
-	var cible: Node3D = _heros.cible_verrouillee()
-	if cible != null and is_instance_valid(cible):
-		return _heros.point_de_la_cible()
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera == null:
-		return _heros.global_position + _heros.direction_regard() * PORTEE_DU_REGARD
+func _direction_vers(depart: Vector3, but: Vector3) -> Vector3:
+	var vers: Vector3 = but - depart
+	return vers.normalized() if vers.length() > 0.5 else _heros.direction_regard()
+
+
+# --- La visée ----------------------------------------------------------------
+
+## De combien une flèche est tombée après `distance` mètres (en mètres).
+## Elle met temps = distance / vitesse, et tombe de gravité × temps² / 2.
+static func chute(distance: float, force: float) -> float:
+	var temps: float = distance / vitesse_de_la_fleche(force)
+	return Fleche.GRAVITE * temps * temps * 0.5
+
+
+static func vitesse_de_la_fleche(force: float) -> float:
+	return lerpf(VITESSE_FAIBLE, VITESSE_FORTE, force)
+
+
+## Vrai juste au moment où l'arc arrive à fond : c'est là qu'il faut lâcher.
+func est_au_moment_parfait() -> bool:
+	return etat == Etat.BANDE and tension >= 1.0 and _temps <= DUREE_BANDER + DUREE_DU_MOMENT_PARFAIT
+
+
+## De combien le bras tremble (en radians) : zéro, puis de plus en plus.
+func tremblement() -> float:
+	if etat != Etat.BANDE:
+		return 0.0
+	var fatigue: float = (_temps - DUREE_BANDER - DUREE_SANS_FATIGUE) / DUREE_POUR_TREMBLER
+	return TREMBLEMENT_MAX * clampf(fatigue, 0.0, 1.0)
+
+
+# Le trait qui part de la caméra et passe par le viseur : { depart, regard }.
+# Quand le bras tremble, le viseur bouge, et la flèche part avec lui.
+func _trait_du_viseur(camera: Camera3D) -> Dictionary:
 	var milieu: Vector2 = get_viewport().get_visible_rect().size * 0.5
-	var depart: Vector3 = camera.project_ray_origin(milieu)
 	var regard: Vector3 = camera.project_ray_normal(milieu)
+	var force: float = tremblement()
+	if force > 0.0:
+		var cote: float = (sin(_temps * 5.1) + 0.5 * sin(_temps * 11.3)) / 1.5
+		var haut: float = (sin(_temps * 6.7) + 0.5 * sin(_temps * 13.1)) / 1.5
+		regard = regard.rotated(camera.global_basis.y.normalized(), force * cote)
+		regard = regard.rotated(camera.global_basis.x.normalized(), force * haut)
+	return {"depart": camera.project_ray_origin(milieu), "regard": regard}
+
+
+# Le point vers lequel la flèche part. Elle part TOUT DROIT vers lui, puis elle
+# retombe : c'est au joueur de viser plus haut.
+#
+# La caméra est à droite du héros. Pour que la flèche ne passe pas à côté, il
+# faut savoir à quelle distance est la cible : c'est celle de l'ennemi qui est
+# dans la direction du viseur (même si on vise au-dessus de lui).
+func _point_vise() -> Vector3:
+	var camera: Camera3D = _heros.camera()
+	var trait_du_viseur: Dictionary = _trait_du_viseur(camera)
+	var depart: Vector3 = trait_du_viseur["depart"]
+	var regard: Vector3 = trait_du_viseur["regard"]
 	var a_plat: Vector3 = Vector3(regard.x, 0.0, regard.z).normalized()
 	var devant: Array[Node3D] = ZonesTouche.cone(get_world_3d(), _heros.global_position, a_plat,
 			DISTANCE_A_BOUT_PORTANT, OUVERTURE_A_BOUT_PORTANT, ZonesTouche.MASQUE_ENNEMIS)
 	if not devant.is_empty():
 		return devant[0].global_position + Vector3.UP * HAUTEUR_DE_LA_POITRINE
+	var distance: float = _distance_de_l_ennemi_vise(depart, a_plat) \
+			/ maxf(0.2, Vector2(regard.x, regard.z).length())
 	# Ce qui est entre la caméra et le héros ne compte pas.
 	var recul: float = maxf(0.0, (_heros.global_position + Vector3.UP * 1.4 - depart).dot(regard))
 	var question := PhysicsRayQueryParameters3D.create(depart + regard * (recul + 0.4),
 			depart + regard * PORTEE_DU_REGARD, Fleche.masque(), [_heros.get_rid()])
 	var reponse: Dictionary = get_world_3d().direct_space_state.intersect_ray(question)
-	return depart + regard * PORTEE_DU_REGARD if reponse.is_empty() else reponse["position"]
+	if not reponse.is_empty():
+		distance = minf(distance, depart.distance_to(reponse["position"]))
+	return depart + regard * distance
 
 
-# La direction à donner à la flèche pour qu'elle retombe sur `but`.
-#
-# La flèche met `temps` secondes pour y aller. Pendant ce temps, elle tombe de
-# gravité × temps² / 2. On vise donc plus haut d'autant. Deux essais suffisent :
-# le premier donne à peu près le temps du trajet, le second le corrige.
-func _direction_du_tir(depart: Vector3, but: Vector3, vitesse: float) -> Vector3:
-	var vers: Vector3 = but - depart
-	var distance: float = vers.length()
-	if distance < 0.5:
-		return _heros.direction_regard()
-	var part: float = 1.0
-	if _heros.cible_verrouillee() == null:
-		part = minf(1.0, DISTANCE_BIEN_VISEE / distance)
-	var plus_haut: float = 0.0
-	for _essai: int in 2:
-		var temps: float = (vers + Vector3.UP * plus_haut).length() * part / vitesse
-		plus_haut = minf(Fleche.GRAVITE * temps * temps * 0.5 / part, distance)
-	return (vers + Vector3.UP * plus_haut).normalized()
+# À quelle distance (à plat) est l'ennemi que le joueur vise. On ne regarde que
+# la direction : il peut viser bien au-dessus de sa tête.
+func _distance_de_l_ennemi_vise(depart: Vector3, a_plat: Vector3) -> float:
+	var distance: float = PORTEE_DU_REGARD
+	var meilleur_ecart: float = ECART_POUR_VISER_UN_ENNEMI
+	for noeud: Node in get_tree().get_nodes_in_group(&"ennemis"):
+		var ennemi: Ennemi = noeud as Ennemi
+		if ennemi == null or ennemi.est_mort:
+			continue
+		var vers: Vector3 = ennemi.global_position - depart
+		vers.y = 0.0
+		var ecart: float = a_plat.angle_to(vers)
+		if ecart < meilleur_ecart and vers.length() < PORTEE_DU_REGARD:
+			meilleur_ecart = ecart
+			distance = vers.length()
+	return distance
 
 
 func _on_creature_touchee(ennemi: Ennemi, os: String, point: Vector3, direction: Vector3,
@@ -335,8 +400,8 @@ func _animer(delta: float) -> void:
 	_geste.tension = sin(tension * PI * 0.5) if etat == Etat.BANDE \
 			else (1.0 if etat == Etat.RELACHE else 0.0)
 	if vise:
-		var arc: Vector3 = _heros.global_position + Vector3.UP * 1.5
-		var vers: Vector3 = _direction_du_tir(arc, _point_vise(), VITESSE_FORTE)
+		var arc: Vector3 = _heros.global_position + Vector3.UP * HAUTEUR_DE_L_ARC
+		var vers: Vector3 = _direction_vers(arc, _point_vise())
 		var angle: float = clampf(asin(clampf(vers.y, -1.0, 1.0)), -HAUTEUR_DE_TIR_MAX, HAUTEUR_DE_TIR_MAX)
 		_geste.hauteur_de_tir = lerpf(_geste.hauteur_de_tir, angle, minf(1.0, 14.0 * delta))
 	_tourner_les_jambes(delta)
@@ -395,15 +460,26 @@ func _annoncer_la_visee() -> void:
 	if maintenant == _visee_annoncee and maintenant.x <= 0.0:
 		return
 	_visee_annoncee = maintenant
-	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, _place_du_viseur())
+	var camera: Camera3D = _heros.camera()
+	var trait_du_viseur: Dictionary = _trait_du_viseur(camera)
+	var place: Vector2 = camera.unproject_position(trait_du_viseur["depart"] + trait_du_viseur["regard"] * 10.0)
+	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, place, _reperes(camera, trait_du_viseur),
+			est_au_moment_parfait())
 
 
-# Où dessiner le viseur : sur l'ennemi ciblé, sinon au milieu de l'écran.
-func _place_du_viseur() -> Vector2:
-	var cible: Node3D = _heros.cible_verrouillee()
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera != null and cible != null and is_instance_valid(cible):
-		var point: Vector3 = _heros.point_de_la_cible()
-		if not camera.is_position_behind(point):
-			return camera.unproject_position(point)
-	return get_viewport().get_visible_rect().size * 0.5
+# Où sont, sur l'écran, les repères de chute : si l'ennemi est à 20 m, on met le
+# repère « 20 » sur lui, et la flèche retombe là.
+func _reperes(camera: Camera3D, trait_du_viseur: Dictionary) -> PackedVector2Array:
+	var places := PackedVector2Array()
+	if tension < TENSION_MINIMALE:
+		return places
+	var regard: Vector3 = trait_du_viseur["regard"]
+	var arc: Vector3 = _heros.global_position + Vector3.UP * HAUTEUR_DE_L_ARC
+	var recul: float = maxf(0.0, (arc - trait_du_viseur["depart"]).dot(regard))
+	for distance: float in DISTANCES_DES_REPERES:
+		var point: Vector3 = trait_du_viseur["depart"] + regard * (recul + distance)
+		point.y -= chute(arc.distance_to(point), tension)
+		if camera.is_position_behind(point):
+			break
+		places.append(camera.unproject_position(point))
+	return places

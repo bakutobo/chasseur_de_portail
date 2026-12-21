@@ -122,9 +122,15 @@ signal potions_changees(nombre: int, maximum: int)
 signal fleches_changees(nombre: int, maximum: int)
 
 ## Le héros vise à l'arc. `part` : de 0 (il ne vise pas) à 1 ; `tension` : de
-## 0 à 1 (arc bandé à fond) ; `place` : le point visé, sur l'écran. Le viseur de l'interface écoute.
+## 0 à 1 (arc bandé à fond) ; `place` : où dessiner le viseur ;
+## `reperes` : où la flèche retombe à 10, 20 et 30 m ; `parfait` :
+## c'est le moment de lâcher. Le viseur de l'interface écoute.
 @warning_ignore("unused_signal")
-signal visee_a_l_arc(part: float, tension: float, place: Vector2)
+signal visee_a_l_arc(part: float, tension: float, place: Vector2, reperes: PackedVector2Array, parfait: bool)
+
+## Le héros a lâché la corde juste au bon moment.
+@warning_ignore("unused_signal")
+signal tir_parfait
 
 ## Une créature vient de lâcher de l'or à cet endroit (pour l'afficher).
 @warning_ignore("unused_signal")

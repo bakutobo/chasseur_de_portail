@@ -265,12 +265,14 @@ Il y a trois armes : les poings (touche 1), l'épée (touche 2) et l'arc (touche
 
 On maintient `attaquer` pour bander (la caméra se rapproche, le héros marche lentement), on relâche pour tirer. Esquiver ou lever le bouclier annule le tir. Plus l'arc est bandé, plus la flèche part vite et fait mal ; à la tête, c'est un critique.
 
+**Viser, c'est le travail du joueur.** La flèche part tout droit vers le viseur, puis elle retombe en courbe : à 20 m, elle descend d'environ 2,7 m (`ArcHeros.chute`). Rien ne corrige le tir, même sur un ennemi ciblé : la caméra met le viseur sur lui et le suit, mais il faut viser plus haut, et devant lui s'il court. Lâcher juste quand l'arc arrive à fond donne un tir parfait (dégâts × 1,3). Après 2 s bandé à fond, le bras tremble de plus en plus. Pour une courbe plus ou moins forte : `VITESSE_FAIBLE`, `VITESSE_FORTE` (`arc_heros.gd`) et `GRAVITE` (`fleche.gd`).
+
 | Morceau | Rôle |
 | --- | --- |
 | `scenes/heros/arc_heros.gd` (nœud `Modele/Arc`) | Les états de l'arc : REPOS, ENCOCHE, BANDE, RELACHE. **Les réglages de l'arc sont ici** (dégâts, vitesses, temps). |
 | `scenes/heros/geste_de_l_arc.gd` | Pose le corps par le calcul (`SkeletonModifier3D`) : les packs n'ont aucun geste d'arc. |
 | `scenes/effets/fleche/fleche.gd` | La flèche : elle vole, retombe, se plante, et se ramasse si elle n'est pas cassée. |
-| `ui/viseur_arc/viseur_arc.gd` | Le point qui montre où part la flèche (au milieu de l'écran, ou sur l'ennemi ciblé) ; ses traits se resserrent quand l'arc se bande. |
+| `ui/viseur_arc/viseur_arc.gd` | Le point vers lequel part la flèche ; ses traits se resserrent quand l'arc se bande, et il devient doré au moment parfait. Dessous, les repères 10, 20 et 30 : où la flèche retombe à cette distance. |
 | `scenes/outils/essai_arc/essai_arc.tscn` | L'essai automatique de l'arc ; `-- --jouer` pour essayer soi-même, `-- --film` pour filmer. |
 
 Le bon côté de l'épée reste le combat de près. Un ennemi touché de loin vient vers le héros.
