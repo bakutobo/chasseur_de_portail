@@ -779,7 +779,9 @@ GESTES_BOSS = [
     ("charge-loop", 1, "Sprint_Loop", 0, 16),
     ("saut_prep", 1, "Jump_Start", 0, 12),
     ("saut", 1, "Jump_Loop", 0, 40),
-    ("rugissement", 2, "Idle_Rail_Call", 0, 38),
+    # Le rugissement part de sa garde au repos ; ses mains et sa tête sont
+    # posées par tenue_du_boss.py (il plante l'épée et hurle).
+    ("rugissement", 1, "Sword_Idle", 0, 38),
     ("genoux-loop", 2, "Idle_Shield_Break", 0, 25),
     ("touche", 1, "Hit_Chest", 0, 8),
     ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25),

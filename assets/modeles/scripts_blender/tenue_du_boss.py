@@ -49,6 +49,23 @@ EPEE_SUR_LE_COTE = {"poignet": (-0.16, 0.10, -0.50), "lame": (-0.25, 1.0, -1.15)
 EPEE_POSEE_A_DROITE = {"poignet": (-0.22, -0.22, -0.42), "lame": (-0.12, -0.18, -1.0), "coude": (-1.0, 0.3, -0.2)}
 POMMEAU_ENTRE_LES_GENOUX = {"poignet": (0.20, -0.42, -0.52), "lame": (0.0, 0.0, -1.0), "coude": (-1.0, 0.0, -0.3)}
 MAIN_GAUCHE_SUR_LA_DROITE = {"poignet": (-0.23, -0.44, -0.44), "lame": None, "coude": (1.0, 0.0, -0.3)}
+# Le rugissement (passage en phase 2, entrée en scène) : debout, il plante
+# l'épée dans le sol devant lui, les deux mains sur le pommeau, et lève la
+# tête pour hurler. (Avant, le geste du pack « Idle_Rail_Call » lui donnait
+# une pose bizarre : bras écartés, épée en l'air, buste cambré.)
+POMMEAU_DEVANT_LUI = {"poignet": (0.18, -0.40, -0.55), "lame": (0.0, -0.12, -1.0), "coude": (-1.0, 0.0, -0.3)}
+MAIN_GAUCHE_SUR_LE_POMMEAU = {"poignet": (-0.21, -0.42, -0.47), "lame": None, "coude": (1.0, 0.0, -0.3)}
+RUGISSEMENT = "rugissement"
+# Les mains vont au pommeau pendant le premier quart, y restent, et le
+# lâchent pendant le dernier cinquième.
+RUGISSEMENT_PRISE = 0.22
+RUGISSEMENT_LACHE = 0.82
+# Le hurlement : de combien il lève la tête, le cou et le dos en plus (degrés,
+# même sens que LEVE_MENTON), au plus fort du cri, et le tremblement.
+RUGISSEMENT_TETE = -16.0
+RUGISSEMENT_COU = -7.0
+RUGISSEMENT_DOS = -3.0
+RUGISSEMENT_TREMBLEMENT = 2.5
 
 # Pour chaque geste : (tenue du bras droit, tenue du bras gauche, poids au
 # début, poids à la fin). Le poids passe de l'un à l'autre au fil du geste
@@ -145,6 +162,18 @@ def _redresser(squelette):
         os_pose.rotation_quaternion = os_pose.rotation_quaternion @ Quaternion((1, 0, 0), math.radians(angle))
 
 
+def _hurler(squelette, part):
+    """Pendant le rugissement : la tête se lève, le buste s'ouvre, et ça tremble."""
+    if part <= RUGISSEMENT_PRISE or part >= 1.0:
+        return
+    force = math.sin(math.pi * (part - RUGISSEMENT_PRISE) / (1.0 - RUGISSEMENT_PRISE))
+    tremble = RUGISSEMENT_TREMBLEMENT * math.sin(part * 60.0) * force
+    for nom, angle in [(n, RUGISSEMENT_DOS) for n in DOS] + [(COU, RUGISSEMENT_COU), (TETE, RUGISSEMENT_TETE)]:
+        os_pose = squelette.pose.bones[nom]
+        extra = angle * force + (tremble if nom == TETE else 0.0)
+        os_pose.rotation_quaternion = os_pose.rotation_quaternion @ Quaternion((1, 0, 0), math.radians(extra))
+
+
 def retoucher(squelette, actions):
     """Retouche chaque geste du boss (`actions` : nom -> action Blender)."""
     scene = bpy.context.scene
@@ -152,8 +181,9 @@ def retoucher(squelette, actions):
     for nom, action in actions.items():
         retouche = RETOUCHES.get(nom)
         se_lever = nom == SE_LEVER
+        rugit = nom == RUGISSEMENT
         posture = nom not in GESTES_SANS_POSTURE
-        if retouche is None and not se_lever and not posture:
+        if retouche is None and not se_lever and not rugit and not posture:
             continue
         squelette.animation_data.action = action
         if hasattr(squelette.animation_data, "action_slot") and action.slots:
@@ -166,7 +196,18 @@ def retoucher(squelette, actions):
                 _redresser(squelette)
                 bpy.context.view_layer.update()
             part = (image - debut) / max(1, fin - debut)
-            if se_lever:
+            if rugit:
+                _hurler(squelette, part)
+                bpy.context.view_layer.update()
+                if part < RUGISSEMENT_PRISE:
+                    poids = part / RUGISSEMENT_PRISE
+                elif part > RUGISSEMENT_LACHE:
+                    poids = (1.0 - part) / (1.0 - RUGISSEMENT_LACHE)
+                else:
+                    poids = 1.0
+                _poser_bras(squelette, "D", POMMEAU_DEVANT_LUI, poids)
+                _poser_bras(squelette, "G", MAIN_GAUCHE_SUR_LE_POMMEAU, poids)
+            elif se_lever:
                 # Mains sur le pommeau jusqu'à la moitié, puis l'épée part sur le côté.
                 if part < 0.5:
                     _poser_bras(squelette, "D", POMMEAU_ENTRE_LES_GENOUX, 1.0)
