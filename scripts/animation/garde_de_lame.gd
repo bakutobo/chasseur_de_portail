@@ -32,6 +32,11 @@ const PAS_MAX: int = 6
 ## Le poignet tourne au plus de tant par pas, et de tant en tout (radians).
 const ANGLE_PAR_PAS_MAX: float = 0.5
 const ANGLE_TOTAL_MAX: float = 1.6
+## Quand le personnage est en boule (la roulade), la lame est coincée entre
+## deux parties du corps : la sortir de l'une l'enfonce dans l'autre. On fait
+## alors d'autres pas, plus petits, qui écoutent toutes les parties à la fois.
+const PAS_COINCEE_MAX: int = 14
+const PART_DU_PAS_COINCEE: float = 0.6
 
 var _corps: CorpsEnCapsules = null
 ## Les lames à surveiller : { os, pied, pointe, ignore } (voir `CorpsEnCapsules`).
@@ -92,28 +97,70 @@ func _process_modification() -> void:
 		_sortir_la_lame(squelette, lame)
 
 
-# Tourne la main, pas à pas, jusqu'à ce que la lame soit hors du corps.
+# Tourne la main, pas à pas, jusqu'à ce que la lame soit hors du corps. Si on
+# n'y arrive pas, on garde la pose où elle est la moins enfoncée.
 func _sortir_la_lame(squelette: Skeleton3D, lame: Dictionary) -> void:
+	var depart: Transform3D = squelette.get_bone_global_pose(lame["os"])
 	var angle_total: float = 0.0
-	for _pas: int in PAS_MAX:
+	var meilleure_pose: Transform3D = depart
+	var moindre_profondeur: float = INF
+	for _pas: int in PAS_MAX + 1:
 		# La traversée la plus profonde (en comptant la marge).
-		var pire: Dictionary = {}
-		for traversee: Dictionary in _corps.traversees(squelette, lame, MARGE):
-			if pire.is_empty() or traversee["profondeur"] > pire["profondeur"]:
-				pire = traversee
+		var pire: Dictionary = _la_pire(_corps.traversees(squelette, lame, MARGE))
 		if pire.is_empty():
 			return
 		var main: Transform3D = squelette.get_bone_global_pose(lame["os"])
+		if pire["profondeur"] < moindre_profondeur:
+			moindre_profondeur = pire["profondeur"]
+			meilleure_pose = main
+		if _pas == PAS_MAX:
+			break
 		# Le bras de levier : du poignet au point enfoncé.
 		var levier: Vector3 = (pire["point"] as Vector3) - main.origin
 		var axe: Vector3 = levier.cross(pire["pousse"] as Vector3)
 		if levier.length() < 0.05 or axe.length() < 0.0001:
-			return  # Le point est contre le poignet : tourner n'y changerait rien.
+			break  # Le point est contre le poignet : tourner n'y changerait rien.
 		# Tourner de cet angle autour de l'axe fait reculer le point de la profondeur.
 		var angle: float = minf(atan2(pire["profondeur"], levier.length()), ANGLE_PAR_PAS_MAX)
 		angle = minf(angle, ANGLE_TOTAL_MAX - angle_total)
 		if angle <= 0.0001:
-			return
+			break
 		angle_total += angle
 		main.basis = Basis(axe.normalized(), angle) * main.basis
 		squelette.set_bone_global_pose(lame["os"], main)
+	# Coincée : on repart de la meilleure pose, en écoutant tout le corps.
+	squelette.set_bone_global_pose(lame["os"], meilleure_pose)
+	for _pas: int in PAS_COINCEE_MAX:
+		var traversees: Array[Dictionary] = _corps.traversees(squelette, lame, MARGE)
+		if traversees.is_empty():
+			return
+		var main: Transform3D = squelette.get_bone_global_pose(lame["os"])
+		var profondeur: float = _la_pire(traversees)["profondeur"]
+		if profondeur < moindre_profondeur:
+			moindre_profondeur = profondeur
+			meilleure_pose = main
+		# Chaque partie touchée pousse dans son sens : on additionne.
+		var rotation_voulue: Vector3 = Vector3.ZERO
+		for traversee: Dictionary in traversees:
+			var levier: Vector3 = (traversee["point"] as Vector3) - main.origin
+			if levier.length() < 0.05:
+				continue
+			rotation_voulue += levier.cross(traversee["pousse"] as Vector3) * traversee["profondeur"] / levier.length_squared()
+		var angle: float = minf(rotation_voulue.length() * PART_DU_PAS_COINCEE, ANGLE_PAR_PAS_MAX)
+		if angle <= 0.0001:
+			break
+		var essai: Basis = Basis(rotation_voulue.normalized(), angle) * main.basis
+		if (essai * depart.basis.inverse()).get_rotation_quaternion().get_angle() > ANGLE_TOTAL_MAX:
+			break
+		main.basis = essai
+		squelette.set_bone_global_pose(lame["os"], main)
+	squelette.set_bone_global_pose(lame["os"], meilleure_pose)
+
+
+# La traversée la plus profonde (un dictionnaire vide s'il n'y en a pas).
+func _la_pire(traversees: Array[Dictionary]) -> Dictionary:
+	var pire: Dictionary = {}
+	for traversee: Dictionary in traversees:
+		if pire.is_empty() or traversee["profondeur"] > pire["profondeur"]:
+			pire = traversee
+	return pire
