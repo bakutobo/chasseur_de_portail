@@ -141,13 +141,39 @@ def placer(x=0.0, y=0.0, angle=0.0):
 
 
 def b(centre, taille, materiau, tourne=(0, 0, 0), biseau=0.02, effile=(1.0, 1.0)):
-    return boite("decor", centre, taille, materiau, tourne=tourne, biseau=biseau,
-                 effile=effile, repere=REPERE, liste=PIECES)
+    return a_l_endroit(boite("decor", centre, taille, materiau, tourne=tourne, biseau=biseau,
+                             effile=effile, repere=REPERE, liste=PIECES))
 
 
 def t(depart, arrivee, rayon_depart, rayon_arrivee, materiau, cotes=10, lisse=True):
-    return tube("decor", depart, arrivee, rayon_depart, rayon_arrivee, materiau,
-                cotes=cotes, lisse=lisse, repere=REPERE, liste=PIECES)
+    return a_l_endroit(tube("decor", depart, arrivee, rayon_depart, rayon_arrivee, materiau,
+                            cotes=cotes, lisse=lisse, repere=REPERE, liste=PIECES))
+
+
+PIECES_RETOURNEES = []
+
+
+def a_l_endroit(objet):
+    """Remet une pièce à l'endroit si ses faces regardent vers l'intérieur.
+
+    Blender recalcule le sens des faces de chaque pièce, mais il se trompait
+    sur certaines grosses boîtes (le rez-de-chaussée en pierre des maisons du
+    sud) : toutes leurs faces regardaient vers l'intérieur. Comme Godot ne
+    dessine que le côté extérieur d'une face, on voyait à travers le mur, et
+    dedans (« les maisons sans murs »). Ces pièces sont convexes (boîtes,
+    tubes) : si la plupart des faces regardent vers le centre, on les retourne
+    toutes."""
+    maillage = objet.data
+    centre = sum((v.co for v in maillage.vertices), Vector()) / max(1, len(maillage.vertices))
+    dedans = sum(1 for f in maillage.polygons if f.normal.dot(f.center - centre) < 0)
+    if dedans * 2 > len(maillage.polygons):
+        bm = bmesh.new()
+        bm.from_mesh(maillage)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        bm.to_mesh(maillage)
+        bm.free()
+        PIECES_RETOURNEES.append(objet)
+    return objet
 
 
 @contextlib.contextmanager
@@ -1602,6 +1628,7 @@ def finir(nom):
     objets += ranger_par_carreaux(grosses, "Batiments")
     objets += ranger_par_carreaux(petites, "Details")
     objets += EAUX
+    print("[ville] pièces remises à l'endroit : %d" % len(PIECES_RETOURNEES))
     for objet in objets:
         print("[ville] %-22s %7d triangles" % (objet.name, triangles(objet)))
     print("[ville] TOTAL %d triangles, %d objets, %d marqueurs" % (
