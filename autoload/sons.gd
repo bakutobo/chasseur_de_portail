@@ -37,6 +37,11 @@ extends Node
 ## La musique dépend de la zone (MUSIQUES) et change en fondu. Un boss impose
 ## sa musique tant qu'il est debout. Beaucoup de sons partent tout seuls : ce
 ## script écoute les annonces d'`Evenements`.
+##
+## TOUT EST LU AU LANCEMENT. Les bruitages, les boucles et les musiques sont
+## chargés une fois, dans `_ready`, et gardés. Avant, la musique du boss
+## (4,5 Mo) était lue sur le disque à la seconde où le combat commençait :
+## l'image se figeait 20 à 30 ms. Un son se joue maintenant sans rien lire.
 
 const DOSSIER_SONS: String = "res://assets/sons/"
 const DOSSIER_NOUVEAUX_SONS: String = "res://assets/sons/elevenlabs/"
@@ -119,6 +124,9 @@ var est_actif: bool = true
 
 # Les bruitages rangés par nom : "epee" -> [epee_1, epee_2, epee_3].
 var _bruitages: Dictionary = {}
+# Les sons en boucle ("torche_boucle") et les musiques ("combat"), par nom.
+var _boucles: Dictionary = {}
+var _musiques: Dictionary = {}
 # La dernière variante jouée de chaque son (pour ne pas la rejouer tout de suite).
 var _derniere_variante: Dictionary = {}
 var _musique_de_la_zone: String = ""
@@ -138,6 +146,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_creer_les_bus()
 	_charger_les_bruitages()
+	_charger_les_musiques()
 	Evenements.coup_porte.connect(_on_coup_porte)
 	Evenements.ennemi_tue.connect(_on_ennemi_tue)
 	Evenements.heros_blesse.connect(_on_heros_blesse)
@@ -206,15 +215,7 @@ func creer_un_son_3d(son: AudioStream, volume: float = 0.0, distance_max: float 
 ## Une boucle d'ambiance (`torche_boucle`, `eau_fontaine_boucle`...), prête à
 ## être posée en 3D dans le décor. Rend null si le son n'existe pas.
 func boucle(nom: String) -> AudioStream:
-	var chemin: String = DOSSIER_NOUVEAUX_SONS + nom + ".ogg"
-	if not ResourceLoader.exists(chemin):
-		chemin = DOSSIER_SONS + nom + ".ogg"
-	if not ResourceLoader.exists(chemin):
-		return null
-	var son: AudioStreamOggVorbis = load(chemin) as AudioStreamOggVorbis
-	if son != null:
-		son.loop = true
-	return son
+	return _boucles.get(nom)
 
 
 ## Change de musique en fondu. "" = plus de musique.
@@ -231,9 +232,10 @@ func jouer_musique(nom: String, en_plus: float = 0.0) -> void:
 		_lecteur_de_musique = null
 	if nom == "" or not est_actif:
 		return
-	var musique: AudioStream = _charger_musique(nom)
-	if musique == null:
+	if not musique_existe(nom):
+		push_warning("Musique introuvable : " + nom)
 		return
+	var musique: AudioStream = _musiques[nom]
 	_lecteur_de_musique = AudioStreamPlayer.new()
 	_lecteur_de_musique.stream = musique
 	_lecteur_de_musique.volume_db = VOLUME_SILENCE
@@ -254,24 +256,7 @@ func combat_de_salle(commence: bool) -> void:
 
 ## Vrai si la musique `nom` existe (en .ogg ou en .mp3).
 func musique_existe(nom: String) -> bool:
-	return ResourceLoader.exists(DOSSIER_MUSIQUE + nom + ".ogg") \
-			or ResourceLoader.exists(DOSSIER_MUSIQUE + nom + ".mp3")
-
-
-# Une musique en .ogg (fabriquée par le jeu) ou en .mp3 (posée à la main,
-# par exemple faite avec Suno), qui tourne en boucle.
-func _charger_musique(nom: String) -> AudioStream:
-	for extension: String in [".ogg", ".mp3"]:
-		var chemin: String = DOSSIER_MUSIQUE + nom + extension
-		if ResourceLoader.exists(chemin):
-			var musique: AudioStream = load(chemin)
-			if musique is AudioStreamOggVorbis:
-				(musique as AudioStreamOggVorbis).loop = true
-			elif musique is AudioStreamMP3:
-				(musique as AudioStreamMP3).loop = true
-			return musique
-	push_warning("Musique introuvable : " + nom)
-	return null
+	return _musiques.has(nom)
 
 
 # --- Le rangement des sons --------------------------------------------------
@@ -285,6 +270,32 @@ func _charger_les_bruitages() -> void:
 	for nom: String in nouveaux:
 		if not nom.ends_with("_boucle"):
 			_bruitages[nom] = nouveaux[nom]
+	# Les boucles : celle d'ElevenLabs remplace l'ancienne, elle aussi.
+	var sons_en_ogg: Dictionary = _lire_le_dossier(DOSSIER_SONS, ".ogg")
+	sons_en_ogg.merge(nouveaux, true)
+	for nom: String in sons_en_ogg:
+		if nom.ends_with("_boucle"):
+			_boucles[nom] = _mettre_en_boucle(sons_en_ogg[nom][0])
+
+
+# Les musiques, en .ogg (fabriquées par le jeu) ou en .mp3 (posées à la main,
+# par exemple faites avec Suno). Un nom qui existe dans les deux : le .ogg gagne.
+func _charger_les_musiques() -> void:
+	for extension: String in [".mp3", ".ogg"]:
+		for fichier: String in DirAccess.get_files_at(DOSSIER_MUSIQUE):
+			# Dans le jeu exporté, les fichiers s'appellent « combat.ogg.import ».
+			fichier = fichier.trim_suffix(".import")
+			if fichier.ends_with(extension):
+				_musiques[fichier.trim_suffix(extension)] = _mettre_en_boucle(load(DOSSIER_MUSIQUE + fichier))
+
+
+# Règle un son pour qu'il recommence sans fin.
+func _mettre_en_boucle(son: AudioStream) -> AudioStream:
+	if son is AudioStreamOggVorbis:
+		(son as AudioStreamOggVorbis).loop = true
+	elif son is AudioStreamMP3:
+		(son as AudioStreamMP3).loop = true
+	return son
 
 
 func _lire_le_dossier(dossier: String, extension: String) -> Dictionary:
