@@ -323,6 +323,7 @@ func _on_boss_vaincu() -> void:
 	add_child(sortie)
 	sortie.position = POSITION_DU_RETOUR
 	var coffre := Coffre.new()
+	coffre.donne_un_fruit = true
 	add_child(coffre)
 	coffre.position = POSITION_DU_COFFRE
 	coffre.rotation.y = deg_to_rad(20.0)
