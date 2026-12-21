@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/zones/brumefer/brumefer.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
+
+[sub_resource type="NavigationMesh" id="Carte_chemins"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+sample_partition_type = 1
+cell_size = 0.25
+cell_height = 0.25
+agent_height = 2.0
+agent_radius = 0.5
+agent_max_climb = 0.5
+agent_max_slope = 42.0
+
+[sub_resource type="ProceduralSkyMaterial" id="Matiere_ciel"]
+sky_top_color = Color(0.2, 0.27, 0.4, 1)
+sky_horizon_color = Color(0.62, 0.62, 0.68, 1)
+ground_bottom_color = Color(0.16, 0.18, 0.22, 1)
+ground_horizon_color = Color(0.62, 0.62, 0.68, 1)
+
+[sub_resource type="Sky" id="Ciel"]
+sky_material = SubResource("Matiere_ciel")
+
+[sub_resource type="Environment" id="Environnement_brumefer"]
+background_mode = 2
+sky = SubResource("Ciel")
+ambient_light_source = 3
+ambient_light_color = Color(0.55, 0.62, 0.78, 1)
+ambient_light_sky_contribution = 0.4
+ambient_light_energy = 0.7
+tonemap_mode = 2
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.4
+fog_enabled = true
+fog_light_color = Color(0.52, 0.57, 0.67, 1)
+fog_density = 0.0025
+fog_sky_affect = 0.2
+
+[node name="Brumefer" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("Carte_chemins")
+
+[node name="Decor" type="Node3D" parent="Navigation"]
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.298836, 0.640856, 0, 0.906308, 0.422618, -0.707107, -0.298836, 0.640856, 0, 40, 0)
+light_color = Color(0.78, 0.84, 1, 1)
+light_energy = 0.9
+shadow_enabled = true
+directional_shadow_max_distance = 140.0
+
+[node name="Environnement" type="WorldEnvironment" parent="."]
+environment = SubResource("Environnement_brumefer")
+
+[node name="DepartHeros" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 50)
+
+[node name="RetourDeLaMine" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 10, -57)
+
+[node name="Forgeron" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -15.2, 5, -9.4)
+
+[node name="MarchandPotions" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10.3, 0, 34)
+
+[node name="Habitante" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.5, 5, -9)
+
+[node name="DepartRouteDuFort" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30, 5, -17)
+
+[node name="PortailDeLaMine" parent="." instance=ExtResource("2_portail")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -70)
+zone = "res://scenes/zones/mine/mine.tscn"
+titre = "La mine"
