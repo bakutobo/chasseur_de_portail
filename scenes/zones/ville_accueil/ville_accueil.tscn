@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scenes/objets/marchand/marchand.gd" id="40_marchand"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/circulation_ville.gd" id="50_circulation"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/objets_de_la_ville.gd" id="51_objets"]
+[ext_resource type="PackedScene" path="res://scenes/zones/ville_accueil/autels_des_fruits/autels_des_fruits.tscn" id="52_autels"]
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
 
@@ -453,6 +454,9 @@ bus = &"Ambiances"
 script = ExtResource("50_circulation")
 decor = NodePath("../Decor")
 sol = NodePath("../Sol")
+
+[node name="AutelsDesFruits" parent="." instance=ExtResource("52_autels")]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 15.5, 0, 14)
 
 [node name="ObjetsDeLaVille" type="Node3D" parent="."]
 script = ExtResource("51_objets")

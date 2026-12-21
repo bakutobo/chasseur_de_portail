@@ -34,6 +34,8 @@ const SOIN_POTION: float = 0.4
 const PALIERS_EPEE_MAX: int = 5
 const PRIX_PALIER_EPEE: int = 200
 const BONUS_PAR_PALIER: float = 0.15
+## Le premier fruit que donne le coffre du donjon ; les suivants sont tirés au hasard.
+const PREMIER_FRUIT: String = "braise"
 ## Une élite lâche trois fois plus d'or.
 const OR_ELITE: int = 3
 ## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
@@ -55,6 +57,11 @@ var palier_epee: int = 0
 ## combien de créatures y sont tombées (pour le bilan du coffre).
 var or_du_donjon: int = 0
 var creatures_du_donjon: int = 0
+
+## Les fruits de pouvoir déjà sortis d'un coffre de donjon, dans l'ordre (les
+## clés de `PouvoirsHeros.FRUITS`). Un fruit compte dès qu'il sort du coffre,
+## même si le héros ne le mange pas : son autel en ville le garde pour lui.
+var fruits_trouves: Array[String] = []
 
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
@@ -200,6 +207,23 @@ func donner_l_or_du_donjon() -> int:
 	if total > 0:
 		gagner_or(total)
 	return total
+
+
+## Le fruit que le coffre donne cette fois : le premier est toujours le même,
+## les suivants sont tirés parmi ceux qui manquent. Il est aussitôt compté
+## comme trouvé. Répond "" quand on les a tous.
+func trouver_un_fruit() -> String:
+	var manquants: Array[String] = []
+	for nom: String in PouvoirsHeros.FRUITS:
+		if not fruits_trouves.has(nom):
+			manquants.append(nom)
+	if manquants.is_empty():
+		return ""
+	var fruit: String = manquants.pick_random()
+	if manquants.has(PREMIER_FRUIT):
+		fruit = PREMIER_FRUIT
+	fruits_trouves.append(fruit)
+	return fruit
 
 
 ## Ajoute de l'or (ou en retire, si `quantite` est négative).

@@ -8,6 +8,10 @@ class_name Coffre
 ## le couvercle bascule, un peu de lumière dorée en sort, le son des pièces,
 ## et un bilan court s'affiche : l'or gagné et les créatures vaincues.
 ##
+## Si `donne_un_fruit` est vrai (le coffre du château), un fruit de pouvoir en
+## sort aussi et flotte au-dessus : « [G] Manger ». C'est `Partie` qui choisit
+## lequel, et qui le retient. Quand on les a tous, il n'y a plus que l'or.
+##
 ## Il est fabriqué par le calcul (des planches de bois et des ferrures, avec
 ## les textures photographiées de la ville) : pas besoin de modèle.
 ##
@@ -27,6 +31,16 @@ const COULEUR_OR: Color = Color(1.0, 0.82, 0.35)
 const OUVERTURE: float = 105.0
 const DUREE_OUVERTURE: float = 0.7
 const DUREE_DU_BILAN: float = 4.5
+## Avec un fruit au-dessus du coffre, le bilan s'affiche plus haut.
+const HAUTEUR_DU_BILAN_AVEC_FRUIT: float = 1.35
+## Le fruit flotte un peu plus haut que sur un autel, pour dépasser le couvercle.
+const HAUTEUR_DU_FRUIT_EN_PLUS: float = 0.35
+const SCENE_FRUIT: PackedScene = preload("res://scenes/objets/fruit/fruit.tscn")
+## Le fruit sort quand le couvercle est presque levé.
+const DELAI_DU_FRUIT: float = 0.55
+
+## Un fruit de pouvoir sort du coffre avec l'or. À régler avant de l'ouvrir.
+var donne_un_fruit: bool = false
 
 var _heros_proche: bool = false
 var _est_ouvert: bool = false
@@ -78,7 +92,25 @@ func ouvrir() -> void:
 	lueur.tween_property(_lueur, "light_energy", 2.2, 0.35)
 	lueur.tween_property(_lueur, "light_energy", 0.6, 1.6)
 	Sons.jouer("achat", global_position)
-	_montrer_le_bilan(total, creatures)
+	var fruit: String = Partie.trouver_un_fruit() if donne_un_fruit else ""
+	_montrer_le_bilan(total, creatures, 0.0 if fruit == "" else HAUTEUR_DU_BILAN_AVEC_FRUIT)
+	if fruit != "":
+		get_tree().create_timer(DELAI_DU_FRUIT, false).timeout.connect(_sortir_le_fruit.bind(fruit))
+
+
+# Le fruit monte du fond du coffre et reste au-dessus, jusqu'à ce qu'on le mange.
+func _sortir_le_fruit(nom: String) -> void:
+	if not is_inside_tree():
+		return   # On a déjà quitté la zone.
+	var fruit: Fruit = SCENE_FRUIT.instantiate()
+	fruit.pouvoir = nom
+	fruit.repousse = false
+	fruit.sur_autel = false
+	fruit.avec_touche = true
+	fruit.position.y = HAUTEUR_DU_FRUIT_EN_PLUS
+	add_child(fruit)
+	fruit.surgir(TAILLE.y * 0.6 - HAUTEUR_DU_FRUIT_EN_PLUS)
+	Sons.jouer("fruit_apparait", global_position)
 
 
 func _montrer_rappel(proche: bool) -> void:
@@ -86,18 +118,18 @@ func _montrer_rappel(proche: bool) -> void:
 	_rappel.visible = proche and not _est_ouvert
 
 
-func _montrer_le_bilan(total: int, creatures: int) -> void:
+func _montrer_le_bilan(total: int, creatures: int, plus_haut: float = 0.0) -> void:
 	var bilan: Label3D = _etiquette(40, COULEUR_OR)
 	var lignes: PackedStringArray = PackedStringArray(["Butin du donjon : %d or" % total])
 	if creatures > 0:
 		lignes.append("%d créatures vaincues" % creatures)
 	bilan.text = "\n".join(lignes)
-	bilan.position = Vector3.UP * (HAUTEUR_RAPPEL - 0.2)
+	bilan.position = Vector3.UP * (HAUTEUR_RAPPEL - 0.2 + plus_haut)
 	bilan.modulate.a = 0.0
 	var anime: Tween = create_tween()
 	anime.tween_interval(DUREE_OUVERTURE * 0.6)
 	anime.tween_property(bilan, "modulate:a", 1.0, 0.3)
-	anime.parallel().tween_property(bilan, "position:y", HAUTEUR_RAPPEL + 0.25, 0.6) \
+	anime.parallel().tween_property(bilan, "position:y", HAUTEUR_RAPPEL + 0.25 + plus_haut, 0.6) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	anime.tween_interval(DUREE_DU_BILAN)
 	anime.tween_property(bilan, "modulate:a", 0.0, 0.6)
