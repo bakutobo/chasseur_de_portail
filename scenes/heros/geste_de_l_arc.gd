@@ -47,8 +47,8 @@ const CORDE_AU_REPOS: float = 0.17
 const CORDE_BANDEE: float = 0.64
 ## À l'arrêt, les hanches sont un peu de profil, un pied devant l'autre.
 const ANGLE_DES_JAMBES_A_L_ARRET: float = deg_to_rad(-40.0)
-const ECART_DES_JAMBES: float = deg_to_rad(14.0)
-const BASSIN_PLUS_BAS: float = 0.025
+const ECART_DES_JAMBES: float = deg_to_rad(8.0)
+const BASSIN_PLUS_BAS: float = 0.01
 ## La poitrine se met de profil : l'épaule gauche vers la cible.
 const ANGLE_DE_LA_POITRINE: float = deg_to_rad(-76.0)
 ## Le bas du dos, le milieu, puis le haut : chacun tourne un peu plus.

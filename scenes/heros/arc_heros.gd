@@ -392,6 +392,18 @@ func _on_fleches_changees(nombre: int, _maximum: int) -> void:
 # Le viseur de l'interface écoute (voir `ui/viseur_arc/`).
 func _annoncer_la_visee() -> void:
 	var maintenant := Vector2(_geste.visee if vise else 0.0, tension)
-	if maintenant != _visee_annoncee:
-		_visee_annoncee = maintenant
-		Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y)
+	if maintenant == _visee_annoncee and maintenant.x <= 0.0:
+		return
+	_visee_annoncee = maintenant
+	Evenements.visee_a_l_arc.emit(maintenant.x, maintenant.y, _place_du_viseur())
+
+
+# Où dessiner le viseur : sur l'ennemi ciblé, sinon au milieu de l'écran.
+func _place_du_viseur() -> Vector2:
+	var cible: Node3D = _heros.cible_verrouillee()
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null and cible != null and is_instance_valid(cible):
+		var point: Vector3 = _heros.point_de_la_cible()
+		if not camera.is_position_behind(point):
+			return camera.unproject_position(point)
+	return get_viewport().get_visible_rect().size * 0.5

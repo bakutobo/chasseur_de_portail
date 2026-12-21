@@ -5,6 +5,8 @@ extends Node
 ##     godot --headless --audio-driver Dummy --fixed-fps 60 --path . res://scenes/outils/essai_arc/essai_arc.tscn
 ## Pour jouer soi-même avec l'arc déjà acheté, dans la salle des mannequins :
 ##     godot --path . res://scenes/outils/essai_arc/essai_arc.tscn -- --jouer
+## Pour filmer (une vingtaine de secondes) :
+##     godot --audio-driver Dummy --fixed-fps 30 --write-movie captures/arc.avi --path . res://scenes/outils/essai_arc/essai_arc.tscn -- --film
 ##
 ## Il appuie sur les mêmes touches que le joueur. Chaque ligne commence par
 ## « OK » ou « RATÉ » ; la dernière donne le total.
@@ -30,6 +32,10 @@ func _ready() -> void:
 	_arc = _heros.get_node(^"Modele/Arc")
 	if "--jouer" in OS.get_cmdline_user_args():
 		Partie.donner_l_arc()
+		return
+	if "--film" in OS.get_cmdline_user_args():
+		await _filmer()
+		get_tree().quit()
 		return
 	Evenements.coup_porte.connect(func(coup: Coup, _cible: Node3D) -> void: _touches.append(coup))
 	await _essayer_l_achat()
@@ -154,7 +160,7 @@ func _essayer_une_creature() -> void:
 	rodeur.global_position = Vector3(-6, 0.2, -13)
 	_placer(Vector3(-6, 0.1, 6))
 	await _attendre(0.2)
-	(_heros.get_node(^"Ciblage") as Ciblage)._changer_de_cible(rodeur)
+	_ciblage()._changer_de_cible(rodeur)
 	var depart: float = rodeur.global_position.distance_to(_heros.global_position)
 	var tirs: int = 0
 	while not rodeur.est_mort and tirs < 12:
@@ -184,6 +190,66 @@ func _essayer_les_autres_armes() -> void:
 		_appuyer(&"equiper_arme_suivante")
 		await _attendre(0.1)
 	_verifier(_heros.combat().arme.nom == "Epee", "trois fois « arme suivante » : on a fait le tour")
+
+
+# --- Le film -----------------------------------------------------------------
+
+func _filmer() -> void:
+	Partie.donner_l_arc()
+	# Les socles des fruits passeraient devant la caméra.
+	Partie.zone_actuelle.get_node("Fruits").queue_free()
+	var mannequin: Ennemi = _mannequin("MannequinMilieu")
+	_placer(Vector3(0, 0.1, 6))
+	# 1. De près : il prend l'arc, tire deux fois, puis range l'arc.
+	var camera := Camera3D.new()
+	camera.fov = 45.0
+	add_child(camera)
+	camera.global_position = _heros.global_position + Vector3(3.0, 1.6, -2.4)
+	camera.look_at(_heros.global_position + Vector3(0, 1.1, -0.2))
+	camera.make_current()
+	_ciblage()._changer_de_cible(mannequin)
+	await _attendre(0.8)
+	_appuyer(&"equiper_katana")
+	await _attendre(1.6)
+	await _tirer(1.7)
+	await _attendre(0.4)
+	camera.global_position = _heros.global_position + Vector3(-2.6, 1.7, -2.6)
+	camera.look_at(_heros.global_position + Vector3(0, 1.2, -0.2))
+	await _tirer(1.7)
+	await _attendre(1.2)
+	# 2. La vue du joueur : il court, vise en marchant, puis trois rôdeurs arrivent.
+	_ciblage()._changer_de_cible(null)
+	_heros._camera.make_current()
+	_placer(Vector3(0, 0.1, 12))
+	_presser(&"bouger_avant", true)
+	await _attendre(1.2)
+	_presser(&"bouger_avant", false)
+	_presser(&"bouger_droite", true)
+	_presser(&"attaquer", true)
+	await _attendre(1.6)
+	_presser(&"bouger_droite", false)
+	_presser(&"attaquer", false)
+	await _attendre(0.8)
+	var rodeurs: Array[Ennemi] = []
+	for i: int in 3:
+		var rodeur: Ennemi = RODEUR.instantiate()
+		Partie.zone_actuelle.add_child(rodeur)
+		rodeur.global_position = Vector3(-7.0 + i * 1.5, 0.2, -12.0 - i * 2.0)
+		rodeurs.append(rodeur)
+	_placer(Vector3(-6, 0.1, 10))
+	for rodeur: Ennemi in rodeurs:
+		if is_instance_valid(rodeur) and not rodeur.est_mort:
+			_ciblage()._changer_de_cible(rodeur)
+			await _tirer(1.3)
+			await _attendre(0.45)
+	await _attendre(1.0)
+	# 3. Un ennemi trop près : il range l'arc et reprend l'épée.
+	_appuyer(&"equiper_dague")
+	await _attendre(1.6)
+
+
+func _ciblage() -> Ciblage:
+	return _heros.get_node(^"Ciblage") as Ciblage
 
 
 # --- Petits outils -----------------------------------------------------------

@@ -86,7 +86,7 @@ func _acheter_arc() -> void:
 		return
 	if Partie.acheter_l_arc():
 		Sons.jouer("achat")
-		_dire("L'arc est à toi. Touche 3 pour le prendre en main.", COULEUR_OR)
+		_dire("L'arc est à toi. Prends-le avec la touche 3.", COULEUR_OR)
 		_bouton_epee.grab_focus()
 	else:
 		Sons.jouer("refus")
@@ -210,6 +210,7 @@ func _fabriquer() -> void:
 
 	colonne.add_child(_filet())
 	var pied := HBoxContainer.new()
+	pied.add_theme_constant_override("separation", 12)
 	colonne.add_child(pied)
 	_message = _texte("", TAILLE_MESSAGE, COULEUR_OR)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL

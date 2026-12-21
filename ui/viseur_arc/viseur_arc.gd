@@ -1,6 +1,7 @@
 extends Control
 class_name ViseurArc
-## ViseurArc : le petit point au milieu de l'écran quand le héros vise à l'arc.
+## ViseurArc : le petit point qui montre où part la flèche, à l'arc.
+## Il est au milieu de l'écran, ou sur l'ennemi ciblé.
 ##
 ## Autour du point, quatre petits traits se resserrent pendant qu'il bande
 ## l'arc. Quand ils sont tout près du point (et deviennent dorés), l'arc est
@@ -15,16 +16,18 @@ const OMBRE: Color = Color(0, 0, 0, 0.55)
 
 var _part: float = 0.0
 var _tension: float = 0.0
+var _place: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Evenements.visee_a_l_arc.connect(_on_visee_a_l_arc)
 
 
-func _on_visee_a_l_arc(part: float, tension: float) -> void:
+func _on_visee_a_l_arc(part: float, tension: float, place: Vector2) -> void:
 	_part = part
+	_place = place
 	_tension = tension
 	queue_redraw()
 
@@ -32,7 +35,7 @@ func _on_visee_a_l_arc(part: float, tension: float) -> void:
 func _draw() -> void:
 	if _part <= 0.0:
 		return
-	var milieu: Vector2 = size * 0.5
+	var milieu: Vector2 = _place
 	var couleur: Color = StyleJeu.LAITON_CLAIR if _tension >= 1.0 else StyleJeu.TEXTE
 	couleur.a = _part
 	var ombre: Color = OMBRE

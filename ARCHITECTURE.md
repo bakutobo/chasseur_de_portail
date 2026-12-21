@@ -259,7 +259,21 @@ Trois règles à connaître :
 
 Les armes en main sont accrochées à l'os de la main (`Armes/MainDroite`, un `BoneAttachment3D` sur l'os `RightHand`). Pour utiliser un autre geste des packs : écrire son nom dans `armes.gd` (les gestes du second pack commencent par `ual2/`) et régler `debut_frappe` et `fin_frappe` sur le moment où la lame passe devant le héros.
 
-Il n'y a pour l'instant que deux armes : les poings (touche 1) et l'épée (touche 2). La dague et la lance reviendront quand elles auront leurs propres gestes.
+Il y a trois armes : les poings (touche 1), l'épée (touche 2) et l'arc (touche 3, une fois acheté). La dague et la lance reviendront quand elles auront leurs propres gestes.
+
+### L'arc
+
+On maintient `attaquer` pour bander (la caméra se rapproche, le héros marche lentement), on relâche pour tirer. Esquiver ou lever le bouclier annule le tir. Plus l'arc est bandé, plus la flèche part vite et fait mal ; à la tête, c'est un critique.
+
+| Morceau | Rôle |
+| --- | --- |
+| `scenes/heros/arc_heros.gd` (nœud `Modele/Arc`) | Les états de l'arc : REPOS, ENCOCHE, BANDE, RELACHE. **Les réglages de l'arc sont ici** (dégâts, vitesses, temps). |
+| `scenes/heros/geste_de_l_arc.gd` | Pose le corps par le calcul (`SkeletonModifier3D`) : les packs n'ont aucun geste d'arc. |
+| `scenes/effets/fleche/fleche.gd` | La flèche : elle vole, retombe, se plante, et se ramasse si elle n'est pas cassée. |
+| `ui/viseur_arc/viseur_arc.gd` | Le point qui montre où part la flèche (au milieu de l'écran, ou sur l'ennemi ciblé) ; ses traits se resserrent quand l'arc se bande. |
+| `scenes/outils/essai_arc/essai_arc.tscn` | L'essai automatique de l'arc ; `-- --jouer` pour essayer soi-même, `-- --film` pour filmer. |
+
+Le bon côté de l'épée reste le combat de près. Un ennemi touché de loin vient vers le héros.
 
 ### Les créatures
 
@@ -553,7 +567,7 @@ Chaque créature a un réglage `or_lache` dans sa scène (`creature.gd`), repris
 | `or_lache(quantite, position)` | `RetoursCombat` : « +3 or » doré au-dessus de la créature |
 | `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 6 [C] ») |
 
-Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). **Il n'y a pas encore de sauvegarde** : l'or et les achats repartent de zéro au lancement du jeu.
+Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Pour l'arc : `possede_l_arc`, `fleches`, `acheter_l_arc`, `utiliser_une_fleche`, `ramasser_une_fleche`, `remplir_le_carquois` (tout seul en arrivant en ville). Les prix sont ses constantes (on commence avec 60 pièces et une potion). **Il n'y a pas encore de sauvegarde** : l'or et les achats repartent de zéro au lancement du jeu.
 
 La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
 
@@ -561,7 +575,7 @@ La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se r
 
 `scenes/objets/marchand/marchand.gd` (`Marchand`, un `Area3D`) se pose comme enfant d'un habitant de la ville. Quand le héros s'approche (4,2 m), « [G] Parler à l'armurier » apparaît au-dessus de lui ; la touche `interagir` ouvre :
 
-- pour l'**armurier** : la boutique, `ui/boutique/boutique.gd` (`Boutique`). Elle met le jeu en pause et se pilote à la souris, au clavier ou à la manette. Elle vend les paliers de l'épée et les potions ; les autres armes y sont grisées (« Bientôt ») en attendant leurs gestes ;
+- pour l'**armurier** : la boutique, `ui/boutique/boutique.gd` (`Boutique`). Elle met le jeu en pause et se pilote à la souris, au clavier ou à la manette. Elle vend les paliers de l'épée, l'arc (120 or, avec 20 flèches) et les potions ; les autres armes y sont grisées (« Bientôt ») en attendant leurs gestes ;
 - pour le **palefrenier** : une bulle avec sa `replique` (« Les chevaux ne sont pas encore prêts... ») ; la monture sera une étape à part.
 
 L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. Les petites images de l'interface (pièce, fiole, épée) sont dessinées par le calcul : `ui/bourse/icone.gd`. Les sons (`achat`, `forge_epee`, `refus`, `potion`, `bonjour_marchand`) viennent de `fabriquer_sons.py` (`fabriquer_les_sons_des_marchands`).
@@ -578,6 +592,7 @@ L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. L
 | **Distance** : sons du monde en 3D, atténuation inverse, aigus étouffés au loin, 40 m au plus | `Sons.creer_un_son_3d` |
 | **Ambiances** en boucle, sans écho (bus « Ambiances »), en fondu de 1,5 s : vent des ruines, crypte (`AMBIANCES`) ; le crépitement des feux (`flamme.gd`) ; la foule, les oiseaux, la forge et la fontaine de la ville (dans sa scène) ; le bourdon des portails (`portail.tscn`) | |
 | **Mixage** : la musique (bus « Musique ») baisse de 4 dB pendant 0,3 s sur les gros chocs ; un limiteur à −1 dB sur le bus principal ; la musique d'un boss est 5 dB plus forte | `Sons._baisser_la_musique` |
+| **L'arc** : `arc_sortir`, `arc_bander`, `arc_tir`, puis la flèche selon ce qu'elle touche (`fleche_chair`, `fleche_armure`, `fleche_bois`, `fleche_pierre`) et `fleche_ramasser` | `arc_heros.gd`, `fleche.gd` |
 | **Le boss** : ses pas lourds et sa lame qui racle, calés sur ses gestes | `scenes/zones/chateau/bruits_du_boss.gd` |
 
 Ce qui reste à brancher quand l'étape 2 (la course des ennemis) sera fusionnée : `assets/sons/A_BRANCHER_APRES_ETAPE2.md`.

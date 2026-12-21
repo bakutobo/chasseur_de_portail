@@ -14,6 +14,11 @@ débuts et des longueurs (`decoupage/decoupe_pack.json`) :
 (il attend `pack.mp3` et `pack_boucles.mp3` à côté de lui ; ils ne sont pas
 dans le dépôt).
 
+Les 17 sons de l'arc (21 décembre 2026) sont dans un troisième fichier,
+`pack_arc.mp3`, découpé de la même façon :
+
+    python assets/sons/elevenlabs/decoupage/decouper.py assets/sons/elevenlabs pack_arc
+
 Les sons à variantes s'appellent `nom_1`, `nom_2`... `Sons` (autoload/sons.gd)
 les range par nom et tire une variante au hasard. Un son qui existe ici
 remplace l'ancien son fabriqué par le calcul (dans `assets/sons/`).

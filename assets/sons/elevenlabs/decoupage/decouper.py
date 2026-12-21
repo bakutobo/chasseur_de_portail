@@ -20,8 +20,10 @@ def ecrire(nom, morceaux):
                     "-c:a", "libvorbis", "-q:a", "6", os.path.join(SORTIE, nom + ".ogg")], input=data, check=True)
 
 # 1. Les sons ponctuels (mono), sans les boucles.
-pcm = decoder(os.path.join(ICI, "pack.mp3")); n = len(pcm)
-tab = json.load(open(os.path.join(ICI, "decoupe_pack.json")))
+# Un autre pack se découpe en donnant son nom : `decouper.py SORTIE pack_arc`.
+PACK = sys.argv[2] if len(sys.argv) > 2 else "pack"
+pcm = decoder(os.path.join(ICI, PACK + ".mp3")); n = len(pcm)
+tab = json.load(open(os.path.join(ICI, "decoupe_" + PACK + ".json")))
 compte = 0
 for nom, debut, longueur in tab:
     if nom.endswith("_boucle"):
@@ -35,6 +37,8 @@ for nom, debut, longueur in tab:
     d = max(0, d - 132); f = min(n, d + longueur + 220)
     ecrire(nom, [pcm[d:f]]); compte += 1
 print(compte, "sons ponctuels")
+if PACK != "pack":
+    sys.exit()   # Seul le premier pack a des boucles.
 
 # 2. Les boucles (stéréo, canal gauche puis canal droit dans le pack).
 boucles = [["crypte_boucle","G",44100,1102511],["eau_fontaine_boucle","G",1190711,661500],["forge_feu_boucle","G",1896311,661500],["foule_boucle","G",2601911,1102511],["oiseaux_boucle","G",3748522,1102511],["portail_boucle","G",4895133,529200],["torche_boucle","G",5468433,661500],["vent_ruines_boucle","G",6174033,1102511],["crypte_boucle","D",7320644,1102511],["eau_fontaine_boucle","D",8467255,661500],["forge_feu_boucle","D",9172855,661500],["foule_boucle","D",9878455,1102511],["oiseaux_boucle","D",11025066,1102511],["portail_boucle","D",12171677,529200],["torche_boucle","D",12744977,661500],["vent_ruines_boucle","D",13450577,1102511]]
