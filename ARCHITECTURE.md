@@ -582,3 +582,26 @@ L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. L
 
 Ce qui reste à brancher quand l'étape 2 (la course des ennemis) sera fusionnée : `assets/sons/A_BRANCHER_APRES_ETAPE2.md`.
 
+## 19. Brumefer, la ville minière
+
+La zone `scenes/zones/brumefer/` : trois terrasses (0, 5 et 10 m) reliées par
+deux escaliers, de l'arrivée jusqu'au portail de la mine.
+
+- **Le décor** vient de `assets/modeles/scripts_blender/brumefer.py`, qui écrit
+  `assets/modeles/decor/brumefer/brumefer.glb`. Pour changer un bâtiment, on
+  change le script et on le relance : on ne retouche pas le `.glb` à la main.
+- **Les matières** : `matieres_brumefer.gd` habille chaque morceau d'après le
+  nom de sa matière, avec les textures du château et de la ville (CC0, déjà
+  dans le projet). La neige, les vitres et les montagnes sont calculées.
+- **L'ambiance** : `ambiance_brumefer.gd` pose lanternes, braseros, fumées,
+  feu de forge et neige qui tombe sur les repères vides du `.glb`.
+- **Les deux visages** : la variable `etat` de `Brumefer`, réglable dans
+  l'inspecteur. `eteinte` (par défaut) : forge froide, la moitié des fenêtres
+  noires, peu de monde. `rallumee` : la forge brûle et la ville revit. Rien ne
+  la change encore en jeu : le lien avec la victoire dans la mine viendra.
+- **Les habitants** sont rangés dans `Habitants/Toujours`, `SiEteinte` et
+  `SiRallumee`. `MarchandBrumefer` est un `Marchand` avec son propre titre de
+  boutique et une deuxième réplique pour la ville rallumée.
+- **Les outils** : `scenes/outils/essai_brumefer` (y jouer directement),
+  `controle_brumefer` (le vrai héros fait les trajets et parle aux marchands)
+  et `images_brumefer` (captures et mesure des FPS).

@@ -20,6 +20,7 @@ uniform float taille = 3.0;
 uniform vec3 teinte = vec3(1.0);
 // 0 : les couleurs de la photo ; 1 : gris.
 uniform float gris : hint_range(0.0, 1.0) = 0.4;
+uniform float plafond = 0.34;
 uniform float relief = 1.0;
 uniform float rugosite = 1.0;
 uniform float metal : hint_range(0.0, 1.0) = 0.0;
@@ -97,6 +98,10 @@ void fragment() {
 		n_detail = normalize(n + n_detail);
 	}
 
+	// Une pierre très claire se remarque, et on la verrait revenir à chaque
+	// répétition de la photo : on la ramène au ton des autres.
+	float clarte = max(dot(couleur, vec3(0.3, 0.59, 0.11)), 0.001);
+	couleur *= min(1.0, (plafond + 0.25 * max(clarte - plafond, 0.0)) / clarte);
 	couleur = mix(couleur, vec3(dot(couleur, vec3(0.3, 0.59, 0.11))), gris) * teinte;
 	// Deux pièces voisines n'ont pas la même teinte, et de grandes taches
 	// cassent la répétition de la photo.

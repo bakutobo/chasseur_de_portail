@@ -40,9 +40,9 @@ const FICHES: Dictionary = {
 			"rugosite": 0.75},
 	"Rouille": {"photo": CHATEAU + "fer", "taille": 1.1, "teinte": Vector3(0.75, 0.62, 0.55), "gris": 0.2, "metal": 0.45},
 	"Minerai": {"photo": CHATEAU + "pierre_brute", "taille": 1.4, "teinte": Vector3(2.0, 2.1, 2.5), "gris": 0.6,
-			"metal": 0.3, "rugosite": 0.6, "ecart_des_pieces": 0.5, "neige": 0.75},
+			"metal": 0.3, "rugosite": 0.6, "ecart_des_pieces": 0.5, "neige": 0.4},
 	"Charbon": {"photo": CHATEAU + "pierre_brute", "taille": 1.2, "teinte": Vector3(0.5, 0.52, 0.58), "gris": 0.9,
-			"rugosite": 0.6, "ecart_des_pieces": 0.4, "neige": 0.6},
+			"rugosite": 0.6, "ecart_des_pieces": 0.4, "neige": 0.35},
 	"Tissu": {"photo": CHATEAU + "tissu", "taille": 0.9, "teinte": Vector3(0.42, 0.46, 0.46), "gris": 0.5},
 	"Corde": {"photo": CHATEAU + "tissu", "taille": 0.4, "teinte": Vector3(0.4, 0.33, 0.26), "gris": 0.2},
 }

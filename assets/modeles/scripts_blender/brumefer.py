@@ -831,14 +831,18 @@ def tas(x, y, z, rayon, hauteur, matiere="Minerai", n=40, au_sol=True):
 
         def bosse(u, v):
             a, r = u * math.tau, v
-            k = 1 + 0.22 * bruit(math.cos(a) * 1.2 + graine, math.sin(a) * 1.2, 0, 2)
-            return (x + math.cos(a) * r * rayon * k, y - 0.03 + hauteur * (1 - r) ** 1.0 * (0.85 + 0.2 * k),
-                    z + math.sin(a) * r * rayon * k)
-        grille(bosse, 18, 6, matiere, petite=False, lisse=False)
+            cx, cz = math.cos(a) * r, math.sin(a) * r
+            k = 1 + 0.3 * bruit(math.cos(a) * 1.2 + graine, math.sin(a) * 1.2, 0, 2)
+            # Un sommet arrondi et décalé, et des blocs qui affleurent partout.
+            h = (1 - r ** 1.5) * (0.85 + 0.35 * bruit(cx * 1.3 + graine, 1, cz * 1.3, 2))
+            h += 0.22 * bruit(cx * 5 + graine, 2, cz * 5, 3) * (1 - r)
+            return (x + (cx + 0.12 * (1 - r)) * rayon * k, y - 0.03 + hauteur * max(h, 0.0), z + cz * rayon * k)
+        grille(bosse, 30, 11, matiere, petite=False, lisse=False)
+        n = int(n * 1.8)
         solide((x - rayon * 0.6, y, z - rayon * 0.6), (x + rayon * 0.6, y + hauteur * 0.7, z + rayon * 0.6))
     for _ in range(n):
         a, r = random.uniform(0, math.tau), math.sqrt(random.random())
-        t = random.uniform(0.06, 0.16) * (1.0 if au_sol else 0.8) * (1 + rayon * 0.25)
+        t = random.uniform(0.06, 0.19) * (1.0 if au_sol else 0.8) * (1 + rayon * 0.25)
         caillou((x + math.cos(a) * r * rayon * 0.95, y + hauteur * (1 - r) * 0.95 + t * 0.2, z + math.sin(a) * r * rayon * 0.95),
                 (t, t * 0.8, t), matiere, bosses=0.3, finesse=0, petite=True)
 
@@ -1208,7 +1212,7 @@ def falaise(nom, chemin, pas=0.8, plateau=True, bas=None, matiere="Roche"):
         banc = noise.ridged_multi_fractal(Vector((x * 0.07, y * 0.16 + 0.3 * bruit(x * 0.1, 0, z * 0.1, 2), z * 0.07)),
                                           0.9, 2.2, 5, 1.0, 2.0)
         etage = (y * 0.42 + 0.9 * bruit(x * 0.09, 4, z * 0.09, 2)) % 1.0
-        recul = 0.16 * m + 0.9 * lisse01(0.0, 1.0, etage) - 1.5 * (banc - 0.9) + 1.3 * bruit(x * 0.16, y * 0.13, z * 0.16, 4)
+        recul = 0.16 * m + 0.9 * lisse01(0.0, 0.7, etage) * (1 - lisse01(0.72, 1.0, etage)) - 1.5 * (banc - 0.9) + 1.3 * bruit(x * 0.16, y * 0.13, z * 0.16, 4)
         libre = lisse01(1.5, 6.0, m)                     # au pied : contre le mur invisible
         recul = max(-0.25, min(0.7, recul * 0.4)) * (1 - libre) + max(-0.35, recul) * libre
         if j > rangs:

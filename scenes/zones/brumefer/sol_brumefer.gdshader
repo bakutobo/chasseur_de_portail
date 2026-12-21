@@ -72,7 +72,8 @@ void fragment() {
 	float hz = texture(bruit, (p + vec2(0.0, pas)) * 0.35).r - texture(bruit, (p - vec2(0.0, pas)) * 0.35).r;
 	vec3 n_sol = normalize(n_monde);
 	vec3 dessous = normalize(n_sol + vec3(t.x, 0.0, -t.y) * (1.0 - blanc * 0.9) * (1.0 - gadoue * 0.45));
-	vec3 neige_n = normalize(n_sol - vec3(hx, 0.0, hz) * 1.5);
+	float loin = 1.0 / (1.0 + length(p_monde - CAMERA_POSITION_WORLD) / 9.0);
+	vec3 neige_n = normalize(n_sol - vec3(hx, 0.0, hz) * 1.5 * loin);
 	ALBEDO = couleur;
 	ROUGHNESS = r;
 	SPECULAR = 0.45;

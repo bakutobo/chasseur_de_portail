@@ -12,7 +12,6 @@
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysanne.glb" id="21_paysanne"]
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/marchand.glb" id="22_marchand"]
 [ext_resource type="PackedScene" path="res://assets/modeles/villageois/forgeron.glb" id="23_forgeron"]
-[ext_resource type="PackedScene" path="res://assets/modeles/villageois/palefrenier.glb" id="25_palefrenier"]
 [ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/foule_boucle.ogg" id="30_foule"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
@@ -71,7 +70,7 @@ sky = SubResource("Ciel")
 ambient_light_source = 3
 ambient_light_color = Color(0.45, 0.52, 0.68, 1)
 ambient_light_sky_contribution = 0.5
-ambient_light_energy = 0.75
+ambient_light_energy = 1.0
 reflected_light_source = 2
 tonemap_mode = 4
 tonemap_exposure = 1.05
@@ -142,7 +141,7 @@ light_volumetric_fog_energy = 1.2
 shadow_enabled = true
 shadow_blur = 1.6
 directional_shadow_max_distance = 95.0
-directional_shadow_pancake_size = 0.0
+directional_shadow_pancake_size = 60.0
 
 [node name="Environnement" type="WorldEnvironment" parent="."]
 environment = SubResource("Environnement_brumefer")
@@ -219,7 +218,7 @@ taille = 1.02
 position = Vector3(-5.7, 0, 26.5)
 rotation = Vector3(0, -2.2565, 0)
 script = ExtResource("10_habitant")
-modele = ExtResource("25_palefrenier")
+modele = ExtResource("20_paysan")
 facon_de_vivre = 1
 geste_sur_place = &"Idle"
 
@@ -304,7 +303,7 @@ taille = 0.99
 position = Vector3(4.2, 10, -51.6)
 rotation = Vector3(0, -1.3826, 0)
 script = ExtResource("10_habitant")
-modele = ExtResource("25_palefrenier")
+modele = ExtResource("20_paysan")
 facon_de_vivre = 1
 geste_sur_place = &"Idle"
 taille = 1.02

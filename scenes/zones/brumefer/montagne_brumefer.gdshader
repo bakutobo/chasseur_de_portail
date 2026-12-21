@@ -34,8 +34,8 @@ void fragment() {
 	}
 	float loin = length(p_monde - CAMERA_POSITION_WORLD);
 	float grand = texture(bruit, p_monde.xz * 0.004 + p_monde.y * 0.003).r;
-	float moyen = texture(bruit, p_monde.xz * 0.028 + p_monde.y * 0.021).r;
-	float fin = texture(bruit, p_monde.xz * 0.19 + p_monde.y * 0.13).r;
+	float moyen = texture(bruit, p_monde.xz * 0.028 + p_monde.y * 0.006).r;
+	float fin = texture(bruit, p_monde.xz * 0.19 + p_monde.y * 0.03).r;
 	if (arbre > 0.5) {
 		float blanc = smoothstep(0.3, 0.8, abs(n.y) * 0.75 + (fin - 0.5) * 0.9) * (1.0 - COLOR.r);
 		ALBEDO = mix(couleur_arbre * (0.6 + 0.9 * COLOR.g), couleur_neige, blanc * 0.62);
