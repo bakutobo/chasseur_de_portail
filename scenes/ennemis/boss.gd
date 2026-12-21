@@ -92,6 +92,8 @@ const COULEUR_FLASH_BOSS: Color = Color(1.0, 0.95, 0.9, 0.35)
 ## Le fondu entre deux animations du boss, et celui, plus long, du rugissement.
 const FONDU_BOSS: float = 0.18
 const FONDU_RUGISSEMENT: float = 0.35
+## L'éclat sur son épée est plus gros que sur une créature (l'épée est plus grande).
+const TAILLE_DE_L_ECLAT: float = 1.6
 const SECOUSSE_COUP: float = 0.3
 const ANNEAU_DEBUT: float = 0.0
 # Un boss est grand : quand la caméra se retrouve collée à lui (il vient de se
@@ -410,15 +412,18 @@ func _image_suivante() -> bool:
 	return await _attendre(0.0)
 
 
-## Comme `_attendre`, mais pendant un avertissement : il clignote en rouge et
-## affiche « ! ». C'est le moment de contrer, d'esquiver ou de sortir de la zone.
+## Comme `_attendre`, mais pendant un avertissement : un éclat brille sur son
+## épée et il rougit à peine (en plus de la zone au sol). C'est le moment de
+## contrer, d'esquiver ou de sortir de la zone.
 func _annonce(duree: float) -> bool:
 	_est_en_annonce = true
-	_alerte.visible = true
+	var numero: int = _numero_action
+	get_tree().create_timer(duree * MOMENT_DE_L_ECLAT, false).timeout.connect(func() -> void:
+		if numero == _numero_action and _est_en_annonce:
+			faire_briller_l_arme(TAILLE_DE_L_ECLAT))
 	var est_valide: bool = await _attendre(duree)
 	if est_valide:
 		_est_en_annonce = false
-		_alerte.visible = false
 	return est_valide
 
 
@@ -551,8 +556,7 @@ func _couleur_du_voile() -> Color:
 	if _temps_flash > 0.0:
 		return COULEUR_FLASH_BOSS
 	if _est_en_annonce:
-		var pulsation: float = 0.7 + 0.3 * sin(_temps_moment * VITESSE_PULSATION)
-		return Color(COULEUR_ALERTE, OPACITE_ALERTE * pulsation)
+		return Color(COULEUR_ALERTE, OPACITE_PREPARATION * 0.5)   # sa zone au sol prévient déjà
 	if phase >= 2 and moment != Moment.MORT:
 		return Color(COULEUR_RAGE, OPACITE_RAGE)  # En rage, il reste teinté de rouge.
 	return Color(1.0, 1.0, 1.0, 0.0)

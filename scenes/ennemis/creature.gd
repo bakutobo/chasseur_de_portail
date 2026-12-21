@@ -89,6 +89,11 @@ const PART_PENCHE_SANS_RECUL: float = 0.25
 const COULEUR_FLASH: Color = Color(1.0, 1.0, 1.0, 0.85)
 const COULEUR_ALERTE: Color = Color("ff3020")
 const OPACITE_ALERTE: float = 0.55
+## Pendant la préparation d'un coup, le corps rougit à peine (le signe, c'est
+## l'éclat sur l'arme : voir `EclatArme`, à la place de l'ancien « ! »).
+const OPACITE_PREPARATION: float = 0.04
+## L'éclat brille quand ce morceau de la préparation est passé (0,3 = au tiers).
+const MOMENT_DE_L_ECLAT: float = 0.3
 const VITESSE_PULSATION: float = 26.0
 const DEBUT_ANNEAU: float = 0.8
 const HAUTEUR_IMPACT: float = 1.0
@@ -155,6 +160,9 @@ var _temps_avant_chemin: float = 0.0  # Avant de redemander son chemin.
 var _pause_attaque: float = 0.0       # Avant de pouvoir préparer un nouveau coup.
 var _a_frappe: bool = false           # Le coup de cette attaque est-il déjà parti ?
 var _temps_flash: float = 0.0
+# Pour trouver la pointe de son arme (l'éclat qui prévient d'un coup).
+var _garde_de_lame: GardeDeLame = null
+var _a_brille: bool = false
 var _temps_sursaut: float = 0.0       # Elle sursaute un instant quand elle est touchée.
 var _angle_penche: float = 0.0        # De combien elle penche après un coup.
 var _axe_penche: Vector3 = Vector3.RIGHT  # Autour de quoi elle penche (dans le monde).
@@ -193,7 +201,7 @@ func _ready() -> void:
 	# Le haut de son corps encaisse les coups (voir `encaisser_coup.gd`).
 	_encaisse = EncaisserCoup.installer(squelette)
 	# Son arme ne rentre jamais dans son propre corps (voir `garde_de_lame.gd`).
-	GardeDeLame.installer_sur_une_creature(squelette, bras_armes)
+	_garde_de_lame = GardeDeLame.installer_sur_une_creature(squelette, bras_armes)
 	# À sa mort, son corps tombe vraiment (voir `corps_inerte.gd`) : préparé
 	# dès maintenant pour ne rien fabriquer au moment de la mort.
 	_squelette = squelette
@@ -299,7 +307,8 @@ func _agir(delta: float) -> void:
 func _changer_etat(nouvel_etat: Etat) -> void:
 	etat = nouvel_etat
 	_temps_etat = 0.0
-	_alerte.visible = etat == Etat.PREPARATION
+	_alerte.visible = false   # Plus de « ! » : c'est l'éclat sur l'arme qui prévient.
+	_a_brille = false
 	match etat:
 		Etat.APPARITION:
 			_jouer(&"apparition")
@@ -363,6 +372,9 @@ func _agir_en_poursuite(delta: float) -> void:
 func _agir_en_preparation(delta: float) -> void:
 	if vise_pendant_preparation and is_instance_valid(cible):
 		_tourner_vers(_a_plat(cible.global_position - global_position), VITESSE_ROTATION * delta)
+	if not _a_brille and _temps_etat >= duree_avertissement * MOMENT_DE_L_ECLAT:
+		_a_brille = true
+		faire_briller_l_arme()
 	if _temps_etat >= duree_avertissement:
 		_changer_etat(Etat.ATTAQUE)
 
@@ -599,8 +611,22 @@ func _couleur_du_voile() -> Color:
 	if etat == Etat.PREPARATION:
 		# De plus en plus rouge, en clignotant, jusqu'au coup.
 		var avancement: float = clampf(_temps_etat / maxf(0.05, duree_avertissement), 0.0, 1.0)
-		var pulsation: float = 0.75 + 0.25 * sin(_temps_etat * VITESSE_PULSATION)
-		return Color(COULEUR_ALERTE, OPACITE_ALERTE * avancement * pulsation + 0.12)
+		return Color(COULEUR_ALERTE, OPACITE_PREPARATION * avancement)
 	if est_elite and etat != Etat.MORTE:
 		return Color(COULEUR_ALERTE, ELITE_OPACITE)
 	return Color(1.0, 1.0, 1.0, 0.0)
+
+
+## Un reflet de lumière sur la pointe de son arme : il va frapper.
+## (Sans arme, le reflet brille dans sa main ou devant sa tête.)
+func faire_briller_l_arme(taille: float = 1.0) -> void:
+	var zone: Node = Partie.zone_actuelle if Partie.zone_actuelle != null else get_parent()
+	EclatArme.lancer(zone, _pointe_de_l_arme(), taille)
+
+
+func _pointe_de_l_arme() -> Vector3:
+	if _garde_de_lame != null and _squelette != null and not _garde_de_lame.lames().is_empty():
+		var lame: Dictionary = _garde_de_lame.lames()[0]
+		var os: Transform3D = _squelette.global_transform * _squelette.get_bone_global_pose(lame["os"])
+		return os * (lame["pointe"] as Vector3)
+	return global_position + Vector3.UP * 1.6 + direction_regard() * 0.4
