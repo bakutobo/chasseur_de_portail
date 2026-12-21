@@ -1,13 +1,18 @@
 # Les fruits de pouvoir, et le socle de pierre sur lequel ils poussent.
 #
-# Même méthode que le reste (voir atelier.py). Trois fruits, inventés pour ce
+# Même méthode que le reste (voir atelier.py). Cinq fruits, inventés pour ce
 # jeu : chacun a sa forme et sa matière, pour qu'on le reconnaisse de loin.
 #   - fruit_seuil : une coque pâle de pierre grise rugueuse, fendue par deux
 #     failles verticales qui brillent en bleu ;
 #   - fruit_echo  : un fruit d'or sombre, un peu métallique (les anneaux de
 #     lumière qui descendent sont ajoutés et animés dans Godot, fruit.gd) ;
 #   - fruit_ronce : du bois brûlé presque noir, couvert de 16 épines coniques,
-#     avec des veines cramoisies (Godot les fait battre).
+#     avec des veines cramoisies (Godot les fait battre) ;
+#   - fruit_braise : une écorce noire craquelée en plaques, comme du charbon ;
+#     le cœur de braise se voit dans les fentes (Godot le fait couver) ;
+#   - fruit_serment : une peau d'argent martelé et patiné, en six côtes, avec
+#     un filet de lumière pâle au fond des sillons et une couronne en bas,
+#     comme une grenade.
 # Chacun a une petite tige.
 #
 # Pour refaire les fichiers :
@@ -35,19 +40,26 @@ DOSSIER_SORTIE = ARGUMENTS[0]
 DOSSIER_APERCUS = ARGUMENTS[1] if len(ARGUMENTS) > 1 else None
 PIECES = []
 RAYON = 0.125
+TAU = math.tau
 
 # Les matières des fruits. Les couleurs vives sont celles de la magie du jeu :
-# bleu voyage #5fc8ff, or pâle #e8d38a, cramoisi #c4283f (ici en « lumière
-# réelle », comme Blender les veut).
+# bleu voyage #5fc8ff, or pâle #e8d38a, cramoisi #c4283f, braise #e8622a,
+# argent #c3cfdd (ici en « lumière réelle », comme Blender les veut).
 atelier.COULEURS.update({
     "CoqueSeuil": ((0.17, 0.17, 0.175), 0.97, 0.0),
     "OrSombre":   ((0.20, 0.13, 0.045), 0.36, 0.85),
     "BoisBrule":  ((0.025, 0.018, 0.016), 0.92, 0.0),
     "Tige":       ((0.050, 0.035, 0.025), 0.85, 0.0),
+    "EcorceBraise": ((0.022, 0.019, 0.018), 0.88, 0.0),
+    "PeauSerment": ((0.420, 0.440, 0.470), 0.38, 0.92),
+    "ArgentPatine": ((0.420, 0.440, 0.470), 0.38, 0.92),
+    "ArgentNoirci": ((0.090, 0.092, 0.102), 0.55, 0.85),
 })
 atelier.LUEURS.update({
     "FailleSeuil": ((0.115, 0.578, 1.00), 6.0),
     "VeineRonce":  ((0.552, 0.021, 0.050), 4.0),
+    "CoeurBraise": ((1.000, 0.130, 0.012), 3.5),
+    "LueurSerment": ((0.560, 0.680, 0.850), 1.6),
 })
 
 
@@ -193,6 +205,179 @@ def fruit_ronce():
     finir("fruit_ronce")
 
 
+def boule_fine(finesse=6):
+    """Une boule faite de petits triangles tous pareils : pour sculpter."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=finesse, radius=1.0)
+    return bm
+
+
+def peindre(objet, couleurs):
+    """Donne une couleur à chaque point de la forme (elles se fondent entre
+    elles), à la place de la couleur unie de sa matière."""
+    calque = objet.data.color_attributes.new("Peinture", 'FLOAT_COLOR', 'POINT')
+    for numero, couleur in enumerate(couleurs):
+        calque.data[numero].color = (*couleur, 1.0)
+    arbre = objet.data.materials[0].node_tree
+    lecture = arbre.nodes.new("ShaderNodeVertexColor")
+    lecture.layer_name = "Peinture"
+    arbre.links.new(lecture.outputs["Color"], arbre.nodes["Principled BSDF"].inputs["Base Color"])
+
+
+def melanger(a, b_, part):
+    return tuple(x + (y - x) * part for x, y in zip(a, b_))
+
+
+def alleger(objet, part):
+    """Garde seulement `part` des triangles, là où la forme en a besoin."""
+    reglage = objet.modifiers.new("Alleger", 'DECIMATE')
+    reglage.ratio = part
+    bpy.context.view_layer.objects.active = objet
+    objet.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=reglage.name)
+    objet.select_set(False)
+
+
+def points_repartis(nombre, desordre):
+    """Des directions bien réparties autour d'une boule (la « spirale de
+    tournesol »), un peu bousculées pour ne pas faire un ballon de foot."""
+    angle_d_or = math.pi * (3.0 - math.sqrt(5.0))
+    points = []
+    for i in range(nombre):
+        z = 1.0 - (i + 0.5) / nombre * 2.0
+        couche = math.sqrt(1.0 - z * z)
+        point = Vector((math.cos(i * angle_d_or) * couche, math.sin(i * angle_d_or) * couche, z))
+        bouscule = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1)))
+        points.append((point + bouscule * desordre).normalized())
+    return points
+
+
+def adoucir(a, b_, x):
+    """0 avant `a`, 1 après `b_`, et une pente douce entre les deux."""
+    x = min(1.0, max(0.0, (x - a) / (b_ - a)))
+    return x * x * (3.0 - 2.0 * x)
+
+
+def tige_noueuse(haut, materiau="Tige"):
+    """Une tige d'un seul tenant, courbée, plus large au pied et au bout."""
+    points = [Vector((0.030 * (k / 9) ** 2, 0.012 * math.sin(k / 9 * 2.0), haut - 0.012 + 0.075 * k / 9))
+              for k in range(10)]
+    bm = bmesh.new()
+    anneaux = []
+    for k, point in enumerate(points):
+        part = k / 9
+        rayon = 0.0075 + 0.008 * (1.0 - part) ** 3 + 0.003 * part ** 4
+        anneau = []
+        for i in range(10):
+            angle = TAU * i / 10
+            creux = 1.0 + 0.10 * math.sin(angle * 3.0 + k * 0.5)
+            anneau.append(bm.verts.new(point + Vector((math.cos(angle), math.sin(angle), 0.0)) * rayon * creux))
+        anneaux.append(anneau)
+    for bas, haut_ in zip(anneaux, anneaux[1:]):
+        for i in range(10):
+            bm.faces.new((bas[i], bas[(i + 1) % 10], haut_[(i + 1) % 10], haut_[i]))
+    bm.faces.new(anneaux[-1])
+    objet_a_plusieurs_matieres(bm, [materiau], "Tige")
+
+
+def fruit_braise():
+    # Le cœur : une boule de braise, juste sous l'écorce.
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=RAYON * 0.93)
+    for sommet in bm.verts:
+        sommet.co.z *= 1.06
+    objet_a_plusieurs_matieres(bm, ["CoeurBraise"], "Coeur")
+    # L'écorce : des plaques. Entre deux plaques, elle plonge sous la braise :
+    # c'est la fente.
+    graines = points_repartis(30, 0.17)
+    bm = boule_fine()
+    couleurs = []
+    noir, cendre, rouge = (0.020, 0.017, 0.016), (0.135, 0.120, 0.112), (0.300, 0.030, 0.006)
+    for sommet in bm.verts:
+        d = sommet.co.normalized()
+        # Le bord des plaques tremble, comme une cassure.
+        tremble = d + 0.075 * noise.noise_vector(d * 6.0) + 0.03 * noise.noise_vector(d * 17.0)
+        distances = sorted((tremble - graine).length for graine in graines)
+        bord = distances[1] - distances[0]       # 0 = au milieu de la fente
+        # Des fentes larges par endroits, presque fermées ailleurs.
+        ouverture = 0.040 + 0.045 * noise.noise(d * 2.3 + Vector((5.0, 1.0, 3.0)))
+        ouverture = max(0.012, ouverture)
+        hauteur = adoucir(ouverture * 0.55, ouverture * 1.7, bord)
+        bombe = 0.030 * adoucir(0.0, 0.35, bord)
+        grain = 0.022 * noise.noise(d * 13.0) + 0.013 * noise.noise(d * 34.0)
+        rayon = 0.86 + hauteur * (0.115 + bombe + grain)
+        # Noire au milieu, un voile de cendre vers les bords, encore rouge
+        # tout au bord de la fente.
+        ecart = bord / ouverture
+        voile = (1.0 - adoucir(1.4, 4.5, ecart)) * (0.45 + 0.55 * noise.noise(d * 11.0))
+        voile += 0.35 * adoucir(0.15, 0.6, noise.noise(d * 5.0 + Vector((9.0, 2.0, 4.0))))
+        couleur = melanger(noir, cendre, min(1.0, max(0.0, voile)))
+        couleurs.append(melanger(rouge, couleur, adoucir(0.75, 1.6, ecart)))
+        sommet.co = Vector((d.x, d.y, d.z * 1.06)) * RAYON * rayon
+    ecorce = objet_a_plusieurs_matieres(bm, ["EcorceBraise"], "Ecorce")
+    peindre(ecorce, couleurs)
+    alleger(ecorce, 0.6)
+    tige_noueuse(RAYON * 1.06)
+    finir("fruit_braise")
+
+
+def fruit_serment():
+    cotes = 6
+    # La lumière, au fond des sillons : une boule cachée sous l'argent.
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=RAYON * 0.895)
+    for sommet in bm.verts:
+        sommet.co.z *= 0.955                     # pas de lumière autour de la tige
+    objet_a_plusieurs_matieres(bm, ["LueurSerment"], "Lumiere")
+    bosses = points_repartis(230, 0.05)          # les coups de marteau
+    bm = boule_fine()
+    couleurs = []
+    argent, noirci = (0.470, 0.490, 0.525), (0.060, 0.060, 0.068)
+    for sommet in bm.verts:
+        d = sommet.co.normalized()
+        angle = math.atan2(d.y, d.x)
+        couche = math.sqrt(max(0.0, 1.0 - d.z * d.z))
+        # Les sillons entre les côtes : ils s'effacent vers les deux bouts.
+        ecart = abs(math.sin(angle * cotes / 2.0)) * couche
+        sillon = 1.0 - adoucir(0.0, 0.17, ecart)
+        cote = 0.055 * adoucir(0.0, 0.9, ecart)
+        distance = min((d - bosse).length for bosse in bosses)
+        coup = -0.012 * max(0.0, 1.0 - (distance / 0.11) ** 2)
+        # Une bague gravée fait le tour, comme une promesse.
+        bague = adoucir(0.12, 0.135, abs(d.z)) if abs(d.z) < 0.2 else 1.0
+        relief = 0.022 * (1.0 - bague)
+        rayon = 0.955 + cote + coup * bague + relief - 0.095 * sillon * bague
+        # Un creux en haut, là où tient la tige.
+        rayon -= 0.10 * adoucir(0.90, 1.0, d.z)
+        # La patine : noire dans les sillons, le long de la bague et au creux
+        # des coups de marteau ; ailleurs, un nuage de gris.
+        noir = 1.15 * (1.0 - adoucir(0.05, 0.36, ecart)) * bague
+        noir = max(noir, 0.9 * (1.0 - adoucir(0.0, 0.05, abs(abs(d.z) - 0.135))))
+        noir = max(noir, 0.7 * adoucir(0.80, 1.0, abs(d.z)))
+        nuage = noise.noise(d * 3.5) + 0.6 * noise.noise(d * 9.0) + 0.35 * noise.noise(d * 24.0)
+        noir = max(noir, 0.75 * adoucir(0.05, 0.75, nuage)) - 10.0 * coup
+        couleurs.append(melanger(argent, noirci, min(1.0, max(0.0, noir))))
+        sommet.co = Vector((d.x, d.y, d.z * 1.02)) * RAYON * rayon
+    peau = objet_a_plusieurs_matieres(bm, ["PeauSerment"], "Peau")
+    peindre(peau, couleurs)
+    alleger(peau, 0.6)
+    # Les rivets de la bague, au milieu de chaque côte.
+    for k in range(cotes):
+        angle = TAU * (k + 0.5) / cotes
+        dehors = Vector((math.cos(angle), math.sin(angle), 0.0))
+        pied = dehors * RAYON * 1.005
+        t(tuple(pied), tuple(pied + dehors * 0.0075), 0.0085, 0.0055, "ArgentNoirci", cotes=10)
+    # La couronne, en bas, comme celle d'une grenade : six pointes d'argent.
+    for k in range(cotes):
+        angle = TAU * k / cotes
+        dehors = Vector((math.cos(angle), math.sin(angle), 0.0))
+        pied = dehors * 0.020 + Vector((0, 0, -RAYON * 0.96))
+        bout = dehors * 0.036 + Vector((0, 0, -RAYON * 1.20))
+        t(tuple(pied), tuple(bout), 0.013, 0.0012, "ArgentPatine", cotes=6, lisse=False)
+    tige_noueuse(RAYON * 0.93, "ArgentNoirci")
+    finir("fruit_serment")
+
+
 def socle():
     """Un petit autel de pierre, avec une racine qui en sort pour porter le fruit."""
     b((0, 0, 0.09), (0.9, 0.9, 0.18), "PierreSombre", biseau=0.03)
@@ -258,4 +443,8 @@ random.seed(4)
 fruit_seuil()
 fruit_echo()
 fruit_ronce()
+fruit_ronce()
 socle()
+random.seed(11)
+fruit_braise()
+fruit_serment()

@@ -84,7 +84,7 @@ signal niveau_gagne(niveau: int)
 @warning_ignore("unused_signal")
 signal competence_utilisee(emplacement: int, recharge: float)
 
-## Le héros vient de manger un fruit de pouvoir ("seuil", "echo", "ronce").
+## Le héros vient de manger un fruit de pouvoir (une clé de `PouvoirsHeros.FRUITS`).
 ## Voir `scenes/heros/pouvoirs_heros.gd`.
 signal pouvoir_change(fruit: String)
 

@@ -1,7 +1,8 @@
 extends Node
 class_name PouvoirFruit
 ## PouvoirFruit : ce que tous les fruits ont en commun. Chaque fruit a son
-## propre script (fruit_seuil.gd, fruit_echo.gd, fruit_ronce.gd) qui écrit
+## propre script (fruit_seuil.gd, fruit_echo.gd, fruit_ronce.gd,
+## fruit_braise.gd, fruit_serment.gd) qui écrit
 ## `extends PouvoirFruit` et remplit ces cinq fonctions :
 ##
 ##   - `_commencer()` : le héros vient de manger le fruit (le passif s'allume) ;
@@ -11,9 +12,11 @@ class_name PouvoirFruit
 ##     doit donc se recharger) ;
 ##   - `lancer_ultime()` : la touche V, quand la jauge est pleine.
 ##
-## Et, pour les passifs, deux moments où le fruit est prévenu :
+## Et des moments où le fruit est prévenu (pour les passifs, surtout) :
 ##   - `_quand_le_heros_frappe(coup, cible)` : un coup normal du héros touche ;
-##   - `_quand_le_heros_esquive()` : le héros commence une esquive.
+##   - `_quand_le_heros_esquive()` : le héros commence une esquive ;
+##   - `_quand_le_heros_pare(attaquant)` : il vient de réussir une parade ;
+##   - `_quand_le_heros_tombe()` : il est à 0 PV (arrêter les pouvoirs en cours).
 ##
 ## Le nœud est rangé sous `Pouvoirs`, dans le héros. Il disparaît quand le
 ## héros mange un autre fruit.
@@ -72,6 +75,21 @@ func _quand_le_heros_frappe(_coup: Coup, _cible: Ennemi) -> void:
 
 func _quand_le_heros_esquive() -> void:
 	pass
+
+
+func _quand_le_heros_pare(_attaquant: Node3D) -> void:
+	pass
+
+
+func _quand_le_heros_tombe() -> void:
+	pass
+
+
+## La fin d'un élan (Ruée, Charge) : sans ça, le héros lancé à pleine vitesse
+## glisserait encore plusieurs mètres.
+func couper_l_elan() -> void:
+	var elan: Vector3 = Vector3(heros.velocity.x, 0.0, heros.velocity.z).limit_length(Heros.VITESSE_MARCHE)
+	heros.velocity = Vector3(elan.x, heros.velocity.y, elan.z)
 
 
 # --- Outils pour les fruits -------------------------------------------------
