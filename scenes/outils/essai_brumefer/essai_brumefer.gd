@@ -6,7 +6,8 @@ extends "res://scenes/principal/principal.gd"
 ##   - dans l'éditeur : ouvrir cette scène, F6 ;
 ##   - sans l'éditeur, depuis le dossier du jeu :
 ##         godot --path . res://scenes/outils/essai_brumefer/essai_brumefer.tscn
-##     Ajouter `-- --mine` à la fin pour commencer dans la mine.
+##     Ajouter `-- --mine` à la fin pour commencer dans la mine, ou
+##     `-- --rallumee` pour voir la ville quand la forge brûle.
 ##
 ## La scène hérite de `principal.tscn` : tout ce qu'on ajoute au jeu y arrive
 ## tout seul.
@@ -16,6 +17,8 @@ const MINE: String = "res://scenes/zones/mine/mine.tscn"
 
 
 func _ready() -> void:
+	if "--rallumee" in OS.get_cmdline_user_args():
+		Brumefer.etat_impose = Brumefer.RALLUMEE
 	Evenements.zone_changee.connect(_on_zone_changee)
 	# `Partie.demarrer` chargerait d'abord la ville d'accueil : on lui donne
 	# seulement le nœud où accrocher les zones.
