@@ -104,6 +104,8 @@ const TAILLE_SEUIL_DU_TRONE: Vector3 = Vector3(28, 4, 2)
 ## Les feux de la salle du trône sont ceux au-delà de cette profondeur.
 const DEBUT_SALLE_DU_TRONE: float = -142.5
 const POSITION_DU_RETOUR: Vector3 = Vector3(0, 0, -158)
+## Le coffre du butin, à côté du portail de sortie (voir `Coffre`).
+const POSITION_DU_COFFRE: Vector3 = Vector3(-3.4, 0, -155.5)
 const DELAI_SORTIE_APRES_BOSS: float = 3.0
 
 ## La lumière.
@@ -320,3 +322,7 @@ func _on_boss_vaincu() -> void:
 	sortie.titre = "Retour à la ville"
 	add_child(sortie)
 	sortie.position = POSITION_DU_RETOUR
+	var coffre := Coffre.new()
+	add_child(coffre)
+	coffre.position = POSITION_DU_COFFRE
+	coffre.rotation.y = deg_to_rad(20.0)

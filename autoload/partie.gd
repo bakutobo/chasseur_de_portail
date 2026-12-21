@@ -36,6 +36,10 @@ const PRIX_PALIER_EPEE: int = 200
 const BONUS_PAR_PALIER: float = 0.15
 ## Une élite lâche trois fois plus d'or.
 const OR_ELITE: int = 3
+## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
+## la fin, dans le coffre près du portail de sortie (nom du nœud racine).
+## Ailleurs (arène de test), il est donné tout de suite.
+const DONJONS: Array[String] = ["Chateau", "DonjonVille"]
 
 ## Le niveau du héros et l'XP gagnée depuis le début de ce niveau.
 var niveau: int = 1
@@ -47,6 +51,10 @@ var points_de_competence: int = 0
 var or_: int = OR_DE_DEPART
 var potions: int = POTIONS_DE_DEPART
 var palier_epee: int = 0
+## L'or gagné dans le donjon en cours, pas encore donné (voir `DONJONS`), et
+## combien de créatures y sont tombées (pour le bilan du coffre).
+var or_du_donjon: int = 0
+var creatures_du_donjon: int = 0
 
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
@@ -129,6 +137,11 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 		push_error("Zone introuvable : " + chemin_scene)
 		return
 
+	# L'or du donjon qu'on quitte sans avoir ouvert le coffre n'est pas perdu.
+	if or_du_donjon > 0:
+		donner_l_or_du_donjon()
+	creatures_du_donjon = 0
+
 	# 1. On enlève l'ancienne zone, s'il y en a une.
 	if zone_actuelle != null:
 		_conteneur_zone.remove_child(zone_actuelle)
@@ -166,8 +179,27 @@ func _on_ennemi_tue(ennemi: Ennemi) -> void:
 	var piece: Variant = ennemi.get("or_lache")
 	if piece != null and int(piece) > 0:
 		var total: int = int(piece) * (OR_ELITE if ennemi.get("est_elite") == true else 1)
+		if est_dans_un_donjon():
+			# Mis de côté : pas de « +5 or » à chaque mort, tout arrive à la fin.
+			or_du_donjon += total
+			creatures_du_donjon += 1
+		else:
+			gagner_or(total)
+			Evenements.or_lache.emit(total, ennemi.global_position)
+
+
+## Vrai si l'on est dans un donjon (l'or y est mis de côté jusqu'au coffre).
+func est_dans_un_donjon() -> bool:
+	return zone_actuelle != null and String(zone_actuelle.name) in DONJONS
+
+
+## Donne d'un coup l'or mis de côté dans le donjon. Répond combien.
+func donner_l_or_du_donjon() -> int:
+	var total: int = or_du_donjon
+	or_du_donjon = 0
+	if total > 0:
 		gagner_or(total)
-		Evenements.or_lache.emit(total, ennemi.global_position)
+	return total
 
 
 ## Ajoute de l'or (ou en retire, si `quantite` est négative).
