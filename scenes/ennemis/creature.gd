@@ -25,7 +25,9 @@ class_name Creature
 ##
 ## La PREPARATION est le moment de contrer ou d'esquiver. La créature ne
 ## tourne plus pendant ce temps : on peut passer dans son dos, ou s'éloigner
-## pour que le coup rate.
+## pour que le coup rate. On peut aussi la frapper avant qu'elle frappe : une
+## créature légère (ou moyenne, au deuxième coup) voit son attaque coupée.
+## Voir `coups_pour_l_interrompre`.
 ##
 ## Chaque créature a sa scène et un petit script qui commence par
 ## `extends Creature`. Elle règle ses chiffres dans l'inspecteur (PV, dégâts,
@@ -78,6 +80,11 @@ const VITESSE_MINIMALE: float = 0.3
 const FONDU_ANIMATION: float = 0.12
 const DUREE_FLASH: float = 0.12
 const DUREE_SURSAUT: float = 0.25
+## Une attaque coupée par un coup : elle sursaute plus longtemps, puis attend
+## un peu avant de retenter sa chance.
+const DUREE_INTERRUPTION: float = 0.45
+const PAUSE_APRES_INTERRUPTION_MIN: float = 0.6
+const PAUSE_APRES_INTERRUPTION_MAX: float = 1.1
 ## Touchée, elle penche du côté où le coup la pousse, puis se redresse.
 ## L'angle pour un coup d'épée normal, le plus grand angle, la vitesse du retour.
 const ANGLE_PENCHE: float = 0.3
@@ -134,6 +141,16 @@ const ELITE_OPACITE: float = 0.22
 ## Combien de temps après le début de l'attaque le coup touche. Il doit tomber
 ## pile quand l'arme arrive sur le héros dans l'animation « attaque ».
 @export var moment_de_la_touche: float = 0.07
+## Combien de coups il faut lui porter pendant qu'elle prévient pour couper
+## son attaque (comme les petits ennemis d'Elden Ring, qui sursautent quand
+## on les touche) :
+##   1 = légère : le premier coup l'arrête (Rôdeur, Ombre, Mage) ;
+##   2 = moyenne : elle encaisse le premier, le deuxième l'arrête (Garde) ;
+##   0 = lourde : jamais. Seul son équilibre qui casse l'arrête (Colosse).
+## Une fois son coup parti (état ATTAQUE), il va au bout. Mais juste après la
+## touche, une créature légère ou moyenne sursaute de nouveau si on la
+## frappe : c'est le moment de la punir.
+@export var coups_pour_l_interrompre: int = 1
 ## Vrai : elle continue de viser sa cible pendant l'avertissement (le Mage).
 @export var vise_pendant_preparation: bool = false
 ## Sa demi-largeur : deux créatures ne s'approchent pas plus que la somme de leurs rayons.
@@ -159,6 +176,7 @@ var _temps_avant_choix: float = 0.0   # Avant de rechoisir sa cible.
 var _temps_avant_chemin: float = 0.0  # Avant de redemander son chemin.
 var _pause_attaque: float = 0.0       # Avant de pouvoir préparer un nouveau coup.
 var _a_frappe: bool = false           # Le coup de cette attaque est-il déjà parti ?
+var _coups_pendant_preparation: int = 0  # Les coups reçus pendant qu'elle prévient.
 var _temps_flash: float = 0.0
 # Pour trouver la pointe de son arme (l'éclat qui prévient d'un coup).
 var _garde_de_lame: GardeDeLame = null
@@ -315,6 +333,7 @@ func _changer_etat(nouvel_etat: Etat) -> void:
 		Etat.POURSUITE:
 			_jouer(&"repos")
 		Etat.PREPARATION:
+			_coups_pendant_preparation = 0
 			# L'animation est accélérée ou ralentie pour durer pile l'avertissement.
 			var duree: float = _animation.get_animation(&"preparation").length
 			_jouer(&"preparation", duree / maxf(0.05, duree_avertissement))
@@ -439,13 +458,40 @@ func _quand_blesse(coup: Coup) -> void:
 				* lerpf(PART_PENCHE_SANS_RECUL, 1.0, clampf(facteur_recul, 0.0, 1.0))
 		if _encaisse != null:
 			_encaisse.recevoir(coup.direction, force)
-	# Elle ne sursaute que pendant la poursuite : un coup ne casse pas son
-	# attaque. Pour l'arrêter, il faut l'étourdir (contre, crochet, uppercut).
-	if points_de_vie > 0 and etat == Etat.POURSUITE and not est_etourdi \
-			and not coup.est_sans_reaction:
-		_temps_sursaut = DUREE_SURSAUT
-		_animation.speed_scale = 1.0
-		_animation.play(&"touche", DeplacementAnime.duree_du_fondu(_animation.current_animation, &"touche") * 0.5)
+	# Ce que le coup fait à ce qu'elle était en train de faire. (Sonnée, elle
+	# passe déjà à l'état ETOURDIE : rien de plus à faire ici.)
+	if points_de_vie <= 0 or est_etourdi or coup.est_sans_reaction:
+		return
+	match etat:
+		Etat.POURSUITE:
+			_sursauter(DUREE_SURSAUT)
+		Etat.PREPARATION:
+			# Elle prévient : selon sa sorte, ce coup peut couper son attaque.
+			_coups_pendant_preparation += 1
+			if coups_pour_l_interrompre > 0 \
+					and _coups_pendant_preparation >= coups_pour_l_interrompre:
+				_etre_interrompue()
+		Etat.ATTAQUE:
+			# Son coup est parti : il va au bout. Mais une fois la touche passée,
+			# elle se relève de son geste : légère ou moyenne, elle sursaute.
+			if _a_frappe and coups_pour_l_interrompre > 0:
+				_etre_interrompue()
+
+
+# Un sursaut : elle marque un temps d'arrêt et joue son geste « touché ».
+func _sursauter(duree: float) -> void:
+	_temps_sursaut = duree
+	_animation.speed_scale = 1.0
+	_animation.play(&"touche", DeplacementAnime.duree_du_fondu(_animation.current_animation, &"touche") * 0.5)
+
+
+# Son attaque est coupée : elle sursaute (le recul du coup la repousse),
+# reprend la poursuite, et attend un peu avant de préparer un autre coup.
+func _etre_interrompue() -> void:
+	_pause_attaque = maxf(_pause_attaque,
+			randf_range(PAUSE_APRES_INTERRUPTION_MIN, PAUSE_APRES_INTERRUPTION_MAX))
+	_changer_etat(Etat.POURSUITE)
+	_sursauter(DUREE_INTERRUPTION)
 
 
 func _quand_mort(coup: Coup) -> void:

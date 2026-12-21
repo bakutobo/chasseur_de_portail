@@ -20,6 +20,7 @@ experience = 2
 or_lache = 5
 duree_attaque = 0.7
 moment_de_la_touche = 0.12
+coups_pour_l_interrompre = 2
 rayon = 0.6
 vitesse_de_l_animation = 1.6
 

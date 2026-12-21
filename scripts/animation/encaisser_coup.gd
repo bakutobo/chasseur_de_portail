@@ -76,14 +76,19 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _angle.is_zero_approx() and _vitesse.is_zero_approx():
 		return
 	var pas: float = minf(delta, 1.0 / 30.0)
-	_vitesse += (-RAIDEUR * _angle - AMORTI * _vitesse) * pas
-	_angle += _vitesse * pas
-	if _angle.length() > ANGLE_MAX:
-		_angle = _angle.normalized() * ANGLE_MAX
-	if _angle.length() < 0.0005 and _vitesse.length() < 0.005:
-		_angle = Vector3.ZERO
-		_vitesse = Vector3.ZERO
-		return
+	# Pendant un arrêt sur image, le temps ne passe pas (`pas` vaut 0) : le
+	# ressort ne bouge pas, on garde juste la pose qu'il a.
+	if pas > 0.0:
+		_vitesse += (-RAIDEUR * _angle - AMORTI * _vitesse) * pas
+		_angle += _vitesse * pas
+		if _angle.length() > ANGLE_MAX:
+			_angle = _angle.normalized() * ANGLE_MAX
+		if _angle.length() < 0.0005 and _vitesse.length() < 0.005:
+			_angle = Vector3.ZERO
+			_vitesse = Vector3.ZERO
+			return
+	if _angle.is_zero_approx():
+		return  # Le coup vient d'arriver pendant un arrêt sur image : rien à tourner encore.
 	var squelette: Skeleton3D = get_skeleton()
 	var axe: Vector3 = _angle.normalized()
 	for i: int in _os.size():

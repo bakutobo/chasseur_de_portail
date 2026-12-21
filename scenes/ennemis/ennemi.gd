@@ -30,10 +30,14 @@ const GRAVITE: float = 28.0
 const FREINAGE_RECUL: float = 8.0
 ## Une créature projetée en l'air reste sonnée un peu après être retombée.
 const ETOURDISSEMENT_APRES_VOL: float = 0.4
-## L'équilibre : chaque coup le fait baisser (de la force de son recul), et il
-## revient tout seul avec le temps. À bout d'équilibre, la créature chancelle :
-## elle est sonnée un moment et recule bien plus fort.
-const RETOUR_DE_L_EQUILIBRE: float = 3.0
+## L'équilibre : chaque coup le fait baisser (de la force de son recul). À bout
+## d'équilibre, la créature chancelle : elle est sonnée un moment et recule
+## bien plus fort.
+## Comme dans Elden Ring, il ne revient qu'après un moment sans être touchée,
+## puis il remonte vite : une série de coups rapprochés finit donc toujours
+## par la faire chanceler, des coups espacés jamais.
+const DELAI_AVANT_RETOUR_DE_L_EQUILIBRE: float = 1.5
+const RETOUR_DE_L_EQUILIBRE: float = 6.0
 const DUREE_DESEQUILIBRE: float = 0.8
 const RECUL_DESEQUILIBRE: float = 2.2
 ## Un coup sans recul compte quand même un peu.
@@ -53,6 +57,9 @@ const PROFONDEUR_ENFONCEMENT: float = 2.5
 ## Ce qu'il faut encaisser d'affilée pour perdre l'équilibre. Un coup d'épée
 ## pèse 3 à 6. Petit = chancelle vite, grand = solide, 0 = jamais.
 @export var equilibre: float = 7.0
+## Combien de secondes elle reste sonnée quand son équilibre casse. Plus long
+## pour une grosse bête : c'est le moment de la punir.
+@export var duree_desequilibre: float = DUREE_DESEQUILIBRE
 
 var points_de_vie: int = 0
 var est_mort: bool = false
@@ -66,6 +73,7 @@ var vitesse_voulue: Vector3 = Vector3.ZERO
 var _recul: Vector3 = Vector3.ZERO
 var _temps_etourdi: float = 0.0
 var _desequilibre: float = 0.0
+var _temps_depuis_le_dernier_coup: float = 0.0
 var _gravite_actuelle: float = GRAVITE
 # Les effets des pouvoirs (voir « Effets des pouvoirs » plus bas).
 var _temps_ralenti: float = 0.0
@@ -85,7 +93,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_temps_etourdi = maxf(0.0, _temps_etourdi - delta)
-	_desequilibre = maxf(0.0, _desequilibre - RETOUR_DE_L_EQUILIBRE * delta)
+	_temps_depuis_le_dernier_coup += delta
+	if _temps_depuis_le_dernier_coup >= DELAI_AVANT_RETOUR_DE_L_EQUILIBRE:
+		_desequilibre = maxf(0.0, _desequilibre - RETOUR_DE_L_EQUILIBRE * delta)
 	_temps_ralenti = maxf(0.0, _temps_ralenti - delta)
 	_faire_saigner(delta)
 	_agir(delta)
@@ -119,9 +129,10 @@ func recevoir_coup(coup: Coup) -> bool:
 
 	# Trop de coups de suite : elle perd l'équilibre.
 	_desequilibre += maxf(POIDS_MINIMAL_D_UN_COUP, coup.force_recul)
+	_temps_depuis_le_dernier_coup = 0.0
 	if equilibre > 0.0 and peut_etre_etourdi and _desequilibre >= equilibre:
 		_desequilibre = 0.0
-		_temps_etourdi = maxf(_temps_etourdi, DUREE_DESEQUILIBRE)
+		_temps_etourdi = maxf(_temps_etourdi, duree_desequilibre)
 		_recul *= RECUL_DESEQUILIBRE
 
 	if coup.etourdissement > 0.0 and peut_etre_etourdi:
@@ -172,7 +183,7 @@ func faire_chanceler(direction: Vector3, force: float = 4.0) -> void:
 	if est_mort or not peut_etre_etourdi:
 		return
 	_desequilibre = 0.0
-	_temps_etourdi = maxf(_temps_etourdi, DUREE_DESEQUILIBRE * 1.5)
+	_temps_etourdi = maxf(_temps_etourdi, duree_desequilibre * 1.5)
 	_recul = direction * force * maxf(facteur_recul, 0.3)
 
 
