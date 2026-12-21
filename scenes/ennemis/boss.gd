@@ -83,8 +83,15 @@ const VITESSE_SORTIE_PORTAIL: float = 2.6
 const DUREE_PHRASE: float = 1.6
 const HAUTEUR_PHRASE: float = 4.9
 
-const COULEUR_RAGE: Color = Color("ff2a55")
-const OPACITE_RAGE: float = 0.16
+## En rage (phase 2), une teinte rouge sombre, à peine posée : on garde le
+## dessin de l'armure (à 0,16 il devenait un bonhomme rouge uni).
+const COULEUR_RAGE: Color = Color("b3122e")
+const OPACITE_RAGE: float = 0.035
+## Quand il est touché, un éclair blanc léger (pas une silhouette toute blanche).
+const COULEUR_FLASH_BOSS: Color = Color(1.0, 0.95, 0.9, 0.35)
+## Le fondu entre deux animations du boss, et celui, plus long, du rugissement.
+const FONDU_BOSS: float = 0.18
+const FONDU_RUGISSEMENT: float = 0.35
 const SECOUSSE_COUP: float = 0.3
 const ANNEAU_DEBUT: float = 0.0
 # Un boss est grand : quand la caméra se retrouve collée à lui (il vient de se
@@ -301,7 +308,10 @@ func _changer_moment(nouveau: Moment) -> void:
 
 
 # Mort, changement de phase, mise à genoux : dans cet ordre de priorité.
+# Le changement de phase attend qu'il ait fini son coup (ou de se relever) :
+# le couper au milieu d'un geste le faisait sauter d'une pose à l'autre.
 func _traiter_les_demandes() -> void:
+	var peut_changer_de_phase: bool = moment == Moment.MARCHE
 	if _demande_mort:
 		_demande_mort = false
 		_demande_phase = false
@@ -309,7 +319,7 @@ func _traiter_les_demandes() -> void:
 		_interrompre()
 		_changer_moment(Moment.MORT)
 		_rejouer(&"mort")
-	elif _demande_phase:
+	elif _demande_phase and peut_changer_de_phase:
 		_demande_phase = false
 		_demande_a_genoux = 0.0
 		_interrompre()
@@ -317,7 +327,7 @@ func _traiter_les_demandes() -> void:
 		vitesse *= VITESSE_PHASE_2
 		_attaques_depuis_repos = 0
 		_changer_moment(Moment.RUGISSEMENT)
-		_rejouer(&"rugissement")
+		_rejouer(&"rugissement", FONDU_RUGISSEMENT)
 		Rythme.ralentir(RALENTI_PHASE)
 		Rythme.secouer(SECOUSSE_RUGISSEMENT)
 		_creer_impact(COULEUR_RAGE, ETINCELLES_MORT)
@@ -472,10 +482,15 @@ func _donner_coup(cibles: Array[Node3D], multiplicateur: float, est_imparable: b
 
 
 ## Joue une animation depuis son début, même si elle joue déjà.
-func _rejouer(nom: StringName) -> void:
+## Joue une animation depuis son début, en fondu depuis la pose en cours.
+## (Avant, `stop()` effaçait la pose d'avant : le fondu ne servait à rien et
+## le boss sautait d'une pose à l'autre.)
+func _rejouer(nom: StringName, fondu: float = FONDU_BOSS) -> void:
 	_animation.speed_scale = 1.0
-	_animation.stop()
-	_animation.play(nom, FONDU_ANIMATION)
+	if _animation.current_animation == nom:
+		_animation.seek(0.0, true)
+	else:
+		_animation.play(nom, fondu)
 
 
 ## Joue une animation accélérée ou ralentie pour qu'elle dure pile `duree`.
@@ -534,7 +549,7 @@ func _montrer_phrase() -> void:
 
 func _couleur_du_voile() -> Color:
 	if _temps_flash > 0.0:
-		return COULEUR_FLASH
+		return COULEUR_FLASH_BOSS
 	if _est_en_annonce:
 		var pulsation: float = 0.7 + 0.3 * sin(_temps_moment * VITESSE_PULSATION)
 		return Color(COULEUR_ALERTE, OPACITE_ALERTE * pulsation)
