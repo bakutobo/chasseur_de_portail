@@ -601,6 +601,7 @@ L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. L
 | **Ambiances** en boucle, sans écho (bus « Ambiances »), en fondu de 1,5 s : vent des ruines, crypte (`AMBIANCES`) ; le crépitement des feux (`flamme.gd`) ; la foule, les oiseaux, la forge et la fontaine de la ville (dans sa scène) ; le bourdon des portails (`portail.tscn`) | |
 | **Chargement** : musiques, boucles et voix du boss sont lues au lancement (ou à l'entrée du château), jamais au moment de jouer : sinon l'image se fige | `Sons._charger_les_musiques`, `entree_du_boss.gd` |
 | **Mixage** : la musique (bus « Musique ») baisse de 4 dB pendant 0,3 s sur les gros chocs ; un limiteur à −1 dB sur le bus principal ; la musique d'un boss est 5 dB plus forte | `Sons._baisser_la_musique` |
+| **Musiques de Brumefer et de la mine** : ville éteinte ou rallumée (`Brumefer.musique()`), mine, combat de salle (`MUSIQUES_DE_SALLE`), Contremaître. Une entrée jouée une fois, puis la reprise à `loop_offset`. La mine a l'écho et l'ambiance de la crypte. Contrôle : `scenes/outils/controle_musique/` | `Sons._on_zone_changee`, `Sons.combat_de_salle` |
 | **Le boss** : ses pas lourds et sa lame qui racle, calés sur ses gestes | `scenes/zones/chateau/bruits_du_boss.gd` |
 
 Ce qui reste à brancher quand l'étape 2 (la course des ennemis) sera fusionnée : `assets/sons/A_BRANCHER_APRES_ETAPE2.md`.

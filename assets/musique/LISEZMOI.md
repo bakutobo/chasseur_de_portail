@@ -6,6 +6,18 @@
 | `donjon.ogg` | le château abandonné | fabriquée par le calcul |
 | `combat.ogg` | le combat contre un boss qui n'a pas sa propre musique | fabriquée par le calcul |
 | `boss_chevalier.mp3` | le combat contre le Chevalier du Néant | « Iron Resolve » (version 1), générée avec Suno sur le compte du Patron le 20 décembre 2026 |
+| `brumefer_eteinte.ogg` | Brumefer, tant que la mine n'est pas libérée | générée avec Suno sur le compte du Patron le 22 décembre 2026 |
+| `brumefer_rallumee.ogg` | Brumefer, une fois la mine libérée | ElevenLabs Music v2.5, 22 décembre 2026 |
+| `mine_exploration.ogg` | la mine, hors combat | ElevenLabs Music v2.5, 22 décembre 2026 |
+| `mine_combat.ogg` | la mine, quand les portes d'une salle tombent | ElevenLabs Music v2.5, 22 décembre 2026 |
+| `boss_contremaitre.ogg` | le combat contre le Contremaître (prête, son combat n'existe pas encore) | ElevenLabs Music v2.5, 22 décembre 2026 |
+
+Les cinq musiques de Brumefer et de la mine ont une entrée qu'on n'entend
+qu'une fois : arrivées au bout, elles reprennent plus loin que le début
+(`loop_offset`, dans leur fichier `.import`). La fin du fichier est fondue
+avec ce qui précède la reprise : ne pas changer l'un sans refaire l'autre.
+Volume : -17,5 LUFS pour la ville et la mine (comme `cour` et `donjon`), -16 pour le
+combat, -14,5 pour le boss (comme `boss_chevalier`).
 
 Sans `boss_chevalier`, le boss jouerait `combat.ogg`. Le jeu choisit la musique
 d'un boss dans `autoload/sons.gd` (`MUSIQUES_DE_BOSS`).
