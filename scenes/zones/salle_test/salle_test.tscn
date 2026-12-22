@@ -261,3 +261,11 @@ pouvoir = "echo"
 [node name="FruitRonce" parent="Fruits" instance=ExtResource("4_fruit")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 4.5)
 pouvoir = "ronce"
+
+[node name="FruitBraise" parent="Fruits" instance=ExtResource("4_fruit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, 3.5)
+pouvoir = "braise"
+
+[node name="FruitSerment" parent="Fruits" instance=ExtResource("4_fruit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 3.5)
+pouvoir = "serment"

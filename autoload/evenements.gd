@@ -84,7 +84,7 @@ signal niveau_gagne(niveau: int)
 @warning_ignore("unused_signal")
 signal competence_utilisee(emplacement: int, recharge: float)
 
-## Le héros vient de manger un fruit de pouvoir ("seuil", "echo", "ronce").
+## Le héros vient de manger un fruit de pouvoir (une clé de `PouvoirsHeros.FRUITS`).
 ## Voir `scenes/heros/pouvoirs_heros.gd`.
 signal pouvoir_change(fruit: String)
 
@@ -107,6 +107,10 @@ signal boss_vie_changee(points: int, maximum: int, phase: int)
 ## Le boss est vaincu : la barre du boss disparaît.
 @warning_ignore("unused_signal")
 signal boss_vaincu
+
+## Le héros vient d'ouvrir le coffre du donjon : l'or et le fruit sont comptés.
+@warning_ignore("unused_signal")
+signal coffre_ouvert
 
 ## L'or du héros vient de changer (`gain` : ce qui vient d'arriver, négatif
 ## quand on dépense). La bourse de l'interface écoute.

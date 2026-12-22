@@ -1,6 +1,6 @@
 # Les bruitages ElevenLabs
 
-Les vrais bruitages du jeu : 95 sons ponctuels (en mono : ils sont joués en 3D)
+Les vrais bruitages du jeu : 113 sons ponctuels (en mono : ils sont joués en 3D)
 et 8 ambiances en boucle (en stéréo). Ils ont été générés avec ElevenLabs
 (effets sonores), sur l'offre payante du compte du Patron, le 20 décembre 2026,
 puis nettoyés (attaque coupée net, crête à −1 dB, ambiances à −20 LUFS).
@@ -18,6 +18,10 @@ Les 17 sons de l'arc (21 décembre 2026) sont dans un troisième fichier,
 `pack_arc.mp3`, découpé de la même façon :
 
     python assets/sons/elevenlabs/decoupage/decouper.py assets/sons/elevenlabs pack_arc
+
+Les 18 sons des Fruits de Braise et du Serment (`braise_*`, `serment_*`,
+`fruit_apparait`) sont venus après, le 21 décembre 2026, un par un : ils ne sont
+pas dans `decoupe_pack.json`.
 
 Les sons à variantes s'appellent `nom_1`, `nom_2`... `Sons` (autoload/sons.gd)
 les range par nom et tire une variante au hasard. Un son qui existe ici

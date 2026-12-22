@@ -344,10 +344,10 @@ def rampe_solide(x0, x1, y0, y1, z0, z1, dessous=None):
     _objet(bm, "PierreMur", liste=COLLISIONS)
 
 
-def escalier_droit(x0, x1, y0, y1, z0, z1, matiere="Dalles", joues=True):
+def escalier_droit(x0, x1, y0, y1, z0, z1, matiere="Dalles", joues=True, marches=0):
     """Des marches le long de Y, de (y0, z0) à (y1, z1). Rampe solide dessous,
-    joues de pierre sur les côtés."""
-    n = max(1, int(abs(z1 - z0) / 0.2))
+    joues de pierre sur les côtés. `marches` : leur nombre (0 : une tous les 20 cm)."""
+    n = marches or max(1, int(abs(z1 - z0) / 0.2))
     profondeur = (y1 - y0) / n
     montee = (z1 - z0) / n
     for i in range(n):
@@ -1267,9 +1267,9 @@ def la_salle_du_trone():
     repere(numero("Rayon"), (0, 185.0, 15.0), direction=(0, -1, -0.45))
     # L'estrade, ses marches et le trône.
     boite((0, 181.5, 0.6), (16, 11, 1.2), "PierreMur", biseau=0.04, solide=True)
-    for i, h in enumerate((0.3, 0.6, 0.9)):
-        boite((0, 175.6 + i * 0.45, h / 2), (10.0, 0.5, h), "Dalles", biseau=0.03)
-    rampe_solide(-5.0, 5.0, 175.2, 176.6, 0.0, 1.2)
+    # Sept marches de 17 cm (comme dans les autres escaliers). Elles s'arrêtent
+    # avant y = 173,5 : c'est là que le boss se tient à la fin de sa descente.
+    escalier_droit(-5.0, 5.0, 174.2, 176.0, 0.0, 1.2, joues=False, marches=7)
     sol(-5.0, 5.0, 176.0, 187, 1.21, "Tapis", epaisseur=0.05, solide=False)
     trone(0, 183.5, 1.2)
     repere("Trone", (0, 183.5, 1.2))

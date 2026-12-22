@@ -30,6 +30,7 @@ const CREATURES: Dictionary = {
 	"colosse": "res://scenes/ennemis/colosse/colosse.tscn",
 	"mage_neant": "res://scenes/ennemis/mage_neant/mage_neant.tscn",
 }
+const BOSS: String = "res://scenes/ennemis/chevalier_neant/chevalier_neant.tscn"
 const DOSSIER_DU_RAPPORT: String = "res://captures/mesures/"
 ## Ce qu'enlève la mesure dans la salle de test.
 const A_ENLEVER: Array[String] = ["Mannequins", "PortailArene", "PortailDonjon", "Fruits"]
@@ -104,6 +105,11 @@ func _ready() -> void:
 	_titre("Mesure du combat (" + Time.get_datetime_string_from_system() + ")")
 	_ligne("Héros : niveau %d, Force %d, palier de l'épée %d, %d PV." % [
 			Partie.niveau, _combat.force, Partie.palier_epee, _heros.points_de_vie_max])
+	if _seulement == "boss":
+		await _mesurer_le_boss()
+		_ecrire_le_rapport()
+		get_tree().quit()
+		return
 	if _seulement != "au_signal":
 		await _mesurer_les_fiches_et_les_duels()
 	_titre("Duels : le héros frappe 0,25 s après le début de l'avertissement, le temps de réagir (créatures 4 fois plus solides, pour durer)")
@@ -112,6 +118,8 @@ func _ready() -> void:
 		await _duel(nom, "au_signal", 0, SOLIDITE_AU_SIGNAL)
 	if _seulement != "au_signal":
 		await _mesurer_les_groupes()
+	if _seulement == "" or _seulement == "boss":
+		await _mesurer_le_boss()
 	_ecrire_le_rapport()
 	get_tree().quit()
 
@@ -124,6 +132,37 @@ func _mesurer_les_fiches_et_les_duels() -> void:
 		await _duel(nom, "frappe", 0)
 	for nom: String in ["rodeur", "garde_maudite", "colosse"]:
 		await _duel(nom, "frappe", RANG_SALLE_4)
+
+
+# Le boss : le héros frappe sans arrêt (sans parer ni esquiver) pendant 25 s.
+# Combien de fois sa jauge d'équilibre le met-elle à genoux ?
+func _mesurer_le_boss() -> void:
+	_titre("Boss : le héros frappe sans arrêt pendant 25 s, sans parer ni esquiver")
+	_remettre_a_zero()
+	_heros.points_de_vie_max = 100000
+	_heros.soigner(100000)
+	var boss: Boss = (load(BOSS) as PackedScene).instantiate() as Boss
+	_zone.add_child(boss)
+	boss.global_position = Vector3(0.0, 0.0, -4.0)
+	boss.commencer_le_combat()
+	var a_genoux: int = 0
+	var etait_a_genoux: bool = false
+	var t: float = 0.0
+	var prochain_appui: float = 0.0
+	while t < DUREE_MAX_D_UN_ESSAI and is_instance_valid(boss) and not boss.est_mort:
+		await get_tree().physics_frame
+		t += IMAGE
+		var est_a_genoux: bool = boss.moment == Boss.Moment.A_GENOUX
+		if est_a_genoux and not etait_a_genoux:
+			a_genoux += 1
+		etait_a_genoux = est_a_genoux
+		if t >= prochain_appui:
+			prochain_appui = t + ECART_ENTRE_APPUIS
+			_appuyer()
+	_ligne("- %d coups portés (%d PV), %d fois à genoux (contre parfait exclu, le héros ne pare pas), %d coups reçus (%d PV)." % [
+			_coups_portes, _degats_portes, a_genoux, _blessures, _degats_recus])
+	_heros.points_de_vie_max = 100
+	await _nettoyer()
 
 
 func _mesurer_les_groupes() -> void:

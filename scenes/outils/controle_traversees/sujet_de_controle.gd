@@ -133,7 +133,8 @@ static func depuis_le_heros(parent: Node, tous_les_gestes: bool) -> SujetDeContr
 ## Pose le personnage à l'instant `temps` du geste `geste`. La pose n'est
 ## vraiment calculée qu'à la prochaine image : mesurer pendant le signal
 ## `skeleton_updated` du squelette (les corrections du bras y sont faites).
-func poser(geste: StringName, temps: float) -> void:
+## `delta` : le temps passé depuis la pose d'avant (la garde de lame s'en sert).
+func poser(geste: StringName, temps: float, delta: float = 0.0) -> void:
 	if est_le_heros:
 		# Les mêmes règles que dans `animation_heros.gd` (bras tenu en marche,
 		# lame basse au repos), à pleine force.
@@ -142,19 +143,19 @@ func poser(geste: StringName, temps: float) -> void:
 	if joueur.current_animation != geste:
 		joueur.play(geste)
 	joueur.seek(temps, true)
-	squelette.advance(0.0)
+	squelette.advance(delta)
 
 
 ## Pose le personnage `temps` secondes après le début d'un fondu : il finissait
 ## le geste `depart`, et il passe au geste `arrivee` (comme dans le jeu).
 ## On fait le mélange nous-mêmes, os par os : au début du fondu, 100 % de la
 ## pose de départ ; à la fin, 100 % du nouveau geste.
-func poser_un_fondu(depart: StringName, arrivee: StringName, temps: float) -> void:
+func poser_un_fondu(depart: StringName, arrivee: StringName, temps: float, delta: float = 0.0) -> void:
 	poser(depart, joueur.get_animation(depart).length)
 	var poses_de_depart: Array[Transform3D] = []
 	for os: int in squelette.get_bone_count():
 		poses_de_depart.append(squelette.get_bone_pose(os))
-	poser(arrivee, temps)
+	poser(arrivee, temps, delta)
 	var duree: float = DeplacementAnime.duree_du_fondu(depart, arrivee)
 	var part: float = clampf(temps / duree, 0.0, 1.0) if duree > 0.0 else 1.0
 	for os: int in squelette.get_bone_count():
@@ -163,6 +164,13 @@ func poser_un_fondu(depart: StringName, arrivee: StringName, temps: float) -> vo
 		squelette.set_bone_pose_position(os, a.origin.lerp(b.origin, part))
 		squelette.set_bone_pose_rotation(os, a.basis.get_rotation_quaternion().slerp(
 				b.basis.get_rotation_quaternion(), part))
+
+
+## Un nouveau geste commence : la garde de lame oublie le précédent.
+func oublier_la_garde() -> void:
+	var garde: GardeDeLame = squelette.get_node_or_null(^"GardeDeLame") as GardeDeLame
+	if garde != null:
+		garde.oublier()
 
 
 ## Mesure la pose actuelle. Répond une ligne par capsule touchée par une lame :
