@@ -6,6 +6,8 @@ class_name Arme
 ## charges (section « Les 4 armes »). Les 4 fiches sont écrites dans `armes.gd`.
 
 @export var nom: String = ""
+## Vrai pour l'arc : il n'a ni lame ni combo, il tire (voir `arc_heros.gd`).
+@export var est_a_distance: bool = false
 ## La couleur des traînées et des étincelles de cette arme.
 @export var couleur: Color = Color.WHITE
 ## Les dégâts de base d'un coup.

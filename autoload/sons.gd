@@ -435,8 +435,8 @@ func _changer_d_ambiance(noms: Array) -> void:
 # --- Ce que le jeu annonce --------------------------------------------------
 
 func _on_coup_porte(coup: Coup, cible: Node3D) -> void:
-	if coup.est_sans_reaction:
-		return   # Un saignement ne fait pas de bruit.
+	if coup.est_sans_reaction or coup.est_une_fleche:
+		return   # Un saignement ne fait pas de bruit ; une flèche joue le sien.
 	var est_gros: bool = coup.est_critique or coup.est_contre or coup.etourdissement > 0.0
 	var en_armure: bool = cible is Boss or cible is GardeMaudite
 	var nom: String = "impact_lourd" if est_gros else ("impact_armure" if en_armure else "impact")

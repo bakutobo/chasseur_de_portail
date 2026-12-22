@@ -21,10 +21,12 @@
 #   - <nom>_rugosite.png : gris, 0 = brillant, 1 = mat.
 # Plus eau_normal.png, les vaguelettes de l'eau.
 #
-# Et trois images avec transparence (RGBA), pour les arbres et les chevaux :
+# Et des images avec transparence (RGBA), pour les plantes et les chevaux :
 #   - ecorce_* : l'écorce des arbres (albédo, relief, rugosité, tuilables) ;
 #   - feuilles.png : quatre rameaux feuillus (un par quart d'image), posés
-#     sur les « cartes » de feuillage des arbres ;
+#     sur les « cartes » de feuillage des arbres et sur le lierre du village ;
+#   - herbes.png : deux touffes d'herbe (en bas) et deux bouquets de fleurs
+#     des champs (en haut), pour le pied des murs et les bacs fleuris ;
 #   - crins.png : des crins fins, pour la crinière et la queue des chevaux.
 # Pour ne refaire que certaines images : ajouter « seulement=ecorce,feuilles »
 # à la fin de la commande.
@@ -646,6 +648,70 @@ def feuilles():
     print("  feuilles      couverture %.2f" % alpha.mean())
 
 
+def poser_brin(rvb, alpha, pied, haut, courbe, largeur, teinte):
+    """Un brin d'herbe : large au pied, pointu au bout, qui se courbe. Renvoie
+    la place de sa pointe."""
+    n = max(6, int(haut / 9))
+    points = []
+    for k in range(n + 1):
+        s = k / n
+        points.append(np.array([pied[0] + courbe * s ** 1.8, pied[1] - haut * s * (1 - 0.12 * s * abs(courbe) / haut)]))
+    for k, (a, b) in enumerate(zip(points, points[1:])):
+        s = k / n
+        eclat = 0.55 + 0.6 * s                      # Le pied est à l'ombre de la touffe.
+        poser_trait(rvb, alpha, a, b, largeur * (1 - s) ** 0.7 + 0.8, np.asarray(teinte) * eclat)
+    return points[-1]
+
+
+def poser_fleur(rvb, alpha, centre, rayon, petales, teinte, coeur, h):
+    """Une petite fleur vue de trois quarts."""
+    depart = h.uniform(0, 6.28)
+    for k in range(petales):
+        a = depart + 2 * np.pi * k / petales
+        poser_feuille(rvb, alpha, centre, a, rayon * (0.8 + 0.2 * abs(np.cos(a))), rayon * 0.34,
+                      np.asarray(teinte) * h.uniform(0.85, 1.1), h)
+    poser_trait(rvb, alpha, centre, np.asarray(centre) + [0.5, 0.5], rayon * 0.5, coeur)
+
+
+def herbes():
+    """Deux touffes d'herbe (quarts du bas) et deux bouquets de fleurs des
+    champs (quarts du haut). Tout part du bas du quart."""
+    h = hasard_pour("herbes")
+    rvb, alpha = np.zeros((N, N, 3)), np.zeros((N, N))
+    q = N // 2
+    verts = np.array([[0.24, 0.35, 0.10], [0.30, 0.39, 0.13], [0.19, 0.30, 0.09], [0.38, 0.41, 0.17], [0.46, 0.43, 0.22]])
+    # Couleurs passées, jamais criardes : coquelicot, bleuet, crème, or, mauve.
+    couleurs = (([0.62, 0.13, 0.08], [0.10, 0.07, 0.06]), ([0.30, 0.36, 0.62], [0.16, 0.13, 0.30]),
+                ([0.82, 0.78, 0.66], [0.74, 0.54, 0.14]), ([0.78, 0.57, 0.16], [0.45, 0.27, 0.08]),
+                ([0.52, 0.34, 0.54], [0.70, 0.60, 0.30]))
+    for quart in range(4):
+        ox, oy = (quart % 2) * q, (quart // 2) * q          # La ligne 0 est en haut de l'image.
+        fleuri = quart < 2
+        bas = oy + q - 5
+        for _ in range(70 if fleuri else 130):
+            x = np.clip(ox + q / 2 + h.normal(0, 72), ox + 30, ox + q - 30)
+            loin = (x - ox - q / 2) / (q / 2)
+            haut = h.uniform(120, 300 if fleuri else 430) * (1 - 0.45 * abs(loin))
+            courbe = np.clip(loin * h.uniform(40, 170) + h.normal(0, 40), ox + 14 - x, ox + q - 14 - x)
+            poser_brin(rvb, alpha, (x, bas), haut, courbe, h.uniform(5, 10), verts[h.integers(0, len(verts))] * h.uniform(0.8, 1.15))
+        if not fleuri:
+            continue
+        sortes = [couleurs[k] for k in ((0, 2, 3) if quart == 0 else (1, 2, 4))]
+        for k in range(26):
+            x = np.clip(ox + q / 2 + h.normal(0, 85), ox + 60, ox + q - 60)
+            haut = h.uniform(170, 425) * (1 - 0.35 * abs(x - ox - q / 2) / (q / 2))
+            courbe = np.clip(h.normal(0, 45), ox + 45 - x, ox + q - 45 - x)
+            bout = poser_brin(rvb, alpha, (x, bas), haut, courbe, 4.5, verts[k % 3])
+            for _ in range(3):
+                s = h.uniform(0.25, 0.75)
+                poser_feuille(rvb, alpha, (x + courbe * s ** 1.8, bas - haut * s), h.uniform(-2.6, -0.5), h.uniform(24, 40), 7, verts[k % 3], h)
+            teinte, coeur = sortes[k % 3]
+            poser_fleur(rvb, alpha, bout, h.uniform(20, 34), 5 + k % 4, teinte, coeur, h)
+    rvb = remplir_le_vide(rvb, alpha)
+    ecrire_png(os.path.join(DOSSIER, "herbes.png"), en_octets(np.concatenate([rvb, alpha[..., None]], -1)))
+    print("  herbes        couverture %.2f" % alpha.mean())
+
+
 def crins():
     """Des crins de cheval, du haut (la racine, v = 0) vers le bas (la pointe).
     Gris clair : le jeu les teinte de la couleur des crins de chaque cheval.
@@ -695,7 +761,7 @@ def bruits():
 # --- On fabrique tout --------------------------------------------------------
 
 os.makedirs(DOSSIER, exist_ok=True)
-for fabrique in (herbe, tissu, fer, eau, ecorce, feuilles, crins, bruits):
+for fabrique in (herbe, tissu, fer, eau, ecorce, feuilles, herbes, crins, bruits):
     if SEULEMENT and fabrique.__name__ not in SEULEMENT[0]:
         continue
     print("Fabrication :", fabrique.__name__)

@@ -99,6 +99,9 @@ func lancer_competence() -> bool:
 	if gestes.is_empty():
 		# Pas encore frappé : le fantôme fait le combo de l'arme en main.
 		var arme: Arme = heros.combat().arme
+		if arme.est_a_distance:
+			# L'arc n'a pas de combo : le fantôme se bat à l'épée.
+			arme = Armes.creer_toutes()[CombatHeros.NUMERO_EPEE]
 		for geste: CoupArme in arme.coups:
 			gestes.append({"animation": geste.animation, "duree": geste.duree,
 					"moment_touche": geste.moment_touche,

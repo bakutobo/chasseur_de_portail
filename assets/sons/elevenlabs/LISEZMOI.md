@@ -14,6 +14,11 @@ débuts et des longueurs (`decoupage/decoupe_pack.json`) :
 (il attend `pack.mp3` et `pack_boucles.mp3` à côté de lui ; ils ne sont pas
 dans le dépôt).
 
+Les 17 sons de l'arc (21 décembre 2026) sont dans un troisième fichier,
+`pack_arc.mp3`, découpé de la même façon :
+
+    python assets/sons/elevenlabs/decoupage/decouper.py assets/sons/elevenlabs pack_arc
+
 Les 18 sons des Fruits de Braise et du Serment (`braise_*`, `serment_*`,
 `fruit_apparait`) sont venus après, le 21 décembre 2026, un par un : ils ne sont
 pas dans `decoupe_pack.json`.

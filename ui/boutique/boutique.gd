@@ -6,6 +6,7 @@ class_name Boutique
 ## (`StyleJeu`) :
 ##   - l'or du héros, en haut à droite ;
 ##   - RENFORCER L'ÉPÉE : 5 paliers, +15 % de dégâts chacun, 200 × (palier + 1) or ;
+##   - ARC LONG ET CARQUOIS : 120 or, une seule fois (touche 3) ;
 ##   - POTION DE SOIN : 35 or, rend 40 % des PV (touche C), 6 au plus ;
 ##   - les autres armes, grisées : elles reviendront avec leurs gestes.
 ## Les prix et les effets sont dans `Partie` (constantes en haut de partie.gd).
@@ -23,7 +24,7 @@ const TAILLE_TEXTE: int = 19
 const TAILLE_MESSAGE: int = 22
 const COULEUR_GRISE: Color = Color(0.55, 0.53, 0.5)
 const COULEUR_OR: Color = Color(1.0, 0.82, 0.32)
-const AUTRES_ARMES: String = "Dague, katana, lance"
+const AUTRES_ARMES: String = "Dague, lance"
 
 var titre: String = "L'armurier"
 
@@ -32,6 +33,8 @@ var _message: Label = null
 var _bouton_epee: Button = null
 var _texte_epee: Label = null
 var _crans_epee: HBoxContainer = null
+var _bouton_arc: Button = null
+var _texte_arc: Label = null
 var _bouton_potion: Button = null
 var _texte_potion: Label = null
 var _souris_avant: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
@@ -78,6 +81,19 @@ func _acheter_palier() -> void:
 	_mettre_a_jour()
 
 
+func _acheter_arc() -> void:
+	if Partie.possede_l_arc:
+		return
+	if Partie.acheter_l_arc():
+		Sons.jouer("achat")
+		_dire("L'arc est à toi. Prends-le avec la touche 3.", COULEUR_OR)
+		_bouton_epee.grab_focus()
+	else:
+		Sons.jouer("refus")
+		_dire("Il te manque %d pièces d'or." % (Partie.PRIX_ARC - Partie.or_), StyleJeu.SANG_VIF)
+	_mettre_a_jour()
+
+
 func _acheter_potion() -> void:
 	if Partie.potions >= Partie.POTIONS_MAX:
 		Sons.jouer("refus")
@@ -105,6 +121,13 @@ func _mettre_a_jour() -> void:
 	_habiller_prix(_bouton_epee, prix > 0 and Partie.or_ >= prix)
 	for i: int in _crans_epee.get_child_count():
 		(_crans_epee.get_child(i) as ColorRect).color = StyleJeu.LAITON_CLAIR if i < palier else Color(0.2, 0.18, 0.16)
+	_texte_arc.text = "Maintiens le clic gauche pour bander l'arc, relâche pour tirer. %d flèches, remplies gratuitement en ville." \
+			% Partie.FLECHES_MAX
+	if Partie.possede_l_arc:
+		_texte_arc.text = "Touche 3 pour le prendre en main. Le carquois se remplit tout seul en ville."
+	_bouton_arc.text = "Acheté" if Partie.possede_l_arc else "%d or" % Partie.PRIX_ARC
+	_bouton_arc.disabled = Partie.possede_l_arc
+	_habiller_prix(_bouton_arc, not Partie.possede_l_arc and Partie.or_ >= Partie.PRIX_ARC)
 	_texte_potion.text = "Rend 40 %% de ta vie. Touche C (ou bas de la croix). Tu en portes %d / %d." % [
 			Partie.potions, Partie.POTIONS_MAX]
 	var pleine: bool = Partie.potions >= Partie.POTIONS_MAX
@@ -164,6 +187,12 @@ func _fabriquer() -> void:
 		_crans_epee.add_child(cran)
 	(ligne_epee[3] as VBoxContainer).add_child(_crans_epee)
 
+	# L'arc.
+	var ligne_arc: Array = _ligne(Icone.Sorte.ARC, "Arc long et carquois", _acheter_arc)
+	colonne.add_child(ligne_arc[0])
+	_texte_arc = ligne_arc[1]
+	_bouton_arc = ligne_arc[2]
+
 	# Les potions.
 	var ligne_potion: Array = _ligne(Icone.Sorte.POTION, "Potion de soin", _acheter_potion)
 	colonne.add_child(ligne_potion[0])
@@ -181,6 +210,7 @@ func _fabriquer() -> void:
 
 	colonne.add_child(_filet())
 	var pied := HBoxContainer.new()
+	pied.add_theme_constant_override("separation", 12)
 	colonne.add_child(pied)
 	_message = _texte("", TAILLE_MESSAGE, COULEUR_OR)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL

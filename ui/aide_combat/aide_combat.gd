@@ -20,6 +20,7 @@ const COULEUR_RENAISSANCE: Color = StyleJeu.TEXTE
 const DUREE_MESSAGE_MORT: float = 2.4
 
 var _animation: Tween = null
+var _arc_en_main: bool = false
 
 @onready var _arme: Label = $Arme
 @onready var _message: Label = $Message
@@ -38,9 +39,11 @@ func _ready() -> void:
 	_touches.add_theme_stylebox_override("panel", cadre)
 	_message.modulate.a = 0.0
 	Evenements.arme_changee.connect(_on_arme_changee)
+	Evenements.fleches_changees.connect(_on_fleches_changees)
 	Evenements.coup_porte.connect(_on_coup_porte)
 	Evenements.contre_reussi.connect(_on_contre_reussi)
 	Evenements.esquive_parfaite.connect(_on_esquive_parfaite)
+	Evenements.tir_parfait.connect(_on_tir_parfait)
 	Evenements.heros_mort.connect(_on_heros_mort)
 	Evenements.heros_renait.connect(_on_heros_renait)
 
@@ -53,7 +56,16 @@ func _unhandled_key_input(evenement: InputEvent) -> void:
 
 
 func _on_arme_changee(arme: Arme) -> void:
+	_arc_en_main = arme.est_a_distance
 	_arme.text = arme.nom
+	if _arc_en_main:
+		_on_fleches_changees(Partie.fleches, Partie.FLECHES_MAX)
+
+
+# L'arc en main : on montre aussi combien il reste de flèches.
+func _on_fleches_changees(nombre: int, maximum: int) -> void:
+	if _arc_en_main:
+		_arme.text = "Arc  ·  %d / %d flèches" % [nombre, maximum]
 
 
 func _on_coup_porte(coup: Coup, _cible: Node3D) -> void:
@@ -67,6 +79,10 @@ func _on_contre_reussi(_attaquant: Node3D) -> void:
 
 func _on_esquive_parfaite() -> void:
 	_afficher_message("ESQUIVE PARFAITE", COULEUR_ESQUIVE)
+
+
+func _on_tir_parfait() -> void:
+	_afficher_message("TIR PARFAIT", StyleJeu.LAITON_CLAIR)
 
 
 func _on_heros_mort() -> void:

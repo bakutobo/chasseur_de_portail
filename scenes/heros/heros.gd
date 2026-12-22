@@ -147,6 +147,16 @@ const CHAMP_DE_VISION: float = 70.0
 const ZOOM_MAX_DEGRES: float = 7.0
 ## L'anneau de garde grossit un peu au début de la garde.
 const GROSSISSEMENT_BOUCLIER: float = 0.8
+## Quand il vise à l'arc : la caméra se rapproche, passe par-dessus l'épaule
+## droite et resserre l'image, encore un peu plus quand l'arc est bandé.
+const DISTANCE_CAMERA_ARC: float = 2.7
+const DECALAGE_CAMERA_ARC: float = 0.65
+const ZOOM_ARC_DEGRES: float = 8.0
+const ZOOM_ARC_BANDE_DEGRES: float = 6.0
+const VITESSE_ROTATION_ARC: float = 14.0
+## Arc en main, sur un ennemi ciblé : la caméra met d'abord le viseur sur lui.
+const DUREE_POUR_CADRER_A_L_ARC: float = 0.35
+const VITESSE_POUR_CADRER_A_L_ARC: float = 14.0
 
 ## Multiplie la marche et le sprint (statistique Vitesse, monture : plus tard).
 @export var multiplicateur_vitesse: float = 1.0
@@ -181,6 +191,10 @@ var est_en_cinematique: bool = false
 
 var _angle_horizontal: float = 0.0
 var _angle_vertical: float = ANGLE_CAMERA_DEPART
+# La visée à l'arc sur un ennemi ciblé (voir `_suivre_en_visant`).
+var _ennemi_vise: Ennemi = null
+var _temps_de_cadrage: float = 0.0
+var _angles_vers_la_cible: Vector2 = Vector2.ZERO
 var _direction_esquive: Vector3 = Vector3.ZERO
 var _temps_esquive: float = 0.0
 var _geste_esquive: StringName = &""
@@ -210,6 +224,7 @@ var _temps_traction: float = 0.0
 @onready var _modele: Node3D = $Modele
 @onready var _visuel: Node3D = $Modele/Visuel
 @onready var _combat: CombatHeros = $Modele/Combat
+@onready var _arc: ArcHeros = $Modele/Arc
 @onready var _ciblage: Ciblage = $Ciblage
 @onready var _pouvoirs: PouvoirsHeros = $Pouvoirs
 @onready var _animation: AnimationHeros = $Modele/Animation
@@ -278,9 +293,12 @@ func _process(delta: float) -> void:
 			DECALAGE_CAMERA_CIBLAGE if _ciblage.cible != null else 0.0,
 			VITESSE_DECALAGE_CIBLAGE * delta)
 	# Les effets de rythme (voir l'autoload Rythme) : tremblement et zoom.
-	_camera.h_offset = Rythme.decalage_camera.x + _decalage_ciblage
+	var part_arc: float = smoothstep(0.0, 1.0, _arc.visee)
+	_bras_camera.spring_length = lerpf(distance_camera, DISTANCE_CAMERA_ARC, part_arc)
+	_camera.h_offset = Rythme.decalage_camera.x + lerpf(_decalage_ciblage, DECALAGE_CAMERA_ARC, part_arc)
 	_camera.v_offset = Rythme.decalage_camera.y
-	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES
+	_camera.fov = CHAMP_DE_VISION - Rythme.zoom * ZOOM_MAX_DEGRES \
+			- (ZOOM_ARC_DEGRES + ZOOM_ARC_BANDE_DEGRES * _arc.tension) * part_arc
 
 	# Plus d'anneau coloré pendant la garde : c'est le geste de parade qui la montre.
 	_bouclier.visible = false
@@ -363,9 +381,19 @@ func peut_agir() -> bool:
 	return not est_mort and not est_en_esquive and _temps_sonne <= 0.0
 
 
+## La caméra du joueur, derrière le héros.
+func camera() -> Camera3D:
+	return _camera
+
+
 ## L'ennemi que le héros cible, ou `null`.
 func cible_verrouillee() -> Ennemi:
 	return _ciblage.cible
+
+
+## Le milieu du corps de l'ennemi ciblé (à n'appeler que s'il y en a un).
+func point_de_la_cible() -> Vector3:
+	return _ciblage.point_vise()
 
 
 ## Le nœud qui donne les coups du héros (c'est lui, « l'attaquant » des fiches de coup).
@@ -590,7 +618,8 @@ func _lire_direction() -> Vector3:
 
 
 func _deplacer_au_sol(direction: Vector3, delta: float) -> void:
-	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() and not est_en_train_de_boire()
+	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() \
+			and not _arc.vise and not est_en_train_de_boire()
 	var vitesse: float = VITESSE_SPRINT if est_en_sprint else VITESSE_MARCHE
 	# Le héros ralentit pendant un coup (45 %) et pendant la garde (30 %).
 	vitesse *= multiplicateur_vitesse * _combat.facteur_vitesse()
@@ -694,11 +723,16 @@ func est_en_train_de_boire() -> bool:
 	return _temps_potion >= 0.0 and _temps_potion < POTION_PEUT_FRAPPER
 
 
+## Vrai tant qu'il tient la fiole : sa main gauche est prise.
+func a_la_fiole_en_main() -> bool:
+	return _temps_potion >= 0.0 and _temps_potion < AnimationHeros.POTION_FIOLE_RANGEE
+
+
 func _s_occuper_de_la_potion(delta: float) -> void:
 	_temps_depuis_demande_potion += delta
 	if _temps_potion < 0.0:
 		var est_libre: bool = peut_agir() and is_on_floor() and not _combat.est_en_attaque \
-				and not _combat.leve_le_bouclier
+				and not _combat.leve_le_bouclier and not _arc.vise
 		if _temps_depuis_demande_potion <= DELAI_MEMOIRE_POTION and est_libre \
 				and Partie.peut_boire_une_potion():
 			_temps_depuis_demande_potion = 999.0
@@ -775,20 +809,24 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort and _temps_sonne <= 0.0:
 		regard = _ciblage.point_vise() - global_position
 		regard.y = 0.0
+	# S'il vise à l'arc, il fait face à ce qu'il vise, même en marchant.
+	var vitesse_rotation: float = VITESSE_ROTATION_ESQUIVE if est_en_esquive else VITESSE_ROTATION_MODELE
+	if _arc.vise:
+		regard = _arc.direction_de_visee()
+		vitesse_rotation = VITESSE_ROTATION_ARC
 	# Pendant un coup, le héros garde la direction de sa frappe.
 	if not regard.is_zero_approx() and not _combat.est_en_attaque:
 		var angle_voulu: float = atan2(-regard.x, -regard.z)
-		var vitesse: float = VITESSE_ROTATION_ESQUIVE if est_en_esquive else VITESSE_ROTATION_MODELE
-		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, vitesse * delta))
+		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, vitesse_rotation * delta))
 		_modele.rotation.y = _angle_modele
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
-			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom != "Poings")
+			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom == CombatHeros.NOM_DE_L_EPEE)
 
 
 func _tourner_camera(delta_horizontal: float, delta_vertical: float) -> void:
-	if _ciblage.cible != null:
+	if _ciblage.cible != null and not _arc.vise:
 		return  # Pendant le ciblage, c'est la cible qui commande la caméra.
 	_angle_horizontal = wrapf(_angle_horizontal + delta_horizontal, -PI, PI)
 	_angle_vertical = clampf(_angle_vertical + delta_vertical, ANGLE_CAMERA_MIN, ANGLE_CAMERA_MAX)
@@ -806,7 +844,12 @@ func _tourner_camera_manette(delta: float) -> void:
 # combat sait vers qui envoyer les coups.
 func _suivre_la_cible(delta: float) -> void:
 	_combat.cible_verrouillee = _ciblage.cible
+	if _ciblage.cible == null or not _arc.vise:
+		_ennemi_vise = null
 	if _ciblage.cible == null:
+		return
+	if _arc.vise:
+		_suivre_en_visant(delta)
 		return
 	var vers_cible: Vector3 = _ciblage.point_vise() - _pivot_camera.global_position
 	var a_plat: float = Vector2(vers_cible.x, vers_cible.z).length()
@@ -820,6 +863,34 @@ func _suivre_la_cible(delta: float) -> void:
 			+ clampf(atan2(vers_cible.y, a_plat) * 0.4, -PENTE_CAMERA_CIBLAGE, PENTE_CAMERA_CIBLAGE)
 	_angle_vertical = lerpf(_angle_vertical,
 			clampf(angle_voulu, ANGLE_CAMERA_MIN, ANGLE_CAMERA_MAX), part)
+
+
+# À l'arc, sur un ennemi ciblé : la caméra met le viseur sur lui, puis elle
+# tourne en même temps que lui. Le joueur garde la main : il monte le viseur
+# pour la chute de la flèche, et le met devant l'ennemi s'il court.
+func _suivre_en_visant(delta: float) -> void:
+	var point: Vector3 = _ciblage.point_vise()
+	var vers: Vector3 = point - _pivot_camera.global_position
+	var a_plat: float = Vector2(vers.x, vers.z).length()
+	if a_plat < 0.3:
+		return
+	var angles := Vector2(atan2(-vers.x, -vers.z), atan2(vers.y, a_plat))
+	if _ennemi_vise != _ciblage.cible:
+		_ennemi_vise = _ciblage.cible
+		_temps_de_cadrage = DUREE_POUR_CADRER_A_L_ARC
+		_angles_vers_la_cible = angles
+	var tourne: Vector2 = Vector2(wrapf(angles.x - _angles_vers_la_cible.x, -PI, PI),
+			angles.y - _angles_vers_la_cible.y)
+	_angles_vers_la_cible = angles
+	if _temps_de_cadrage > 0.0:
+		_temps_de_cadrage -= delta
+		# L'écart entre le milieu de l'écran et la cible, vu de la caméra.
+		var milieu: Vector2 = get_viewport().get_visible_rect().size * 0.5
+		var vu: Vector3 = _camera.global_basis.inverse() * (point - _camera.project_ray_origin(milieu))
+		if vu.z < 0.0:
+			tourne += Vector2(-atan2(vu.x, -vu.z), atan2(vu.y, -vu.z)) \
+					* minf(1.0, VITESSE_POUR_CADRER_A_L_ARC * delta)
+	_tourner_camera(tourne.x, tourne.y)
 
 
 func _mettre_a_jour_camera() -> void:
