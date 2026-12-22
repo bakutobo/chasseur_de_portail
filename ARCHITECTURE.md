@@ -11,10 +11,12 @@ chasseur_de_portail/
 ├── autoload/            Scripts toujours chargés, appelables de partout
 │   ├── evenements.gd      Les annonces du jeu (signaux)
 │   ├── partie.gd          La mémoire de la partie, le changement de zone
+│   ├── sauvegarde.gd      Écrit la partie dans un fichier, et la relit
 │   ├── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
 │   └── sons.gd            Bruitages et musique
 ├── scenes/              Tout ce qui existe dans le monde du jeu
-│   ├── principal/         La scène lancée au démarrage
+│   ├── titre/             L'écran titre, lancé au démarrage
+│   ├── principal/         Le jeu : le héros, l'interface et la zone en cours
 │   ├── zones/             Un sous-dossier par zone (ville_accueil, chateau, salle_test, arene_test, donjon_ville) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
@@ -37,7 +39,7 @@ Le dossier `scripts/` sert seulement aux scripts sans scène, par exemple un cal
 
 ## 2. La scène principale et les zones
 
-Quand on lance le jeu, Godot ouvre `scenes/principal/principal.tscn`. Elle reste ouverte pendant toute la partie :
+Quand on lance le jeu, Godot ouvre l'écran titre (`scenes/titre/titre.tscn`, voir la section 20), qui laisse ensuite la place à `scenes/principal/principal.tscn`. Celle-ci reste ouverte pendant toute la partie :
 
 ```
 Principal
@@ -77,6 +79,7 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 | --- | --- |
 | `Evenements` | Les annonces du jeu. Il ne contient que des signaux. |
 | `Partie` | Sait dans quelle zone on est et sait en changer. |
+| `Sauvegarde` | Écrit la partie dans un fichier et la relit (section 20). |
 | `Rythme` | Règle la vitesse du temps (arrêt sur image, ralenti) et fait trembler la caméra. |
 | `Sons` | Joue les bruitages (`Sons.jouer("epee")`) et la musique de la zone. |
 
@@ -84,7 +87,7 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 
 **On en garde le moins possible.** Un autoload est pratique parce que tout le monde peut y toucher, et c'est aussi son danger : si une valeur est fausse, n'importe quel script peut être le coupable. Avant d'en créer un, on se demande : est-ce que ça doit vraiment exister pendant toute la partie et être connu de tout le jeu ?
 
-Ceux qu'on ajoutera le moment venu : `Sauvegarde` (étape 7) et `Audio` (étape 8).
+Celui qu'on ajoutera le moment venu : `Audio` (étape 8).
 
 ## 4. Comment les morceaux se parlent
 
@@ -565,7 +568,7 @@ Chaque créature a un réglage `or_lache` dans sa scène (`creature.gd`), repris
 | `or_lache(quantite, position)` | `RetoursCombat` : « +3 or » doré au-dessus de la créature |
 | `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 6 [C] ») |
 
-Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). **Il n'y a pas encore de sauvegarde** : l'or et les achats repartent de zéro au lancement du jeu.
+Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). Tout est gardé d'une partie à l'autre (section 20).
 
 La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
 
@@ -609,11 +612,43 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
   feu de forge et neige qui tombe sur les repères vides du `.glb`.
 - **Les deux visages** : la variable `etat` de `Brumefer`, réglable dans
   l'inspecteur. `eteinte` (par défaut) : forge froide, la moitié des fenêtres
-  noires, peu de monde. `rallumee` : la forge brûle et la ville revit. Rien ne
-  la change encore en jeu : le lien avec la victoire dans la mine viendra.
+  noires, peu de monde. `rallumee` : la forge brûle et la ville revit. Elle se
+  rallume quand « Mine » est dans `Partie.donjons_liberes`, donc quand un boss
+  meurt dans la mine (il n'y en a pas encore).
 - **Les habitants** sont rangés dans `Habitants/Toujours`, `SiEteinte` et
   `SiRallumee`. `MarchandBrumefer` est un `Marchand` avec son propre titre de
   boutique et une deuxième réplique pour la ville rallumée.
 - **Les outils** : `scenes/outils/essai_brumefer` (y jouer directement),
   `controle_brumefer` (le vrai héros fait les trajets et parle aux marchands)
   et `images_brumefer` (captures et mesure des FPS).
+
+## 20. L'écran titre et la sauvegarde
+
+### L'écran titre
+
+`scenes/titre/` s'ouvre au lancement (`run/main_scene`) : **Continuer** (seulement s'il y a une partie lisible, avec son niveau et son or), **Nouvelle partie** (avec une confirmation si une partie existe) et **Quitter**. Il prépare la partie avec `Sauvegarde`, puis ouvre `principal.tscn`.
+
+**La sauvegarde ne marche que si on passe par lui.** Lancer `principal.tscn` ou un outil de `scenes/outils/` directement ne lit et n'écrit rien : un essai ne peut pas abîmer la vraie partie. Dans l'éditeur, F5 lance l'écran titre ; F6 sur `principal.tscn` lance le jeu sans sauvegarde.
+
+### La sauvegarde
+
+`autoload/sauvegarde.gd` garde une seule partie, dans `user://sauvegarde.json`.
+
+| Quoi | Où |
+| --- | --- |
+| Or, potions, épée, niveau, XP, points de compétence, fruits trouvés, donjons libérés, portail déjà surgi, cinématique du boss déjà vue (et l'arc, dès qu'il sera dans `Partie`) | `Partie`, liste `CHAMPS_DE_PARTIE` |
+| PV max, force, fruit porté, victoires et boss vaincus par fruit | le héros, remis par `preparer_le_heros` |
+| La dernière ville, où l'on reprend | `VILLES` |
+
+- **Quand** : arrivée dans une ville, achat, fruit mangé en ville, mort d'un boss, ouverture d'un coffre (`Evenements.coffre_ouvert`), fermeture de la fenêtre en ville. Un petit « Partie sauvegardée » s'affiche (`ui/message_sauvegarde/`). Quitter en plein donjon fait reprendre dans la dernière ville.
+- **L'or du donjon** : à la mort du boss, l'or mis de côté est compté dans le fichier, mais il reste de côté dans le jeu. Le coffre le donne donc une seule fois.
+- **Un fichier abîmé** : on écrit un brouillon, puis on le renomme, et la sauvegarde d'avant reste à côté (`.copie`). Si le fichier est illisible, on lit la copie ; si les deux le sont, pas de « Continuer ». Chaque valeur lue est vérifiée (type, bornes, noms connus).
+- **Sauver une valeur de plus** : ajouter son nom dans `CHAMPS_DE_PARTIE`, et ses bornes dans `_bornes` si c'est un nombre. Une ancienne sauvegarde qui ne l'a pas reçoit la valeur de départ.
+
+### L'essai
+
+`scenes/outils/essai_sauvegarde/` relance le jeu plusieurs fois, dans un autre fichier, et vérifie tout ce qui précède :
+
+```
+godot --headless --audio-driver Dummy --path . res://scenes/outils/essai_sauvegarde/essai_sauvegarde.tscn
+```
