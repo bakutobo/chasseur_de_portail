@@ -12,7 +12,7 @@ class_name Brumefer
 ##   - « eteinte » : la mine a été prise. La forge est froide, la moitié des
 ##     fenêtres sont noires, il n'y a presque personne dehors ;
 ##   - « rallumee » : le feu de la forge brûle, les fenêtres sont éclairées et
-##     les gens sont revenus. À brancher plus tard sur la victoire dans la mine.
+##     les gens sont revenus. C'est le cas une fois le boss de la mine vaincu.
 ##
 ## Le décor vient de Blender (`assets/modeles/scripts_blender/brumefer.py`). La
 ## scène contient ce qu'on règle à la main : la lumière, `DepartHeros`,
@@ -22,6 +22,8 @@ class_name Brumefer
 
 const ETEINTE: String = "eteinte"
 const RALLUMEE: String = "rallumee"
+## Le donjon qui rallume la ville quand son boss est vaincu (voir `Partie.donjons_liberes`).
+const DONJON_A_LIBERER: String = "Mine"
 
 ## Le visage de la ville au chargement.
 @export_enum("eteinte", "rallumee") var etat: String = ETEINTE
@@ -42,6 +44,8 @@ static var etat_impose: String = ""
 func _enter_tree() -> void:
 	if etat_impose != "":
 		etat = etat_impose
+	elif DONJON_A_LIBERER in Partie.donjons_liberes:
+		etat = RALLUMEE
 	var absents: Node = get_node_or_null(^"Habitants/SiEteinte" if etat == RALLUMEE else ^"Habitants/SiRallumee")
 	if absents != null:
 		absents.free()

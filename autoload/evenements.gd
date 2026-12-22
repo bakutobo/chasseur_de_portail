@@ -108,6 +108,10 @@ signal boss_vie_changee(points: int, maximum: int, phase: int)
 @warning_ignore("unused_signal")
 signal boss_vaincu
 
+## Le héros vient d'ouvrir le coffre du donjon : l'or et le fruit sont comptés.
+@warning_ignore("unused_signal")
+signal coffre_ouvert
+
 ## L'or du héros vient de changer (`gain` : ce qui vient d'arriver, négatif
 ## quand on dépense). La bourse de l'interface écoute.
 @warning_ignore("unused_signal")
