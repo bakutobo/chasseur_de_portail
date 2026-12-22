@@ -81,6 +81,13 @@ const FORCE_ECART: float = 4.0
 ## Sous cette vitesse, elle joue l'animation de repos.
 const VITESSE_MINIMALE: float = 0.3
 
+## La carte des chemins flotte à cette hauteur au-dessus du sol. Sans en tenir
+## compte, une créature croit ne jamais atteindre une étape un peu plus haute
+## que les autres, et reste plantée devant.
+const HAUTEUR_DE_LA_CARTE: float = 0.5
+## Une étape du chemin est atteinte à cette distance. Plus loin, elle couperait
+## les virages et frotterait contre les coins.
+const DISTANCE_D_UNE_ETAPE: float = 0.33
 ## Chacune son tour (voir `JetonsDAttaque`). Sans jeton, elle attend juste
 ## hors de sa portée, à `portee_attaque` + MARGE_D_ATTENTE, à un pas près
 ## (ECART_D_ATTENTE). Elle demande un jeton dès qu'elle est à moins de cette
@@ -261,6 +268,8 @@ func _ready() -> void:
 	_jouer(&"repos")
 	# Si elle disparaît (fin de zone, fin de mesure...), son jeton est rendu.
 	tree_exiting.connect(_rendre_son_jeton)
+	_navigation.path_height_offset = HAUTEUR_DE_LA_CARTE
+	_navigation.path_desired_distance = DISTANCE_D_UNE_ETAPE
 
 
 func _process(delta: float) -> void:
@@ -664,15 +673,17 @@ func _montrer_trace(portee: float, ouverture: float, debut: float = TraceCoup.DE
 
 ## La direction à prendre pour aller à `destination` en contournant les
 ## obstacles. Le nœud `Navigation` calcule le chemin sur le « navmesh » de la
-## zone (la carte des endroits où l'on peut marcher). S'il n'y a pas de carte,
-## ou si la destination est hors de la carte, elle va tout droit.
+## zone (la carte des endroits où l'on peut marcher). Si la destination est hors
+## de la carte (le héros contre un mur, au milieu des chaises), elle suit quand
+## même le chemin jusqu'au point le plus proche. Au bout du chemin, ou s'il n'y a
+## pas de carte, elle va tout droit.
 func _direction_vers(destination: Vector3) -> Vector3:
 	if _temps_avant_chemin <= 0.0:
 		_temps_avant_chemin = DELAI_CHEMIN
 		_navigation.target_position = destination
 	var etape: Vector3 = _navigation.get_next_path_position()
 	var fleche: Vector3 = _a_plat(etape - global_position)
-	if not _navigation.is_target_reachable() or fleche.length() < 0.05:
+	if _navigation.is_navigation_finished() or fleche.length() < 0.05:
 		fleche = _a_plat(destination - global_position)
 	if fleche.length() < 0.001:
 		return Vector3.ZERO
