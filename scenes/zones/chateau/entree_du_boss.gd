@@ -109,10 +109,14 @@ var _peut_passer: bool = false
 var _interface: Node = null
 # Le boss suit le héros du regard pendant sa phrase (`Regard`).
 var _regard_du_boss: Regard = null
+# Sa voix, lue au chargement du château (pas pendant la scène : lire un fichier
+# fige l'image un instant).
+var _voix: AudioStream = null
 
 
 func _ready() -> void:
 	_chateau = get_parent() as Chateau
+	_voix = _charger_la_voix()
 	_prechauffer.call_deferred()
 	installer_le_boss.call_deferred()
 
@@ -330,10 +334,9 @@ func _dire_la_phrase() -> void:
 	_boss.jouer_un_geste(GestesDeLaCinematique.DEBOUT)
 	_regard_du_boss = Regard.installer(_boss, _boss.find_children("*", "Skeleton3D", true, false)[0], _heros, 60.0)
 	_cinematique.sous_titre("« %s »" % PHRASE, DUREE_PHRASE - 0.2)
-	var voix: AudioStream = _charger_la_voix()
-	if voix != null:
+	if _voix != null:
 		var lecteur := AudioStreamPlayer.new()
-		lecteur.stream = voix
+		lecteur.stream = _voix
 		lecteur.volume_db = 2.0
 		add_child(lecteur)
 		lecteur.finished.connect(lecteur.queue_free)

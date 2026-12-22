@@ -11,10 +11,12 @@ chasseur_de_portail/
 ├── autoload/            Scripts toujours chargés, appelables de partout
 │   ├── evenements.gd      Les annonces du jeu (signaux)
 │   ├── partie.gd          La mémoire de la partie, le changement de zone
+│   ├── sauvegarde.gd      Écrit la partie dans un fichier, et la relit
 │   ├── rythme.gd          Arrêt sur image, ralenti, tremblement de caméra
 │   └── sons.gd            Bruitages et musique
 ├── scenes/              Tout ce qui existe dans le monde du jeu
-│   ├── principal/         La scène lancée au démarrage
+│   ├── titre/             L'écran titre, lancé au démarrage
+│   ├── principal/         Le jeu : le héros, l'interface et la zone en cours
 │   ├── zones/             Un sous-dossier par zone (ville_accueil, chateau, salle_test, arene_test, donjon_ville) et portail_zone
 │   ├── heros/             Le héros (heros.gd), ses coups (combat_heros.gd), ses animations (animation_heros.gd)
 │   ├── ennemis/           ennemi.gd (encaisser), creature.gd (attaquer), boss.gd (phases), un sous-dossier par créature ou boss, portail_creatures
@@ -37,7 +39,7 @@ Le dossier `scripts/` sert seulement aux scripts sans scène, par exemple un cal
 
 ## 2. La scène principale et les zones
 
-Quand on lance le jeu, Godot ouvre `scenes/principal/principal.tscn`. Elle reste ouverte pendant toute la partie :
+Quand on lance le jeu, Godot ouvre l'écran titre (`scenes/titre/titre.tscn`, voir la section 20), qui laisse ensuite la place à `scenes/principal/principal.tscn`. Celle-ci reste ouverte pendant toute la partie :
 
 ```
 Principal
@@ -77,6 +79,7 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 | --- | --- |
 | `Evenements` | Les annonces du jeu. Il ne contient que des signaux. |
 | `Partie` | Sait dans quelle zone on est et sait en changer. |
+| `Sauvegarde` | Écrit la partie dans un fichier et la relit (section 20). |
 | `Rythme` | Règle la vitesse du temps (arrêt sur image, ralenti) et fait trembler la caméra. |
 | `Sons` | Joue les bruitages (`Sons.jouer("epee")`) et la musique de la zone. |
 
@@ -84,7 +87,7 @@ Un autoload est un script que Godot charge tout seul au lancement et qui reste l
 
 **On en garde le moins possible.** Un autoload est pratique parce que tout le monde peut y toucher, et c'est aussi son danger : si une valeur est fausse, n'importe quel script peut être le coupable. Avant d'en créer un, on se demande : est-ce que ça doit vraiment exister pendant toute la partie et être connu de tout le jeu ?
 
-Ceux qu'on ajoutera le moment venu : `Sauvegarde` (étape 7) et `Audio` (étape 8).
+Celui qu'on ajoutera le moment venu : `Audio` (étape 8).
 
 ## 4. Comment les morceaux se parlent
 
@@ -207,14 +210,16 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/arme.gd`, `coup_arme.gd` | Les fiches de réglages d'une arme et de ses 3 coups |
 | `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
+| `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois. Elle repart de la correction de l'image d'avant : le poignet ne claque pas |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
 | `assets/sons/fabrication/fabriquer_sons.py` | Fabrique tous les sons et les musiques par le calcul (voir le LISEZMOI à côté) |
 | `ui/style_jeu.gd` | Les couleurs et les formes communes à toute l'interface (barres, cases, textes) |
 | `scenes/heros/pouvoirs_heros.gd` | Les pouvoirs du fruit mangé : touches R (pouvoir), A (compétence), V (ultime), jauge, maîtrise |
-| `scenes/heros/pouvoirs/` | Un script par fruit (`fruit_seuil.gd`, `fruit_echo.gd`, `fruit_ronce.gd`), tous `extends PouvoirFruit` |
-| `scenes/objets/fruit/fruit.gd` | Un fruit de pouvoir sur son autel : le héros s'approche et le mange |
+| `scenes/heros/pouvoirs/` | Un script par fruit (`fruit_seuil.gd`, `fruit_echo.gd`, `fruit_ronce.gd`, `fruit_braise.gd`, `fruit_serment.gd`), tous `extends PouvoirFruit` |
+| `scenes/objets/fruit/fruit.gd` | Un fruit de pouvoir, sur un autel ou sorti d'un coffre : le héros s'approche et le mange |
+| `scenes/zones/ville_accueil/autels_des_fruits/` | En ville, les autels des fruits déjà trouvés : on y change de fruit |
 | `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
 | `scenes/ennemis/ennemi.gd` | La base de toute créature : PV, recul, étourdissement, projection |
 
@@ -392,12 +397,23 @@ Le héros porte un seul fruit à la fois. Chaque fruit donne un passif, un pouvo
 | Seuil (bleu `#5fc8ff`) | Pas de faille : esquive plus longue, faille au sol qui ralentit | Passage : dans le dos de la cible, coup suivant × 2 | Ancre : poser, puis revenir dessus | Effondrement : les ennemis tombent dans un portail et retombent du ciel, sonnés |
 | Écho (or `#e8d38a`) | Réplique : le 3e coup du combo se répète 0,5 s après | Résonance : chaque coup est répété à 50 % pendant 7 s | Double : un fantôme doré rejoue les 3 derniers coups | Glas : onde qui fait chanceler, puis les coups récents reviennent d'un coup |
 | Ronce (cramoisi `#c4283f`) | Saignée : l'ennemi blessé perd des PV quelques secondes | Cercle de ronces | Fouet : la liane tire l'ennemi (ou le héros vers une grosse bête) | Forêt de sang : ligne de ronces géantes qui soulèvent |
+| Braise (orange `#e8622a`) | Embrasement : le 3e coup du combo enflamme ; l'ennemi qui meurt en brûlant passe le feu à ses voisins, une seule fois | Lame ardente : l'arme brûle 7 s, coups × 1,5 | Ruée : fonce, laisse du feu au sol, s'arrête aux murs | Brasier : explosion qui repousse et enflamme |
+| Serment (argent pâle `#c9d6e6`) | Riposte : après une parade, le coup suivant × 2 | Rempart : coups reçus divisés par 2 quelques secondes | Charge : au bouclier, avec n'importe quelle arme ; pousse et étourdit | Jugement : des épées de lumière tombent sur les ennemis proches |
 
-- **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des trois), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`.
+### Où trouver les fruits
+
+- **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand les cinq sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
+- **La ville d'accueil** : un fruit sorti du coffre compte comme trouvé, même pas mangé. Il attend sur son autel ; l'autel d'un fruit pas trouvé, ou de celui que le héros porte, est vide.
+- La liste est dans `Partie.fruits_trouves`. Elle n'est pas écrite sur le disque : elle repart de zéro quand on relance le jeu.
+- **Tester** : `scenes/outils/essai_fruits/` vérifie tout (deux parties, voir le haut du script) ; `scenes/outils/film_fruits/` filme.
+
+### Pour aller plus loin
+
+- **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des cinq), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`.
 - **Les coups des pouvoirs** passent tous par `pouvoirs.frapper(...)` : ils ne remplissent pas la jauge et ne réveillent pas les passifs (pas d'écho d'écho).
 - **La maîtrise** : la compétence se débloque après `VICTOIRES_POUR_LA_COMPETENCE` ennemis vaincus avec le fruit, l'ultime après un boss. Pour tester, `MODE_TEST_TOUT_DEBLOQUE = true` débloque tout.
 - **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `etre_tiree_vers`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on ne tire pas et qui ne tombe pas.
-- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `onde_au_sol/` (anneau de lumière au sol).
+- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `feu/` (tout le feu de la Braise), `armes_de_lumiere/` (boucliers et épées du Serment), `onde_au_sol/` (anneau de lumière au sol).
 
 ## 14. Les effets de portail et d'impact
 
@@ -437,7 +453,7 @@ Tout ce qui bouge est sous le nœud `VieDeLaVille` de `ville_accueil.tscn` :
 | `fontaine_vivante.gd` + `eau.gdshader` | Nœud `Fontaine` : l'eau qui bouge et reflète, des ronds là où l'eau tombe, le bouillon, le rideau de la vasque, les quatre jets, les éclaboussures, le bruit de l'eau. Les mesures en haut du script sont celles de `fontaine()` dans Blender. |
 | `habitant.gd` | Un habitant (modèles de `assets/modeles/villageois/`, faits par `scripts_blender/villageois.py` sur le squelette des packs Quaternius). Trois façons de vivre : `PROMENADE` (suit un chemin), `SUR_PLACE` (marchand), `FORGE` (frappe l'enclume, voir `geste_du_marteau.gd`). Pas de corps solide : il ne gêne pas le héros et ne prend pas les coups ; il s'arrête quand le héros est devant lui. |
 | `geste_du_marteau.gd` | Le geste du forgeron, calculé sur les os (aucun geste des packs ne frappe une enclume) : un angle de manche mène tout (lever au-dessus de l'épaule, abattre de plus en plus vite, choc, rebond), deux `TwoBoneIK3D` placent les mains, `TenueDuMarteau` tourne la main droite et ferme les doigts. Le signal `marteau_touche` part à l'image où la tête touche la pièce rouge : étincelles et son. Le forgeron se place lui-même devant l'enclume (`place_devant`). Entre deux séries, le marteau repose sur l'enclume. |
-| `cheval.gd`, `poule.gd`, `pigeons.gd`, `oiseaux_du_ciel.gd` | Les animaux (`assets/modeles/animaux/`, faits par `scripts_blender/animaux.py`), animés par script : on tourne leurs morceaux (`Encolure`, `Tete`, `Queue`, `AileGauche`...). Ils regardent leur +Z (comme dans Blender, l'avant est -Y). Les pigeons s'envolent quand le héros approche et reviennent quand il est loin ; leurs ailes ont deux morceaux, le bras (`AileGauche`) et la main (`AileGauche/MainGauche`) : la main se replie vers l'arrière quand l'aile remonte et traîne derrière le bras. |
+| `cheval.gd`, `poule.gd`, `pigeons.gd`, `oiseaux_du_ciel.gd` | Les animaux (`assets/modeles/animaux/`, faits par `scripts_blender/animaux.py`), animés par script : on tourne leurs morceaux (`Encolure`, `Tete`, `Queue`, `AileGauche`...). Ils regardent leur +Z (comme dans Blender, l'avant est -Y). Les poules et les pigeons au sol suivent la carte des chemins des habitants (`chemin_d_animal.gd`) ; en vol, les pigeons passent par un passage libre et ne s'éloignent qu'au-dessus des toits (`HAUTEUR_DES_TOITS`). Les pigeons s'envolent quand le héros approche et reviennent quand il est loin ; leurs ailes ont deux morceaux, le bras (`AileGauche`) et la main (`AileGauche/MainGauche`) : la main se replie vers l'arrière quand l'aile remonte et traîne derrière le bras. |
 | `robe_cheval.gdshader`, `crins.gdshader` | La robe des chevaux, peinte par le calcul d'après la position dans chaque morceau (pas d'UV) : bai, alezan, gris pommelé ou noir (`Cheval.ROBES`), dessous et bas des jambes plus sombres, balzanes et liste propres à chaque cheval, bout du nez en fondu. Les crins (crinière, toupet, queue) sont des dizaines de cartes fines à trous (`crins.png`), teintes par cheval. |
 | `feuillage.gdshader` | Les feuilles des arbres (`assets/modeles/decor/arbres/`, faits par `scripts_blender/arbres.py` : tronc à contreforts avec écorce, branches maîtresses et secondaires, masses de feuillage en cartes `feuilles.png`). La couleur des sommets règle le vent : la couronne se balance, chaque carte frémit. Une carte vue par la tranche s'efface. |
 | `tissu_au_vent.gdshader`, `fumee.gdshader` | Le vent dans les tissus ; la fumée en bouffées douces. |
@@ -519,7 +535,9 @@ Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par 
 
 **Ajouter des feux :** dans `chateau.py`, `torche_murale(...)`, `brasero(...)`, `lustre(...)`, `bougies(...)`. Le repère vide part avec le fichier, et `chateau.gd` allume le feu tout seul. Seuls quelques braseros font des ombres (`FEUX_AVEC_OMBRES`, et ceux de la salle du trône) : c'est coûteux.
 
-**Le navmesh** se calcule au chargement à partir de `Collisions-colonly`. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le navmesh est découpé en bandes (« monotone », `sample_partition_type = 1` dans `chateau.tscn`) : avec le découpage par défaut, les étages qui se superposent (le palier de la tour au-dessus de la rampe) disparaissaient de la carte. Le chemin passe maintenant partout, de l'approche au trône.
+**Les objets solides :** les gravats, les rochers, les chaises et le lustre tombé reçoivent des boîtes invisibles (`decor_solide.tscn`, comme en ville), ajoutées avant le calcul du navmesh. Ce qui fait moins de 35 cm a une boîte que seule la carte des chemins voit. Si le décor change, relancer `controle_decor` avec `-- --zone=chateau --generer`, puis `controle_passages` (aucune porte, arrivée ou caméra bouchée, un chemin partout). L'outil regarde tous les étages (tableau `NIVEAUX`). Les couvercles des tombeaux et la grande porte n'ont pas de boîte : ils bougent. Les créatures suivent cette carte (`Creature._direction_vers`) : elle flotte 0,5 m au-dessus du sol, et `agent_max_climb` reste à 0,25, sinon leur chemin passe par-dessus les objets bas et elles s'y coincent.
+
+**Le navmesh** se calcule au chargement à partir de `Collisions-colonly` et de ces boîtes. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le navmesh est découpé en bandes (« monotone », `sample_partition_type = 1` dans `chateau.tscn`) : avec le découpage par défaut, les étages qui se superposent (le palier de la tour au-dessus de la rampe) disparaissaient de la carte. Le chemin passe maintenant partout, de l'approche au trône.
 
 **Chiffres :** environ 110 000 triangles pour tout le château ; entre 130 et 230 images par seconde en 1280 × 720 sur la machine de développement (RTX 5070 portable).
 
@@ -553,7 +571,7 @@ Chaque créature a un réglage `or_lache` dans sa scène (`creature.gd`), repris
 | `or_lache(quantite, position)` | `RetoursCombat` : « +3 or » doré au-dessus de la créature |
 | `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 6 [C] ») |
 
-Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). **Il n'y a pas encore de sauvegarde** : l'or et les achats repartent de zéro au lancement du jeu.
+Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Les prix sont ses constantes (on commence avec 60 pièces et une potion). Tout est gardé d'une partie à l'autre (section 20).
 
 La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
 
@@ -577,6 +595,7 @@ L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. L
 | **Écho du lieu** : bus « Effets » avec une réverbération réglée selon l'endroit (`LIEUX` : dehors, cour, grande salle, crypte) | `Sons._lieu_du_heros` |
 | **Distance** : sons du monde en 3D, atténuation inverse, aigus étouffés au loin, 40 m au plus | `Sons.creer_un_son_3d` |
 | **Ambiances** en boucle, sans écho (bus « Ambiances »), en fondu de 1,5 s : vent des ruines, crypte (`AMBIANCES`) ; le crépitement des feux (`flamme.gd`) ; la foule, les oiseaux, la forge et la fontaine de la ville (dans sa scène) ; le bourdon des portails (`portail.tscn`) | |
+| **Chargement** : musiques, boucles et voix du boss sont lues au lancement (ou à l'entrée du château), jamais au moment de jouer : sinon l'image se fige | `Sons._charger_les_musiques`, `entree_du_boss.gd` |
 | **Mixage** : la musique (bus « Musique ») baisse de 4 dB pendant 0,3 s sur les gros chocs ; un limiteur à −1 dB sur le bus principal ; la musique d'un boss est 5 dB plus forte | `Sons._baisser_la_musique` |
 | **Le boss** : ses pas lourds et sa lame qui racle, calés sur ses gestes | `scenes/zones/chateau/bruits_du_boss.gd` |
 
@@ -597,8 +616,9 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
   feu de forge et neige qui tombe sur les repères vides du `.glb`.
 - **Les deux visages** : la variable `etat` de `Brumefer`, réglable dans
   l'inspecteur. `eteinte` (par défaut) : forge froide, la moitié des fenêtres
-  noires, peu de monde. `rallumee` : la forge brûle et la ville revit. Rien ne
-  la change encore en jeu : le lien avec la victoire dans la mine viendra.
+  noires, peu de monde. `rallumee` : la forge brûle et la ville revit. Elle se
+  rallume quand « Mine » est dans `Partie.donjons_liberes`, donc quand un boss
+  meurt dans la mine (il n'y en a pas encore).
 - **Les habitants** sont rangés dans `Habitants/Toujours`, `SiEteinte` et
   `SiRallumee`. `MarchandBrumefer` est un `Marchand` avec son propre titre de
   boutique et une deuxième réplique pour la ville rallumée.
@@ -606,7 +626,38 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
   `controle_brumefer` (le vrai héros fait les trajets et parle aux marchands)
   et `images_brumefer` (captures et mesure des FPS).
 
-## 20. La mine de Brumefer
+## 20. L'écran titre et la sauvegarde
+
+### L'écran titre
+
+`scenes/titre/` s'ouvre au lancement (`run/main_scene`) : **Continuer** (seulement s'il y a une partie lisible, avec son niveau et son or), **Nouvelle partie** (avec une confirmation si une partie existe) et **Quitter**. Il prépare la partie avec `Sauvegarde`, puis ouvre `principal.tscn`.
+
+**La sauvegarde ne marche que si on passe par lui.** Lancer `principal.tscn` ou un outil de `scenes/outils/` directement ne lit et n'écrit rien : un essai ne peut pas abîmer la vraie partie. Dans l'éditeur, F5 lance l'écran titre ; F6 sur `principal.tscn` lance le jeu sans sauvegarde.
+
+### La sauvegarde
+
+`autoload/sauvegarde.gd` garde une seule partie, dans `user://sauvegarde.json`.
+
+| Quoi | Où |
+| --- | --- |
+| Or, potions, épée, niveau, XP, points de compétence, fruits trouvés, donjons libérés, portail déjà surgi, cinématique du boss déjà vue (et l'arc, dès qu'il sera dans `Partie`) | `Partie`, liste `CHAMPS_DE_PARTIE` |
+| PV max, force, fruit porté, victoires et boss vaincus par fruit | le héros, remis par `preparer_le_heros` |
+| La dernière ville, où l'on reprend | `VILLES` |
+
+- **Quand** : arrivée dans une ville, achat, fruit mangé en ville, mort d'un boss, ouverture d'un coffre (`Evenements.coffre_ouvert`), fermeture de la fenêtre en ville. Un petit « Partie sauvegardée » s'affiche (`ui/message_sauvegarde/`). Quitter en plein donjon fait reprendre dans la dernière ville.
+- **L'or du donjon** : à la mort du boss, l'or mis de côté est compté dans le fichier, mais il reste de côté dans le jeu. Le coffre le donne donc une seule fois.
+- **Un fichier abîmé** : on écrit un brouillon, puis on le renomme, et la sauvegarde d'avant reste à côté (`.copie`). Si le fichier est illisible, on lit la copie ; si les deux le sont, pas de « Continuer ». Chaque valeur lue est vérifiée (type, bornes, noms connus).
+- **Sauver une valeur de plus** : ajouter son nom dans `CHAMPS_DE_PARTIE`, et ses bornes dans `_bornes` si c'est un nombre. Une ancienne sauvegarde qui ne l'a pas reçoit la valeur de départ.
+
+### L'essai
+
+`scenes/outils/essai_sauvegarde/` relance le jeu plusieurs fois, dans un autre fichier, et vérifie tout ce qui précède :
+
+```
+godot --headless --audio-driver Dummy --path . res://scenes/outils/essai_sauvegarde/essai_sauvegarde.tscn
+```
+
+## 21. La mine de Brumefer
 
 La zone `scenes/zones/mine/` : cinq lieux l'un sous l'autre (entrée, puits,
 galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère

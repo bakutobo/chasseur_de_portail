@@ -34,12 +34,14 @@ const SOIN_POTION: float = 0.4
 const PALIERS_EPEE_MAX: int = 5
 const PRIX_PALIER_EPEE: int = 200
 const BONUS_PAR_PALIER: float = 0.15
+## Le premier fruit que donne le coffre du donjon ; les suivants sont tirés au hasard.
+const PREMIER_FRUIT: String = "braise"
 ## Une élite lâche trois fois plus d'or.
 const OR_ELITE: int = 3
 ## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
 ## la fin, dans le coffre près du portail de sortie (nom du nœud racine).
 ## Ailleurs (arène de test), il est donné tout de suite.
-const DONJONS: Array[String] = ["Chateau", "DonjonVille"]
+const DONJONS: Array[String] = ["Chateau", "DonjonVille", "Mine"]
 
 ## Le niveau du héros et l'XP gagnée depuis le début de ce niveau.
 var niveau: int = 1
@@ -47,7 +49,7 @@ var experience: int = 0
 var points_de_competence: int = 0
 
 ## L'or, les potions, et le palier de l'épée chez l'armurier.
-## (Pas encore de sauvegarde : tout repart de zéro au lancement du jeu.)
+## (Ce qui est gardé d'une partie à l'autre : voir l'autoload `Sauvegarde`.)
 var or_: int = OR_DE_DEPART
 var potions: int = POTIONS_DE_DEPART
 var palier_epee: int = 0
@@ -55,6 +57,13 @@ var palier_epee: int = 0
 ## combien de créatures y sont tombées (pour le bilan du coffre).
 var or_du_donjon: int = 0
 var creatures_du_donjon: int = 0
+
+## Les fruits de pouvoir déjà sortis d'un coffre de donjon, dans l'ordre (les
+## clés de `PouvoirsHeros.FRUITS`). Un fruit compte dès qu'il sort du coffre,
+## même si le héros ne le mange pas : son autel en ville le garde pour lui.
+var fruits_trouves: Array[String] = []
+## Les donjons dont le boss a été vaincu (des noms de `DONJONS`).
+var donjons_liberes: Array[String] = []
 
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
@@ -73,6 +82,7 @@ var _conteneur_zone: Node3D = null
 
 func _ready() -> void:
 	Evenements.ennemi_tue.connect(_on_ennemi_tue)
+	Evenements.boss_vaincu.connect(_on_boss_vaincu)
 	# Un instant plus tard, pour que la barre d'XP soit déjà là pour écouter.
 	_annoncer_xp.call_deferred()
 	_annoncer_la_bourse.call_deferred()
@@ -102,7 +112,11 @@ func gagner_experience(quantite: int) -> void:
 ## Appelée une seule fois par la scène principale, au lancement du jeu.
 func demarrer(conteneur_zone: Node3D) -> void:
 	_conteneur_zone = conteneur_zone
-	changer_zone(ZONE_DE_DEPART)
+	# Partie reprise : le héros et ses barres sont remis avant l'arrivée.
+	Sauvegarde.preparer_le_heros()
+	_annoncer_xp()
+	_annoncer_la_bourse()
+	changer_zone(Sauvegarde.zone_de_depart())
 
 
 ## Remplace la zone actuelle par une autre.
@@ -188,6 +202,11 @@ func _on_ennemi_tue(ennemi: Ennemi) -> void:
 			Evenements.or_lache.emit(total, ennemi.global_position)
 
 
+func _on_boss_vaincu() -> void:
+	if est_dans_un_donjon() and not donjons_liberes.has(String(zone_actuelle.name)):
+		donjons_liberes.append(String(zone_actuelle.name))
+
+
 ## Vrai si l'on est dans un donjon (l'or y est mis de côté jusqu'au coffre).
 func est_dans_un_donjon() -> bool:
 	return zone_actuelle != null and String(zone_actuelle.name) in DONJONS
@@ -200,6 +219,23 @@ func donner_l_or_du_donjon() -> int:
 	if total > 0:
 		gagner_or(total)
 	return total
+
+
+## Le fruit que le coffre donne cette fois : le premier est toujours le même,
+## les suivants sont tirés parmi ceux qui manquent. Il est aussitôt compté
+## comme trouvé. Répond "" quand on les a tous.
+func trouver_un_fruit() -> String:
+	var manquants: Array[String] = []
+	for nom: String in PouvoirsHeros.FRUITS:
+		if not fruits_trouves.has(nom):
+			manquants.append(nom)
+	if manquants.is_empty():
+		return ""
+	var fruit: String = manquants.pick_random()
+	if manquants.has(PREMIER_FRUIT):
+		fruit = PREMIER_FRUIT
+	fruits_trouves.append(fruit)
+	return fruit
 
 
 ## Ajoute de l'or (ou en retire, si `quantite` est négative).
