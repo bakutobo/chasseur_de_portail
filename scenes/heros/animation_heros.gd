@@ -79,6 +79,15 @@ const PART_POUR_PRENDRE_LA_MAIN: float = 0.45
 const POSITION_DU_COUDE: Vector3 = Vector3(-0.75, 0.75, 0.15)
 ## Le premier quart de l'épée est le manche (comme dans `armes.gd`).
 const PART_DU_MANCHE_EPEE: float = 0.25
+## CE QUI PEND SUR LE HÉROS a une vraie physique (voir `tissu_souple.gd`).
+## Une ligne par pièce : le début du nom de ses os, à quel point chaque os
+## revient à sa place (du haut vers le bas), et le frein de l'air.
+const TISSUS: Array[Array] = [
+	["Cape", [14.0, 5.0, 1.6, 0.9, 0.6], 3.2],
+	["Fourreau", [40.0], 6.0],
+	["Tabard", [14.0, 5.0, 1.6], 3.2],
+	["Plumet", [60.0, 25.0, 12.0], 3.2],
+]
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -175,6 +184,7 @@ func _ready() -> void:
 	_encaisse = EncaisserCoup.installer(_squelette)
 	# La garde de lame passe en dernier, après toutes les corrections du bras.
 	_garde_de_lame = GardeDeLame.installer_sur_le_heros(_squelette, _epee, PART_DU_MANCHE_EPEE)
+	_preparer_les_tissus()
 	_montrer_la_bonne_epee()
 	_joueur.play(&"Idle")
 
@@ -507,6 +517,19 @@ func _preparer_le_bras_arme() -> void:
 	_bras_bouclier.influence = 0.0
 	squelette.add_child(_bras_bouclier)
 	_bras_bouclier.apprendre_la_pose(_joueur.get_animation(GESTE_DU_BOUCLIER), OS_DU_BRAS_BOUCLIER)
+
+
+# À faire en dernier : le tissu suit le corps une fois toutes les corrections faites.
+func _preparer_les_tissus() -> void:
+	for piece: Array in TISSUS:
+		var tissu := TissuSouple.new()
+		tissu.name = "Tissu" + (piece[0] as String)
+		tissu.prefixe = piece[0]
+		tissu.raideur = PackedFloat32Array(piece[1])
+		tissu.frein = piece[2]
+		if piece[0] == "Cape":
+			tissu.bouclier = _bouclier_au_dos
+		_squelette.add_child(tissu)
 
 
 func _preparer_le_fourreau() -> void:

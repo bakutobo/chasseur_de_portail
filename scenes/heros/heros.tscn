@@ -60,7 +60,7 @@ use_external_skeleton = true
 external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 
 [node name="BouclierAuDos" parent="Modele/Visuel/Armes/Dos" instance=ExtResource("7_bouclier")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0148, -0.2001)
+transform = Transform3D(1, 0, 0, 0, 0.992809, 0.119712, 0, -0.119712, 0.992809, 0, -0.165, -0.235)
 
 [node name="AvantBrasGauche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
 bone_name = "LeftLowerArm"
@@ -68,16 +68,16 @@ use_external_skeleton = true
 external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 
 [node name="BouclierAuBras" parent="Modele/Visuel/Armes/AvantBrasGauche" instance=ExtResource("7_bouclier")]
-transform = Transform3D(0, 0, 1, -1, 0, 0, 0, -1, 0, -0.075646, 0.115467, 0.003882)
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, -0.075646, 0.115467, 0.003882)
 visible = false
 
 [node name="Hanche" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
-bone_name = "Hips"
+bone_name = "Fourreau.1.1"
 use_external_skeleton = true
 external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 
 [node name="EpeeAuFourreau" parent="Modele/Visuel/Armes/Hanche" instance=ExtResource("6_katana")]
-transform = Transform3D(0, 0.045588, 0.99896, -0.769289, -0.638237, 0.029126, 0.638901, -0.768489, 0.035071, 0.210441, 0.157124, 0.196949)
+transform = Transform3D(-0.177924, 0.002126, 0.984039, 0.001124, 0.999996, -0.001956, -0.984042, 0.000755, -0.177921, -0.001754, -0.143976, -0.001308)
 
 [node name="MainDroite" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
 bone_name = "RightHand"
