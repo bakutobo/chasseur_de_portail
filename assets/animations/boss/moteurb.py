@@ -155,9 +155,56 @@ def ik(S,W,pole,l1,l2):
     if L>Lm: W=S+d/L*Lm; L=Lm
     L=max(L,abs(l1-l2)+.02); u=n(d); x=(l1*l1-l2*l2+L*L)/(2*L); h=np.sqrt(max(0,l1*l1-x*x)); p=n(pole-u*(pole@u)); return S+u*x+p*h,W
 def cadre(d,nrm): return np.stack([d,np.cross(nrm,d),nrm],1)
+def humain(C,S_,W,El,HR,CF):
+    """les angles d'un bras, comme chez un homme : 0 = poignee de main. (torsion de l'avant-bras, + paume vers le haut ;
+    ecart du poignet, + vers le pouce ; flexion, + vers la paume ; direction du bras (dehors, haut, avant) ; rotation de l'epaule, + vers le corps)"""
+    sg=1 if C=='D' else -1; a=n(W-El); u=S_-El; u=n(u-a*(u@a)); nr=np.cross(a,u); f=HR[:,1]; po=HR[:,2]
+    M=np.stack([f,po,np.cross(f,po)],1); q=mq(M@np.stack([a,u,nr],1).T); tw=2*np.arctan2(q[:3]@a,q[3]); tw=(tw+np.pi)%(2*np.pi)-np.pi
+    k,s_=np.cos(tw),np.sin(tw); u2=u*k+nr*s_; n2=-u*s_+nr*k
+    dev=np.degrees(np.arcsin(np.clip(f@u2,-1,1))); fl=np.degrees(np.arctan2(f@n2,f@a))*sg
+    e=CF.T@n(El-S_); m=CF.T@a; m=m-e*(m@e); h=np.array([0,-1.,0]); v=np.cross(h,e); w=1+h@e # du bras qui pend au bras en place, par le plus court chemin
+    z=np.array([0,0,1.]); z0=z+np.cross(v,z)+np.cross(v,np.cross(v,z))/max(w,.05); z0=n(z0-e*(z0@e))
+    ro=np.degrees(np.arctan2(np.cross(z0,m)@e,z0@m))*-sg if np.linalg.norm(m)>1e-3 else 0.
+    return np.degrees(tw)*sg,dev,fl,e*np.array([-sg,1,1]),ro
+def gene(C,S_,W,El,HR,CF,caps):
+    """ce que ce bras a d'impossible pour un homme (0 : a l'aise)."""
+    tw,dev,fl,e,ro=humain(C,S_,W,El,HR,CF); p=lambda x,a,b_,k:(max(0,a-x,x-b_)/k)**2
+    c=p(tw,-85 if C=='G' else -60,80,14)+.35*(tw/90)**2+p(dev,-38,22,12)+p(fl,-60,60,14)+.2*(fl/60)**2+p(ro,-75,85,18)+.15*(ro/90)**2
+    c+=(max(0,-e[2]-np.interp(e[1],[-1,-.5,0,.5,1],[.45,.82,.5,.2,0]))/.12)**2+(max(0,-e[0]-np.interp(e[2],[-1,0,.6,1],[0,.05,.6,.7]))/.12)**2+(max(0,e[1]-.25)/.5)**2
+    for a_,b_,r in caps:
+        _,q=proches(El,El+1e-4,a_,b_); c+=(max(0,r+.05-np.linalg.norm(El-q))/.03)**2
+    return c
+def coudes_humains(g,boucle,K=60):
+    """tourne chaque coude autour de l'axe epaule-poignet, image par image, la ou un homme le mettrait. Les mains et la lame ne bougent pas."""
+    N=len(g.t); r={}; cad=[]
+    for t in g.t: g.calc(t); cad.append(dict(g.bras_))
+    A=np.arange(K)*2*np.pi/K
+    for C in 'DG':
+        X=np.zeros((N,K)); L=[]
+        for i in range(N):
+            S_,W,po,l1,l2,CF,caps,main=cad[i][C]; d=n(W-S_); x=CF@np.array([0,-1.,0]) # repere du cercle du coude, lie a la poitrine
+            if i: x=x0 # le meme repere, transporte d'une image a l'autre sans tourner sur lui-meme
+            elif abs(d@x)>.9: x=CF@np.array([0,0,-1.])
+            x=n(x-d*(d@x)); x0=x; y=np.cross(d,x); L.append((x,y))
+            v=np.arctan2(po@y,po@x)
+            for k,a in enumerate(A):
+                p_=x*np.cos(a)+y*np.sin(a); El,W2=ik(S_,W,p_,l1,l2); e=(a-v+np.pi)%(2*np.pi)-np.pi
+                X[i,k]=gene(C,S_,W2,El,main(El,W2),CF,caps)+.25*(e/1.2)**2
+        # le plus court chemin d'une image a l'autre ; aux deux bouts, la meilleure place de la pose seule (les gestes s'enchainent)
+        q=(np.arange(K)[:,None]-np.arange(K)[None])%K; q=np.minimum(q,K-q)*360/K; saut=(q/9.)**2*.12
+        Y=X[0]*0+1e6; Y[X[0].argmin()]=0; B_=[]
+        for i in range(1,N): Z=Y[:,None]+saut; k=Z.argmin(0); B_.append(k); Y=Z.min(0)+X[i]
+        k=int(X[-1].argmin()); ch=[k]
+        for b_ in B_[::-1]: k=int(b_[k]); ch.append(k)
+        ch=np.unwrap(A[ch[::-1]]); G_=np.exp(-.5*(np.arange(-6,7)/2.2)**2); G_/=G_.sum()
+        P_=np.pad(ch,6,mode='edge'); 
+        if boucle: P_[:6]=ch[-7:-1]-ch[-1]+ch[0]; P_[-6:]=ch[1:7]-ch[0]+ch[-1]
+        else: P_[:6]=2*ch[0]-ch[6:0:-1]; P_[-6:]=2*ch[-1]-ch[-2:-8:-1]
+        ch=np.convolve(P_,G_,'valid'); r[C]=np.array([x*np.cos(a)+y*np.sin(a) for a,(x,y) in zip(ch,L)])
+    g.coude=r
 class Geste:
     """base(t) -> (R,T) ; canaux = dict de listes de cles."""
-    def __init__(s,nom,duree,base,**c): s.nom,s.duree,s.base,s.c=nom,duree,base,c
+    def __init__(s,nom,duree,base,**c): s.nom,s.duree,s.base,s.c=nom,duree,base,c; s.coude=None; s.bras_={}
     def D(s,t): return np.asarray(scal(s.c['D'],t)) if 'D' in s.c else np.zeros(3)
     def calc(s,t,dh=0.):
         c=s.c; Rb,Tb=s.base(t); GRb,GTb=fk(Rb,Tb); R=list(Rb); T=list(Tb); D=s.D(t)
@@ -246,22 +293,26 @@ class Geste:
                     if 'libre' not in c: W[1]=max(W[1],.1)
                 s.reste=CF.T@(W-W1); HR=poing('D',la,W,gT[ua]); HD,WD=HR,W
             else:
-                if 'mor'+C in c: HR=ori(c['mor'+C],hd)
-                else: # main libre : dans l'axe de l'avant-bras, paume vers le corps
-                    E0,W0=ik(gT[ua],np.array(W,float),direc(c['coude'+C],CF@n((1,-.5,-.5))) if 'coude'+C in c else CF@n((1,-.5,-.5)),l1,l2)
-                    f=n(n(W0-E0)+CF@np.array([0,-.12,.05])); pa=direc(c['paume'],CF@n((-1,0,-.3))) if 'paume' in c else CF@n((-1,0,-.3)); HR=main_or('G',f,pa-f*(pa@f))
                 pr=float(np.clip(scal(c['prise'],t),0,1)) if 'prise' in c else 0.
                 if pr>0:
                     m=WD+HD@EPEE_O-HD[:,2]*POIGNE; W2=m-n(m-gT[ua])*.09; H2=poing('G',HD[:,2],W2,gT[ua]); W2=m-H2@EPEE_G; H2=poing('G',HD[:,2],W2,gT[ua]); W2=m-H2@EPEE_G
-                    s.trop=np.linalg.norm(W2-gT[ua])-(l1+l2); W=W+(W2-W)*pr; HR=slerpm(HR,H2,pr)
+                    s.trop=np.linalg.norm(W2-gT[ua])-(l1+l2); W=W+(W2-W)*pr
                 elif 'libre' not in c: W=np.array(W); W[1]=plancher(W[1],.05,.02)
             ub=GTb[fa]-GTb[ua]; wb=GTb[ha]-GTb[ua]; pbz=ub-n(wb)*(ub@n(wb)); pd=CF@CFb.T@n(pbz)
             po=direc(c['coude'+C],pd) if 'coude'+C in c else pd
-            El,W=ik(gT[ua],W,po,l1,l2)
+            def main(El,W,C=C,HR_=HR if C=='D' else None,H2=H2 if C=='G' and pr>0 else None): # l'orientation de la main quand le coude est en El
+                if C=='D': return HR_
+                if 'mor'+C in c: H=ori(c['mor'+C],hd)
+                else: # main libre : dans l'axe de l'avant-bras, paume vers le corps
+                    f=n(n(W-El)+CF@np.array([0,-.12,.05])); pa=direc(c['paume'],CF@n((-1,0,-.3))) if 'paume' in c else CF@n((-1,0,-.3)); H=main_or('G',f,pa-f*(pa@f))
+                return slerpm(H,H2,pr) if H2 is not None else H
+            if s.coude is not None: q=s.coude[C]; po=np.array([np.interp(t,s.rt,q[:,i]) for i in range(3)])
+            s.bras_[C]=(gT[ua],np.array(W),n(po),l1,l2,CF,[(gT[o]+gR[o]@a_,gT[o]+gR[o]@b2,r_) for o,a_,b2,r_ in CAPS[:4]],main)
+            El,W=ik(gT[ua],W,po,l1,l2); HR=main(El,W)
             nb=bras(GTb[ua],GTb[fa],GTb[ha],np.array([0,-1.,0])); nm=bras(gT[ua],El,W,np.array([0,-1.,0]))
             for o,p0,p1,q0,q1 in((ua,GTb[ua],GTb[fa],gT[ua],El),(fa,GTb[fa],GTb[ha],El,W)):
                 gR[o]=cadre(n(q1-q0),nm)@cadre(n(p1-p0),nb).T@GRb[o]
-            ax=n(W-El); rel=HR@GRb[ha].T@GRb[fa]@gR[fa].T; q=mq(rel); tw=2*np.arctan2(q[:3]@ax,q[3]); ce=1.05 if C=='D' else -.35; tw=(tw-ce+np.pi)%(2*np.pi)-np.pi+ce; s.pt=getattr(s,'pt',{}); v_=s.pt.get(C); tw=tw if v_ is None or abs(t-s.pt.get('t'+C,t))>.05 else tw+2*np.pi*np.round((v_-tw)/(2*np.pi)); s.pt[C]=tw; s.pt['t'+C]=t
+            ax=n(W-El); rel=HR@GRb[ha].T@GRb[fa]@gR[fa].T; q=mq(rel); tw=2*np.arctan2(q[:3]@ax,q[3]); ce=0.; tw=(tw-ce+np.pi)%(2*np.pi)-np.pi+ce; s.pt=getattr(s,'pt',{}); v_=s.pt.get(C); tw=tw if v_ is None or abs(t-s.pt.get('t'+C,t))>.05 else tw+2*np.pi*np.round((v_-tw)/(2*np.pi)); s.pt[C]=tw; s.pt['t'+C]=t
             gR[fa]=axe(ax,np.degrees(tw*.55))@gR[fa]; gT[fa]=El; gT[ha]=W; gR[ha]=HR
             s.flex=getattr(s,'flex',{}); s.flex[C]=np.degrees(np.arccos(np.clip(HR[:,1]@ax,-1,1))); s.tw=getattr(s,'tw',{}); s.tw[C]=np.degrees(tw)
         # retour en rotations locales
@@ -295,7 +346,7 @@ class Geste:
             if np.linalg.norm(r,axis=1).max()<.012: break
             q=np.pad(r,((9,9),(0,0)),mode='wrap' if boucle else 'edge'); l=np.stack([np.convolve(q[:,i],g,'valid') for i in range(3)],1)
             tot=tot+l*1.35; s.recul=tot
-        s.fini=True; s.pt={}
+        s.fini=True; s.pt={}; s.coude=None; coudes_humains(s,boucle); s.pt={}
         s.P=[s.pose(t) for t in s.t]; s.Dt=np.array([s.D(t) for t in s.t]); return s
 def fk0(i): return G0R[i]
 # --- ecriture d'un pack

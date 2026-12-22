@@ -39,6 +39,9 @@ const ESSAIS_CONTRE_LE_MUR: PackedFloat32Array = [4.0, 8.0, 13.0, 19.0, 26.0, 34
 ## La main gauche est « sur le manche » si elle est à moins de ça de lui.
 const DISTANCE_AU_MANCHE: float = 0.14
 
+## Où est la pointe à l'écran, dans le monde (après la correction).
+var pointe: Vector3 = Vector3.ZERO
+
 ## { os, pied, pointe } : la lame dans le repère de la main (voir `CorpsEnCapsules`).
 var _lame: Dictionary = {}
 var _corps: CorpsEnCapsules = null
@@ -89,6 +92,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			mur_touche.emit(poing + direction * longueur * 0.6)
 	_touchait = touche_un_mur
 	_correction = Quaternion(geste, direction)
+	pointe = poing + direction * longueur
 	if _correction.is_equal_approx(Quaternion.IDENTITY):
 		return
 
