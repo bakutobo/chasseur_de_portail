@@ -1,7 +1,7 @@
 """Ecrit les gestes dans le modele du jeu et dans le fichier de la cinematique.
    python3 livrer.py            (dans ce jeu)
    python3 livrer.py autre_dossier_du_jeu"""
-import sys; from gestes_boss import *
+import multiprocessing, os, sys; from gestes_boss import *
 import gestes_boss as GB
 racine=sys.argv[1] if len(sys.argv)>1 else G
 D=racine+'/assets/modeles/monstres/'
@@ -49,6 +49,12 @@ def greffer(f,gestes,garder=()):
     while len(bl)%4: bl.append(0)
     j['buffers'][0]['byteLength']=len(bl); s=json.dumps(j).encode(); s+=b' '*(-len(s)%4)
     open(f,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(s)+len(bl))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(bl),b'BIN\0')+bytes(bl))
-GESTES=[f().cuire(60) for f in TOUS]; C=[f().cuire(60) for f in CINE]
+def cuire(i): # le geste i, sans ses fonctions internes (elles ne passent pas d'un processus a l'autre)
+    g=(TOUS+CINE)[i]().cuire(60); g.bras_={}; g.base=None; return g
+N=range(len(TOUS+CINE))
+if 'fork' in multiprocessing.get_all_start_methods(): # un geste par coeur : 45 s au lieu de 3 min
+    with multiprocessing.get_context('fork').Pool(os.cpu_count()) as q: X=q.map(cuire,N,chunksize=1)
+else: X=[cuire(i) for i in N] # Windows
+GESTES,C=X[:len(TOUS)],X[len(TOUS):]
 greffer(D+'chevalier_neant.glb',GESTES,('touche','etourdi-loop')); ecrire(D+'chevalier_neant_cinematique.glb',C)
 for g in GESTES+C: print(g.nom,round(g.duree,3),end=' ; ')

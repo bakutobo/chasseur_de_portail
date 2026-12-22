@@ -20,6 +20,10 @@ puis laisser Godot réimporter.
   dans `moteurb.py`) : `cD` et `cG` ne sont plus qu'une préférence. La main et
   la lame restent là où la pose les met. Si `verifier_les_bras.py` signale un
   geste, c'est la main ou la direction de la lame qu'il faut changer.
+- **Comment il tient son épée** (choix de Patron, 2026-12-22) : posée sur
+  l'épaule debout et en marche (`REPOS`, `allure_0` à `allure_3`), lame basse
+  devant lui en course (`allure_4` et `allure_5`). Ne plus la faire pointer
+  derrière lui, bras pendant : l'avant-bras se retourne à fond et le poignet casse.
 - `touche` et `etourdi` restent ceux du modèle : `livrer.py` les garde.
 - **Les horaires des coups sont dans le jeu** (`chevalier_neant.gd` : `TOUCHE_…`,
   `COMBO_…`). Si on déplace le moment où la lame passe, on change les deux.

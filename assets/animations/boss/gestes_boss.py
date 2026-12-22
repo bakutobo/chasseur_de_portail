@@ -9,8 +9,8 @@ def av(p,z,**k): # deplace toute la pose (pieds et bassin) de z vers l'avant
     for a in('mD','mG'):
         if a not in k and q[a][0]=='w': v=q[a][1]; q[a]=('w',(v[0],v[1],v[2]+z))
     return q
-REPOS=P(b=(-.03,.80,-.02),hr=(6,-22,0),do=(16,6,2),mD=('w',(-.44,.80,-.20)),la=('w',(-.30,-.37,-.88)))
-SOUFFLE=P(REPOS,b=(-.03,.785,-.01),hr=(7,-22,0),do=(20,7,2),mD=('w',(-.445,.775,-.18)),la=('w',(-.33,-.35,-.88)),vG=(0,0,3),vD=(0,0,3))
+REPOS=P(b=(-.03,.80,-.02),hr=(6,-22,0),do=(16,6,2),mD=('c',(-.26,.08,.27)),la=('w',(-.05,.78,-.62)),cD=('c',(-.6,-.8,.1))) # l'epee posee sur l'epaule, le poignet droit
+SOUFFLE=P(REPOS,b=(-.03,.785,-.01),hr=(7,-22,0),do=(20,7,2),la=('w',(-.05,.77,-.63)),vG=(0,0,3),vD=(0,0,3))
 def repos(): return geste('repos-loop',[(0,REPOS),(1.7,SOUFFLE),(3.2,REPOS)])
 # --- balayage : tout le corps se vrille a droite, puis la lame passe devant de droite a gauche
 COTE=P(REPOS,b=(-.10,.71,-.13),hr=(10,-46,0),do=(20,-32,6),mD=('c',(-.30,-.08,.18)),la=('w',(-.45,.14,-.9)),pr=1,cD=('c',(-.8,-.1,-.6)),cG=('c',(.3,-.7,.6)),dG=.9)
@@ -155,7 +155,7 @@ PC=dict(pG=(.20,.104,-.01),pD=(-.21,.104,-.07),fG=(0,14,0),fD=(0,-18,0),gG=(.10,
 AS=P(REPOS,b=(.0,.72,-.45),hr=(-2,0,0),do=(12,-2,0),te=(14,0,2),mD=('w',(-.27,.66,-.10)),la=('w',(-.20,-.36,.90)),mG=('w',(.24,.63,-.10)),cD=('c',(-1,-.3,-.2)),cG=('c',(1,-.3,-.2)),dG=.85,pa=('c',(-.3,-1,.1)),**PC)
 AS2=P(AS,do=(9,-2,0),te=(11,0,2),vG=(0,0,4),vD=(0,0,4))
 def assis(): return geste('assis-loop',[(0,AS),(1.4,AS2),(3.2,AS)])
-DB=P(AS,b=(.0,.885,-.07),hr=(0,-8,0),do=(-2,4,0),te=(0,2,0),rg=.8,mD=('w',(-.40,.92,-.02)),la=('w',(-.34,-.50,.80)),mG=('w',(.36,.88,.0)),dG=.5,pa=('c',(-1,0,-.3)),cD=('c',(-.7,-.2,-.8)),cG=('c',(.7,-.2,-.8)))
+DB=P(AS,b=(.0,.885,-.07),hr=(0,-8,0),do=(-2,4,0),te=(0,2,0),rg=.8,mD=('w',(-.42,.88,.0)),la=('w',(-.44,-.24,.87)),mG=('w',(.36,.88,.0)),dG=.5,pa=('c',(-1,0,-.3)),cD=('c',(-.7,-.2,-.8)),cG=('c',(.7,-.2,-.8)))
 DB2=P(DB,b=(.0,.878,-.07),do=(1,4,0),vG=(0,0,4),vD=(0,0,4))
 def debout(): return geste('debout-loop',[(0,DB),(1.5,DB2),(3.4,DB)])
 LV1=P(AS,b=(.0,.70,-.37),hr=(16,0,0),do=(34,0,0),te=(-4,0,0),rg=.7,mD=('w',(-.29,.62,.02)),la=('w',(-.28,-.33,.90)),mG=('w',(.26,.60,.02)))
@@ -183,28 +183,29 @@ def marche(nom,v,T,pose,appui=.62,lever=.12,bob=.018,creux=.10,roulis=2.5,vrille
         r=pose['hr']; pl['hr'].append((t,(r[0]+1.2*np.cos(2*w),r[1]-vrille*np.cos(w),r[2]+roulis*np.cos(w-m*p2))))
         d=pose['do']; pl['do'].append((t,(d[0]+1.8*np.cos(2*w-.9),d[1]+vrille*1.7*np.cos(w-.25),d[2]-roulis*1.3*np.cos(w-m*p2))))
         for k_,s_ in(('mG',-1),('mD',.3)):
-            e,q0=pose[k_]; q=np.cos(w-.35)*s_*bras; pl[k_].append((t,(e,(q0[0]-abs(q)*.15*np.sign(q0[0]),q0[1]+.35*max(0,q)+.10*max(0,-q),q0[2]+q))))
+            e,q0=pose[k_]; q=np.cos(w-.35)*s_*bras*(.25 if k_=='mD' and q0[1]>-.2 else 1); pl[k_].append((t,(e,(q0[0]-abs(q)*.15*np.sign(q0[0]),q0[1]+.35*max(0,q)+.10*max(0,-q),q0[2]+q))))
         l=n(pose['la'][1]); pl['la'].append((t,('w',tuple(l+np.array([.03*np.cos(w-.8),.014*np.cos(2*w-1.2),0])))))
     return geste(nom,[(0,pose),(T,pose)],plus=pl)
 def marche_lente():
     m=P(DB,b=(.0,.845,-.02),hr=(4,-3,0),do=(4,2,0),mD=('c',(-.38,-.42,.10)),mG=('c',(.38,-.44,.08)))
     return marche('marche_lente-loop',1.18,1.2,m)
-# --- ses allures de combat : pas lourd, puis course penchee en avant, la lame qui traine derriere lui
+# --- ses allures de combat : pas lourd, l'epee sur l'epaule, puis course penchee en avant, la lame basse devant lui (choix de Patron)
 VITESSES=(.85,1.2,1.6,2.05,2.6,3.3)
 def allure(i,brut=False):
     v=VITESSES[i]; u=np.clip((v-.85)/.75,0,1); c=np.clip((v-2.05)/1.25,0,1)
-    if i<3: # il marche droit, sans se presser, en roulant des epaules ; la pointe de sa lame racle le sol derriere lui
-        m=P(REPOS,b=(-.01,.848-.012*u,.01+.02*u),hr=(3+4*u,-6,0),do=(6+5*u,2,0),te=(8,0,0),mD=('c',(-.41,-.395,.08)),la=('w',(-.50,-.465,-.73)),mG=('c',(.42,-.42,.06)),cG=('c',(.8,-.2,-.8)),oG=0,oD=0,dG=.5)
-        return marche(f'allure_{i}-loop',v,1.34-.26*u,m,appui=.61-.04*u,lever=.10+.05*u,bob=.024+.006*u,roulis=4.5,vrille=10+3*u,ecart=.12,bras=.13+.06*u,talon=20,pousse=32+4*u,replie=14+8*u,balance=.04)
-    # il court en longues foulees, le buste jete en avant, la lame tendue loin derriere
-    m=P(REPOS,b=(-.01,.835-.02*c,.06+.03*c),hr=(15+7*c,-4,0),do=(22+8*c,2,0),te=(-6,0,0),mD=('c',(-.45,-.31,.08)),cD=('c',(-.7,-.1,-1)),la=('w',(-.52,-.16+.10*c,-.84)),mG=('c',(.40,-.24,.10)),cG=('c',(.8,-.2,-1)),oG=0,oD=0,dG=.45)
+    vite=np.clip((v-1.6)/.45,0,1) # 3,7 m/s dans le jeu : encore une marche, a grands pas
+    if i<4: # il marche droit, sans se presser, en roulant des epaules, l'epee posee sur l'epaule
+        m=P(REPOS,b=(-.01,.848-.012*u-.022*vite,.01+.02*u+.01*vite),hr=(3+4*u+2*vite,-6,0),do=(6+5*u+3*vite,2,0),te=(8,0,0),mD=('c',(-.30,.08,.24)),la=('w',(-.06,.74,-.67)),mG=('c',(.42,-.42,.06)),cG=('c',(.8,-.2,-.8)),oG=0,oD=0,dG=.5)
+        return marche(f'allure_{i}-loop',v,1.34-.26*u-.12*vite,m,appui=.61-.04*u-.035*vite,lever=.10+.05*u,bob=.024+.006*u,roulis=4.5,vrille=10+3*u,ecart=.12,bras=.13+.06*u,talon=20,pousse=32+4*u,replie=14+8*u,balance=.04)
+    # il court en longues foulees, le buste jete en avant, le bras pend et la lame pointe vers le sol devant lui
+    m=P(REPOS,b=(-.01,.835-.02*c,.06+.03*c),hr=(15+7*c,-4,0),do=(22+8*c,2,0),te=(-6,0,0),mD=('c',(-.42,-.36,.12)),cD=('c',(-.6,-.2,-1)),la=('w',(-.45,-.22-.02*c,.86)),mG=('c',(.40,-.24,.10)),cG=('c',(.8,-.2,-1)),oG=0,oD=0,dG=.45)
     if brut: return m
     return marche(f'allure_{i}-loop',v,.94-.12*c,m,appui=.38-.07*c,lever=.22+.10*c,bob=.042+.012*c,creux=.19-.02*c,roulis=4.5,vrille=14+3*c,ecart=.09,bras=.27+.06*c,talon=10,pousse=44+8*c,replie=46+20*c,balance=.02,av_=.05,traine=.08+.10*c)
 for _i in range(6): globals()[f'allure_{_i}']=(lambda i=_i:allure(i))
 # --- l'apparition : il sort du portail, courbe, et se redresse en deux pas (1,3 pas/s, 2,6 m/s dans le jeu)
 def apparition():
     v=2.6/1.8; T=1.2; G=allure(1); X=[]; dd=lambda t:v*t
-    a0=P(REPOS,b=(-.02,.66,.0),hr=(20,-10,0),do=(40,0,0),te=(16,0,0),rg=.3,mD=('w',(-.44,.72,-.16)),la=('w',(-.44,.10,-.89))); a1=P(REPOS,b=(-.02,.77,.02),hr=(10,-14,0),do=(20,4,0),rg=.7,mD=('w',(-.43,.80,-.18)),la=('w',(-.39,-.14,-.91)))
+    a0=P(REPOS,b=(-.02,.66,.0),hr=(20,-10,0),do=(40,0,0),te=(16,0,0),rg=.3,la=('w',(-.10,.87,-.50))); a1=P(REPOS,b=(-.02,.77,.02),hr=(10,-14,0),do=(20,4,0),rg=.7,la=('w',(-.06,.80,-.60)))
     D=[(float(t),(0,0,dd(t))) for t in np.linspace(0,T,25)]; e=dd(T); f=lambda p,t:av(p,dd(t))
     A=[(0,a0),(.35,f(a0,.35)),(.80,f(a1,.80)),(1.2,f(REPOS,T))]
     F=dict(D=D,b=[(float(t),(-.02+.03*np.cos(5*t),.66+.14*(t/T)**1.3,dd(t)-.02*min(1,t))) for t in np.linspace(0,T,13)],
