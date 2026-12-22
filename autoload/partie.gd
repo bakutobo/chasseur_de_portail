@@ -282,12 +282,18 @@ func acheter_une_potion() -> bool:
 	return true
 
 
+## Vrai si le héros a une potion et en a besoin.
+func peut_boire_une_potion() -> bool:
+	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
+	return potions > 0 and heros != null and not heros.est_mort \
+			and heros.points_de_vie < heros.points_de_vie_max
+
+
 ## Boit une potion : le héros récupère 40 % de ses PV max. Répond vrai si c'est fait.
 func boire_une_potion() -> bool:
-	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
-	if potions <= 0 or heros == null or heros.est_mort \
-			or heros.points_de_vie >= heros.points_de_vie_max:
+	if not peut_boire_une_potion():
 		return false
+	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
 	potions -= 1
 	heros.soigner(roundi(heros.points_de_vie_max * SOIN_POTION))
 	Evenements.potions_changees.emit(potions, POTIONS_MAX)

@@ -111,6 +111,11 @@ const FONDU_RUGISSEMENT: float = 0.35
 ## L'éclat sur son épée est plus gros que sur une créature (l'épée est plus grande).
 const TAILLE_DE_L_ECLAT: float = 1.6
 const SECOUSSE_COUP: float = 0.3
+## Quand sa lame blesse le héros, les deux se figent un instant (voir
+## `GelDeCoup`) : on sent le poids du coup.
+const ARRET_IMAGE_COUP: float = 0.09
+## Il commence à se relever un peu avant la fin de sa mise à genoux.
+const DUREE_POUR_SE_RELEVER: float = 0.6
 const ANNEAU_DEBUT: float = 0.0
 # Un boss est grand : quand la caméra se retrouve collée à lui (il vient de se
 # téléporter dans le dos du héros), il devient presque transparent pour qu'on
@@ -145,6 +150,12 @@ var _attaques_depuis_repos: int = 0
 var _duree_a_genoux: float = 0.0
 # La vitesse que l'attaque en cours lui donne (un pas en avant, une charge).
 var _elan: Vector3 = Vector3.ZERO
+# Le pas en avant d'un coup (voir `_faire_un_pas`).
+var _pas_longueur: float = 0.0
+var _pas_debut: float = 0.0
+var _pas_fin: float = 0.0
+var _pas_temps: float = 0.0
+var _se_releve: bool = false
 var _est_en_annonce: bool = false
 var _zones: Array[ZoneDanger] = []
 var _fondu_modele: Tween = null
@@ -268,7 +279,7 @@ func _agir(delta: float) -> void:
 	_temps_sans_coup += delta
 	if _temps_sans_coup >= DELAI_AVANT_RETOUR_DE_LA_JAUGE:
 		_jauge_d_equilibre = maxf(0.0, _jauge_d_equilibre - RETOUR_DE_LA_JAUGE * delta)
-	vitesse_voulue = _elan
+	vitesse_voulue = _elan + _vitesse_du_pas(delta)
 
 	match moment:
 		Moment.MARCHE:
@@ -277,6 +288,10 @@ func _agir(delta: float) -> void:
 			if _temps_moment >= DUREE_RUGISSEMENT:
 				_reprendre_la_marche()
 		Moment.A_GENOUX:
+			if not _se_releve and _temps_moment >= _duree_a_genoux - DUREE_POUR_SE_RELEVER \
+					and _animation.has_animation(&"genoux_lever"):
+				_se_releve = true
+				_rejouer(&"genoux_lever")
 			if _temps_moment >= _duree_a_genoux:
 				_reprendre_la_marche()
 
@@ -381,7 +396,12 @@ func _traiter_les_demandes() -> void:
 		_attaques_depuis_repos = 0
 		_interrompre()
 		_changer_moment(Moment.A_GENOUX)
-		_jouer(&"genoux")
+		_se_releve = false
+		if _animation.has_animation(&"genoux_chute"):
+			_rejouer(&"genoux_chute")
+			_animation.queue(&"genoux")
+		else:
+			_jouer(&"genoux")
 
 
 # Coupe l'action en cours et range tout ce qu'elle avait sorti.
@@ -389,6 +409,7 @@ func _interrompre() -> void:
 	_numero_action += 1
 	_chrono = 0.0
 	_elan = Vector3.ZERO
+	_pas_longueur = 0.0
 	_est_en_annonce = false
 	_alerte.visible = false
 	if _fondu_modele != null:
@@ -446,6 +467,30 @@ func _attendre(duree: float) -> bool:
 	_chrono = maxf(duree, 0.0001)
 	await chrono_fini
 	return numero == _numero_action
+
+
+## Un pas en avant pendant un geste : il avance de `longueur` mètres entre les
+## instants `debut` et `fin` (en secondes, comptées à partir de maintenant),
+## en partant et en s'arrêtant en douceur. C'est la même courbe que dans le
+## geste : ses pieds ne glissent pas sur le sol.
+func _faire_un_pas(longueur: float, debut: float, fin: float) -> void:
+	_pas_longueur = longueur
+	_pas_debut = debut
+	_pas_fin = fin
+	_pas_temps = 0.0
+
+
+# La vitesse que le pas en cours lui donne pendant cette image.
+func _vitesse_du_pas(delta: float) -> Vector3:
+	if _pas_longueur == 0.0 or delta <= 0.0:
+		return Vector3.ZERO
+	var avant: float = smoothstep(_pas_debut, _pas_fin, _pas_temps)
+	_pas_temps += delta
+	var apres: float = smoothstep(_pas_debut, _pas_fin, _pas_temps)
+	var avance: float = _pas_longueur * (apres - avant)
+	if _pas_temps >= _pas_fin:
+		_pas_longueur = 0.0
+	return direction_regard() * avance / delta
 
 
 ## Attend une seule image (pour une attaque qui fait quelque chose à chaque image).
@@ -524,7 +569,11 @@ func _donner_coup(cibles: Array[Node3D], multiplicateur: float, est_imparable: b
 		coup.force_recul = recul_du_coup
 		coup.est_imparable = est_imparable
 		coup.attaquant = self
+		var vie_avant: Variant = touche.get("points_de_vie")
 		touche.recevoir_coup(coup)
+		# Le coup a vraiment blessé (ni paré, ni esquivé) : arrêt sur image.
+		if vie_avant is int and touche.get("points_de_vie") < vie_avant:
+			GelDeCoup.figer([self, touche], ARRET_IMAGE_COUP)
 
 
 ## Joue une animation depuis son début, même si elle joue déjà.

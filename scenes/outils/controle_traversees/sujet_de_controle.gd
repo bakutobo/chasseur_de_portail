@@ -89,7 +89,7 @@ static func depuis_le_heros(parent: Node, tous_les_gestes: bool) -> SujetDeContr
 	var modele: Node3D = sujet.racine.get_node(^"Modele/Visuel/HerosGlb")
 	sujet.squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
 
-	# Comme `animation_heros.gd` : un os « Root », et les deux packs de gestes.
+	# Comme `animation_heros.gd` : un os « Root », et les packs de gestes.
 	if sujet.squelette.find_bone(&"Root") < 0:
 		var racine_os: int = sujet.squelette.add_bone(&"Root")
 		sujet.squelette.set_bone_parent(sujet.squelette.find_bone(&"Hips"), racine_os)
@@ -97,7 +97,8 @@ static func depuis_le_heros(parent: Node, tous_les_gestes: bool) -> SujetDeContr
 	modele.add_child(sujet.joueur)
 	sujet.joueur.root_motion_track = AnimationHeros.PISTE_RACINE
 	for pack: Array in [[AnimationHeros.PACK_1, AnimationHeros.NOM_PACK_1],
-			[AnimationHeros.PACK_2, AnimationHeros.NOM_PACK_2]]:
+			[AnimationHeros.PACK_2, AnimationHeros.NOM_PACK_2],
+			[AnimationHeros.PACK_CHEVALIER, AnimationHeros.NOM_PACK_CHEVALIER]]:
 		var scene_du_pack: Node = (pack[0] as PackedScene).instantiate()
 		var joueur_du_pack: AnimationPlayer = scene_du_pack.find_children("*", "AnimationPlayer", true, false)[0]
 		sujet.joueur.add_animation_library(pack[1], joueur_du_pack.get_animation_library(&""))
@@ -253,7 +254,8 @@ static func _gestes_du_heros(lecteur: AnimationPlayer, tous_les_gestes: bool) ->
 		return liste
 	# Se déplacer et réagir (voir `animation_heros.gd`).
 	for geste: StringName in AnimationHeros.EN_BOUCLE + AnimationHeros.GESTES_BRAS_ARME + [
-			&"Roll", &"Hit_Head", &"Hit_Chest", &"ual2/Hit_Knockback_RM",
+			AnimationHeros.ROULADE, AnimationHeros.PAS_GAUCHE, AnimationHeros.PAS_DROITE,
+			AnimationHeros.PAS_ARRIERE, &"Hit_Head", &"Hit_Chest", &"ual2/Hit_Knockback_RM",
 			&"ual2/LayToIdle", &"Spell_Simple_Shoot", &"ual2/Consume", &"Death01"]:
 		if not liste.has(geste):
 			liste.append(geste)

@@ -211,6 +211,10 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
 | `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois. Elle repart de la correction de l'image d'avant : le poignet ne claque pas |
+| `scripts/animation/tissu_souple.gd` | Donne sa physique à ce qui pend (cape, tabard, barbe, corde...) : chaque os retombe, se balance et reste hors du corps |
+| `scripts/animation/pendants.gd` | Regarde ce qui pend sur une créature ou un habitant (os « Barbe », « Corde », « Lanterne ») et y met un `TissuSouple` |
+| `scripts/animation/tenir_objet.gd` | Referme la main d'un habitant sur ce qu'il porte (marteau, panier, fourche...), quel que soit le geste qu'il joue |
+| `scripts/animation/corps_inerte.gd` | La chute d'une créature morte, avec la physique. `GardeLaTaille` lui garde sa taille : sans elle, un colosse agrandi rétrécissait en tombant |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
@@ -451,7 +455,7 @@ Tout ce qui bouge est sous le nœud `VieDeLaVille` de `ville_accueil.tscn` :
 | `vie_de_la_ville.gd` | Habille le décor, allume la fumée d'une cheminée sur deux et de la forge, pose les chevaux (`ROBES_DES_STALLES`, `BALZANES_DES_STALLES`, `LISTES_DES_STALLES`) et les poules, plante les arbres aux marqueurs `Arbre_xx` (la forêt `ArbreLointain_xx` en un seul `MultiMesh`), fait tomber leurs feuilles, sonne la cloche lointaine. `calmer_tout()` arrête la vie quand la tempête se lève. |
 | `matieres_ville.gd` | Remplace chaque couleur unie de Blender par une matière texturée (tableau `TEXTURES` : début du nom de la matière → texture et taille en mètres). Projection triplanaire, sans UV. Coupe les ombres des petites pièces et les cache au-delà de 48 m. |
 | `fontaine_vivante.gd` + `eau.gdshader` | Nœud `Fontaine` : l'eau qui bouge et reflète, des ronds là où l'eau tombe, le bouillon, le rideau de la vasque, les quatre jets, les éclaboussures, le bruit de l'eau. Les mesures en haut du script sont celles de `fontaine()` dans Blender. |
-| `habitant.gd` | Un habitant (modèles de `assets/modeles/villageois/`, faits par `scripts_blender/villageois.py` sur le squelette des packs Quaternius). Trois façons de vivre : `PROMENADE` (suit un chemin), `SUR_PLACE` (marchand), `FORGE` (frappe l'enclume, voir `geste_du_marteau.gd`). Pas de corps solide : il ne gêne pas le héros et ne prend pas les coups ; il s'arrête quand le héros est devant lui. |
+| `habitant.gd` | Un habitant (modèles de `assets/modeles/villageois/`, sur le squelette des packs Quaternius ; ce qu'il porte est dans la maille « Objet », cachée pour le forgeron qui frappe avec son propre marteau). Trois façons de vivre : `PROMENADE` (suit un chemin), `SUR_PLACE` (marchand), `FORGE` (frappe l'enclume, voir `geste_du_marteau.gd`). Pas de corps solide : il ne gêne pas le héros et ne prend pas les coups ; il s'arrête quand le héros est devant lui. |
 | `geste_du_marteau.gd` | Le geste du forgeron, calculé sur les os (aucun geste des packs ne frappe une enclume) : un angle de manche mène tout (lever au-dessus de l'épaule, abattre de plus en plus vite, choc, rebond), deux `TwoBoneIK3D` placent les mains, `TenueDuMarteau` tourne la main droite et ferme les doigts. Le signal `marteau_touche` part à l'image où la tête touche la pièce rouge : étincelles et son. Le forgeron se place lui-même devant l'enclume (`place_devant`). Entre deux séries, le marteau repose sur l'enclume. |
 | `cheval.gd`, `poule.gd`, `pigeons.gd`, `oiseaux_du_ciel.gd` | Les animaux (`assets/modeles/animaux/`, faits par `scripts_blender/animaux.py`), animés par script : on tourne leurs morceaux (`Encolure`, `Tete`, `Queue`, `AileGauche`...). Ils regardent leur +Z (comme dans Blender, l'avant est -Y). Les poules et les pigeons au sol suivent la carte des chemins des habitants (`chemin_d_animal.gd`) ; en vol, les pigeons passent par un passage libre et ne s'éloignent qu'au-dessus des toits (`HAUTEUR_DES_TOITS`). Les pigeons s'envolent quand le héros approche et reviennent quand il est loin ; leurs ailes ont deux morceaux, le bras (`AileGauche`) et la main (`AileGauche/MainGauche`) : la main se replie vers l'arrière quand l'aile remonte et traîne derrière le bras. |
 | `robe_cheval.gdshader`, `crins.gdshader` | La robe des chevaux, peinte par le calcul d'après la position dans chaque morceau (pas d'UV) : bai, alezan, gris pommelé ou noir (`Cheval.ROBES`), dessous et bas des jambes plus sombres, balzanes et liste propres à chaque cheval, bout du nez en fondu. Les crins (crinière, toupet, queue) sont des dizaines de cartes fines à trous (`crins.png`), teintes par cheval. |
@@ -681,8 +685,8 @@ galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
 - **Le Porte-lanterne** (`scenes/ennemis/porte_lanterne/`) : il écoute le signal
   `blesse` des créatures de son cercle (5,5 m) et leur rend la moitié des PV
   perdus avant qu'on regarde si elles sont mortes. `ennemi.gd` n'en sait rien.
-- **Leurs modèles** : `assets/modeles/scripts_blender/mineurs.py`, sur le squelette
-  des autres créatures (`creatures.py`).
+- **Leurs modèles** : refaits en décembre 2026 comme ceux des autres créatures, sur
+  le même squelette. Ne pas relancer `mineurs.py` : il remettrait les anciens.
 - **Les outils** : `scenes/outils/controle_mine/` contient `controle_mine` (un héros
   piloté fait les quatre combats), `controle_ennemis_mine` (les règles des deux
   créatures) et `mesure_mine` (images par seconde, comparées au château).

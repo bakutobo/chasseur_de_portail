@@ -1,14 +1,14 @@
 extends RefCounted
 class_name GestesDeLaCinematique
 ## GestesDeLaCinematique : les gestes du Chevalier du Néant pour son entrée,
-## animés à la main dans Blender (`assets/modeles/scripts_blender/cinematique_boss.py`).
+## posés à la main par script (`assets/animations/boss/`, voir son LISEZMOI).
 ##
 ## Ils sont dans un fichier à part, `chevalier_neant_cinematique.glb` (le
 ## squelette du boss et ses gestes, sans le modèle) : le boss garde tous ses
 ## gestes de combat, on lui AJOUTE ceux de la cinématique, rangés sous le nom
 ## « cinematique » :
-##     cinematique/assis          assis au bord du trône, mains sur le pommeau
-##     cinematique/se_lever       il se lève, puis arrache son épée du sol
+##     cinematique/assis          assis, les poings sur les genoux, l'épée dans le droit
+##     cinematique/se_lever       il pousse sur ses genoux et se dresse, bien droit
 ##     cinematique/debout         debout, droit, l'épée basse à sa droite
 ##     cinematique/marche_lente   il marche, l'épée tenue comme dans « debout »
 

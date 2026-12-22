@@ -42,6 +42,8 @@ static var _en_cours: int = 0
 ## Faux pour revenir aux morts d'avant (outil `film_morts --sans`).
 static var permis: bool = true
 
+## La retouche qui passe juste après la physique (voir `GardeLaTaille`).
+var taille: GardeLaTaille = null
 var _haut_du_corps: Array[PhysicalBone3D] = []
 var _bassin: PhysicalBone3D
 var _lache: bool = false
@@ -102,7 +104,14 @@ func lacher(squelette: Skeleton3D, direction: Vector3, force: float) -> bool:
 		return false
 	_lache = true
 	_en_cours += 1
+	_agrandir(squelette.global_basis.get_scale().x)
 	squelette.add_child(self)
+	taille = GardeLaTaille.new()
+	for os: Node in get_children():
+		if os is PhysicalBone3D:
+			taille.os_physiques.append(squelette.find_bone(os.get("bone_name")))
+	taille.os_physiques.sort()
+	squelette.add_child(taille)
 	influence = 0.0
 	active = true
 	physical_bones_start_simulation()
@@ -115,6 +124,21 @@ func lacher(squelette: Skeleton3D, direction: Vector3, force: float) -> bool:
 	return true
 
 
+## Un corps physique ne suit pas l'agrandissement de la créature : c'est à nous
+## de lui donner la bonne taille, sinon les jambes d'un colosse, plus longues
+## que leurs capsules, s'enfoncent dans le sol.
+func _agrandir(echelle: float) -> void:
+	if is_equal_approx(echelle, 1.0):
+		return
+	for os: Node in get_children():
+		for forme: Node in os.get_children():
+			if forme is CollisionShape3D:
+				var saucisse: CapsuleShape3D = forme.shape
+				saucisse.height *= echelle
+				saucisse.radius *= echelle
+				forme.position *= echelle
+
+
 ## Où est le corps (le bassin), dans le monde.
 func centre() -> Vector3:
 	return _bassin.global_position if _bassin != null else global_position
@@ -124,3 +148,44 @@ func _exit_tree() -> void:
 	if _lache:
 		_lache = false
 		_en_cours -= 1
+
+
+## Un corps physique n'a pas de taille : posé sur un colosse agrandi 1,6 fois,
+## il le ramenait à la taille 1, morceau par morceau (le corps rétrécissait en
+## tombant, et la tête se détachait). Cette retouche passe juste après la
+## physique : chaque os physique garde sa place et reprend sa taille, et les
+## autres (épaules, mains, pieds...) suivent leur parent comme d'habitude.
+class GardeLaTaille extends SkeletonModifier3D:
+	## Les os qui ont un corps physique, les parents avant leurs enfants.
+	var os_physiques: PackedInt32Array = []
+
+	func _init() -> void:
+		name = "GardeLaTaille"
+
+	func _process_modification() -> void:
+		var squelette: Skeleton3D = get_skeleton()
+		if squelette == null:
+			return
+		var poses: Array[Transform3D] = []
+		for os: int in os_physiques:
+			poses.append(squelette.get_bone_global_pose(os))
+		for i: int in os_physiques.size():
+			squelette.set_bone_global_pose(os_physiques[i], Transform3D(poses[i].basis.orthonormalized(), poses[i].origin))
+		_pencher_le_cou(squelette)
+
+	# Le cou n'a pas de corps physique : il gardait le geste de l'animation, et
+	# la tête s'en écartait. On le tourne vers la tête.
+	func _pencher_le_cou(squelette: Skeleton3D) -> void:
+		var tete: int = CorpsEnCapsules.trouver_os(squelette, "Head", "DEF-head")
+		var cou: int = squelette.get_bone_parent(tete) if tete >= 0 else -1
+		if cou < 0:
+			return
+		var pose_de_la_tete: Transform3D = squelette.get_bone_global_pose(tete)
+		var pose_du_cou: Transform3D = squelette.get_bone_global_pose(cou)
+		var maintenant: Vector3 = pose_du_cou.basis * squelette.get_bone_rest(tete).origin
+		var voulu: Vector3 = pose_de_la_tete.origin - pose_du_cou.origin
+		if maintenant.length() < 0.001 or voulu.length() < 0.001:
+			return
+		var tour := Quaternion(maintenant.normalized(), voulu.normalized())
+		squelette.set_bone_global_pose(cou, Transform3D(Basis(tour) * pose_du_cou.basis, pose_du_cou.origin))
+		squelette.set_bone_global_pose(tete, pose_de_la_tete)
