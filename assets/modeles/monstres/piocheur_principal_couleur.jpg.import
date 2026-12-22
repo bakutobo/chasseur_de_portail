@@ -3,16 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1h76irswi1vg"
-path="res://.godot/imported/piocheur_principal_couleur.jpg-c5402f1b20dd20d3bd1b472924a5e213.ctex"
+path.s3tc="res://.godot/imported/piocheur_principal_couleur.jpg-c5402f1b20dd20d3bd1b472924a5e213.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={}
 
 [deps]
 
 source_file="res://assets/modeles/monstres/piocheur_principal_couleur.jpg"
-dest_files=["res://.godot/imported/piocheur_principal_couleur.jpg-c5402f1b20dd20d3bd1b472924a5e213.ctex"]
+dest_files=["res://.godot/imported/piocheur_principal_couleur.jpg-c5402f1b20dd20d3bd1b472924a5e213.s3tc.ctex"]
 
 [params]
 

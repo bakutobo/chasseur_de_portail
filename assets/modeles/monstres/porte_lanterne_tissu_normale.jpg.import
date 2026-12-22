@@ -3,16 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3sl6ugwd7dfv"
-path="res://.godot/imported/porte_lanterne_tissu_normale.jpg-5f33344631b29a9cdd933e0f7bc60470.ctex"
+path.s3tc="res://.godot/imported/porte_lanterne_tissu_normale.jpg-5f33344631b29a9cdd933e0f7bc60470.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={}
 
 [deps]
 
 source_file="res://assets/modeles/monstres/porte_lanterne_tissu_normale.jpg"
-dest_files=["res://.godot/imported/porte_lanterne_tissu_normale.jpg-5f33344631b29a9cdd933e0f7bc60470.ctex"]
+dest_files=["res://.godot/imported/porte_lanterne_tissu_normale.jpg-5f33344631b29a9cdd933e0f7bc60470.s3tc.ctex"]
 
 [params]
 

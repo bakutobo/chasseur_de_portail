@@ -36,15 +36,25 @@ const DISTANCE_OU_IL_FRAPPE: float = 2.6
 const PAUSE_EN_PLUS: float = 2.2
 
 const COULEUR: Color = Color("9b4dff")
-const OS_DU_DOS: String = "DEF-spine.003"
-## La lanterne dans le repère du squelette, bras en croix (voir `mineurs.py`).
-const LANTERNE_BRAS_EN_CROIX: Vector3 = Vector3(0.0, 2.28, 0.34)
-const NOM_DU_CRISTAL: String = "Braise"
+## L'os de la lanterne, qui se balance au bout de la crosse (voir `pendants.gd`).
+const OS_DE_LA_LANTERNE: String = "Lanterne.1.2"
+## Le cœur de la lanterne dans le repère du squelette, bras en croix.
+const LANTERNE_BRAS_EN_CROIX: Vector3 = Vector3(-1.047, 1.46, 0.444)
 const FORCE_DE_LA_LUMIERE: float = 3.4
+## Les vitres du modèle sont opaques : elles cachent le cristal. Cette image est
+## la lueur du modèle, avec les vitres allumées en plus.
+const LUEUR_ALLUMEE: Texture2D = preload("res://scenes/ennemis/porte_lanterne/lanterne_allumee.png")
+const FORCE_DE_LA_LUEUR: float = 2.0
+## Où sont les vitres sur l'image du modèle : brisée, on les assombrit, sinon
+## elles restent blanches.
+const VITRES: Texture2D = preload("res://scenes/ennemis/porte_lanterne/vitres.png")
+const COULEUR_DES_VITRES_ETEINTES: Color = Color(0.09, 0.07, 0.11)
+const MAILLAGE_DE_LA_LANTERNE: String = "Equipement"
 
 ## Qui protège qui : créature -> son Porte-lanterne. Commun à tous.
 static var _protecteurs: Dictionary = {}
 static var _halo: ShaderMaterial = null
+static var _matiere_allumee: BaseMaterial3D = null
 
 # Les créatures que CE Porte-lanterne protège : créature -> ses PV connus.
 var _protegees: Dictionary = {}
@@ -59,6 +69,7 @@ var _lanterne_est_brisee: bool = false
 func _ready() -> void:
 	super()
 	_accrocher_la_lumiere()
+	_allumer_les_vitres()
 	_poser_le_cercle()
 	tree_exiting.connect(_ne_plus_proteger)
 
@@ -241,15 +252,22 @@ func _briser_la_lanterne() -> void:
 	var eteindre: Tween = create_tween()
 	eteindre.tween_property(_lumiere, "light_energy", 0.0, 0.18)
 	eteindre.tween_callback(_lumiere.hide)
-	# Le cristal (et ses yeux) s'éteignent.
-	var eteint := StandardMaterial3D.new()
-	eteint.albedo_color = Color(0.05, 0.03, 0.08)
-	eteint.roughness = 0.4
+	# La lanterne et ses yeux s'éteignent, pour cette créature seulement.
 	for maillage: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
 		for surface: int in maillage.mesh.get_surface_count():
-			var matiere: Material = maillage.mesh.surface_get_material(surface)
-			if matiere != null and matiere.resource_name == NOM_DU_CRISTAL:
-				maillage.set_surface_override_material(surface, eteint)
+			var matiere: BaseMaterial3D = maillage.get_active_material(surface) as BaseMaterial3D
+			if matiere != null and matiere.emission_enabled:
+				var eteinte: BaseMaterial3D = matiere.duplicate() as BaseMaterial3D
+				eteinte.emission_enabled = false
+				if maillage.name == MAILLAGE_DE_LA_LANTERNE:
+					var sombre := GradientTexture1D.new()
+					sombre.width = 1
+					sombre.gradient = Gradient.new()
+					sombre.gradient.colors = PackedColorArray([COULEUR_DES_VITRES_ETEINTES, COULEUR_DES_VITRES_ETEINTES])
+					eteinte.detail_enabled = true
+					eteinte.detail_mask = VITRES
+					eteinte.detail_albedo = sombre
+				maillage.set_surface_override_material(surface, eteinte)
 
 
 func _lancer_les_eclats(point: Vector3) -> void:
@@ -283,10 +301,10 @@ func _lancer_les_eclats(point: Vector3) -> void:
 
 
 func _accrocher_la_lumiere() -> void:
-	var os_: int = _squelette.find_bone(OS_DU_DOS)
+	var os_: int = _squelette.find_bone(OS_DE_LA_LANTERNE)
 	var attache := BoneAttachment3D.new()
 	_squelette.add_child(attache)
-	attache.bone_name = OS_DU_DOS
+	attache.bone_name = OS_DE_LA_LANTERNE
 	_lumiere = OmniLight3D.new()
 	_lumiere.light_color = COULEUR
 	_lumiere.light_energy = FORCE_DE_LA_LUMIERE
@@ -294,6 +312,19 @@ func _accrocher_la_lumiere() -> void:
 	_lumiere.light_volumetric_fog_energy = 2.0
 	attache.add_child(_lumiere)
 	_lumiere.position = _squelette.get_bone_global_rest(os_).affine_inverse() * LANTERNE_BRAS_EN_CROIX
+
+
+func _allumer_les_vitres() -> void:
+	for maillage: MeshInstance3D in _modele.find_children(MAILLAGE_DE_LA_LANTERNE, "MeshInstance3D", true, false):
+		for surface: int in maillage.mesh.get_surface_count():
+			var matiere: BaseMaterial3D = maillage.get_active_material(surface) as BaseMaterial3D
+			if matiere == null or not matiere.emission_enabled:
+				continue
+			if _matiere_allumee == null:
+				_matiere_allumee = matiere.duplicate() as BaseMaterial3D
+				_matiere_allumee.emission_texture = LUEUR_ALLUMEE
+				_matiere_allumee.emission_energy_multiplier = FORCE_DE_LA_LUEUR
+			maillage.set_surface_override_material(surface, _matiere_allumee)
 
 
 # Le cercle est projeté sur le sol (« Decal ») : il suit les pentes et les marches.

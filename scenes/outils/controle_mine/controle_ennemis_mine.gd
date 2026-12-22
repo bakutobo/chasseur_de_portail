@@ -55,6 +55,10 @@ func _piocheur_qui_rate() -> void:
 	print("[ennemis]        bec à %.2f m de haut, à %.2f m devant lui, %.2f m de côté" % [bec.y,
 			(bec - p.global_position).dot(p.direction_regard()), (bec - p.global_position).dot(p.global_basis.x)])
 	_verifier(bec.y < 0.15 and bec.y > -0.35, "le bec est bien dans le sol")
+	var vrai_bec: Vector3 = _bec_du_maillage(p)
+	print("[ennemis]        sur le modèle : bec à %.2f m de haut, à %.2f m de la place notée dans le code" % [
+			vrai_bec.y, vrai_bec.distance_to(bec)])
+	_verifier(vrai_bec.y < 0.02 and vrai_bec.distance_to(bec) < 0.12, "la pioche qu'on voit est bien dans le sol, là où le code le croit")
 	var place: Vector3 = p.global_position
 	var vie: int = 100
 	p.points_de_vie = vie
@@ -249,3 +253,27 @@ func _verifier(juste: bool, texte: String) -> void:
 	print("[ennemis] ", "OK     " if juste else "ÉCHEC  ", texte)
 	if not juste:
 		_echecs += 1
+
+
+# Le point le plus bas de la pioche qu'on voit : la place notée dans
+# `piocheur.gd` peut être restée celle d'un ancien modèle.
+func _bec_du_maillage(p: Piocheur) -> Vector3:
+	var squelette: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]
+	var main_: int = squelette.find_bone(Piocheur.OS_DE_LA_MAIN)
+	var pose: Transform3D = squelette.global_transform * squelette.get_bone_global_pose(main_)
+	var plus_bas := Vector3(0.0, INF, 0.0)
+	for maillage: MeshInstance3D in p.find_children("Equipement*", "MeshInstance3D", true, false):
+		for lien: int in maillage.skin.get_bind_count():
+			if maillage.skin.get_bind_name(lien) != Piocheur.OS_DE_LA_MAIN and maillage.skin.get_bind_bone(lien) != main_:
+				continue
+			var vers_le_monde: Transform3D = pose * maillage.skin.get_bind_pose(lien)
+			for surface: int in maillage.mesh.get_surface_count():
+				var donnees: Array = maillage.mesh.surface_get_arrays(surface)
+				var points: PackedVector3Array = donnees[Mesh.ARRAY_VERTEX]
+				var os_par_point: int = donnees[Mesh.ARRAY_BONES].size() / points.size()
+				for i: int in donnees[Mesh.ARRAY_BONES].size():
+					if donnees[Mesh.ARRAY_BONES][i] == lien and donnees[Mesh.ARRAY_WEIGHTS][i] > 0.95:
+						var point: Vector3 = vers_le_monde * points[i / os_par_point]
+						if point.y < plus_bas.y:
+							plus_bas = point
+	return plus_bas

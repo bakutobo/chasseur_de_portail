@@ -3,16 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lns0more5ugh"
-path="res://.godot/imported/piocheur_principal_lueur.jpg-894d031243a3ca96a2236fc1754f4131.ctex"
+path.s3tc="res://.godot/imported/piocheur_principal_lueur.jpg-894d031243a3ca96a2236fc1754f4131.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={}
 
 [deps]
 
 source_file="res://assets/modeles/monstres/piocheur_principal_lueur.jpg"
-dest_files=["res://.godot/imported/piocheur_principal_lueur.jpg-894d031243a3ca96a2236fc1754f4131.ctex"]
+dest_files=["res://.godot/imported/piocheur_principal_lueur.jpg-894d031243a3ca96a2236fc1754f4131.s3tc.ctex"]
 
 [params]
 

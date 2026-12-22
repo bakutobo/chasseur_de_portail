@@ -24,7 +24,7 @@ const DEMI_LARGEUR_DU_COUP: float = 0.4
 const MARGE_DEVANT_LE_BEC: float = 0.35
 ## Le geste tombe un peu de travers : son corps se met de biais pendant qu'il
 ## prévient, pour que le bec arrive droit devant lui.
-const BIAIS_DU_CORPS: float = -0.34
+const BIAIS_DU_CORPS: float = -0.74
 ## Il suit sa cible des yeux pendant cette part de l'avertissement, pas après.
 const PART_OU_IL_VISE: float = 0.45
 const VITESSE_DE_VISEE: float = 4.0
@@ -32,10 +32,10 @@ const VITESSE_DE_VISEE: float = 4.0
 ## en arrière de tant de secondes (la pioche ne sort pas).
 const SECOUSSES_PAR_SECONDE: float = 2.6
 const AMPLITUDE_D_UNE_SECOUSSE: float = 0.012
-## Le bec de la pioche dans le repère du squelette, bras en croix (voir
-## `piocheur_pioche` dans `mineurs.py`).
+## Le bec de la pioche dans le repère du squelette, bras en croix.
+## À remesurer si on change le modèle : la touche et la fissure en dépendent.
 const OS_DE_LA_MAIN: String = "DEF-hand.R"
-const BEC_BRAS_EN_CROIX: Vector3 = Vector3(-0.83, 1.945, 0.75)
+const BEC_BRAS_EN_CROIX: Vector3 = Vector3(-0.777, 1.691, 0.75)
 const SECOUSSE_DE_LA_CAMERA: float = 0.22
 const RAYON_DE_LA_FENTE: float = 0.75
 const COULEUR_POUSSIERE: Color = Color(0.42, 0.36, 0.3, 0.5)

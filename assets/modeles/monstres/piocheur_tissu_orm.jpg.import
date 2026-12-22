@@ -3,16 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brv6irq08cek"
-path="res://.godot/imported/piocheur_tissu_orm.jpg-e555dc62c06c9aa383dc0ff041d054c0.ctex"
+path.s3tc="res://.godot/imported/piocheur_tissu_orm.jpg-e555dc62c06c9aa383dc0ff041d054c0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={}
 
 [deps]
 
 source_file="res://assets/modeles/monstres/piocheur_tissu_orm.jpg"
-dest_files=["res://.godot/imported/piocheur_tissu_orm.jpg-e555dc62c06c9aa383dc0ff041d054c0.ctex"]
+dest_files=["res://.godot/imported/piocheur_tissu_orm.jpg-e555dc62c06c9aa383dc0ff041d054c0.s3tc.ctex"]
 
 [params]
 
