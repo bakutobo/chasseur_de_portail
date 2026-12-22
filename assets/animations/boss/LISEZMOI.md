@@ -8,6 +8,7 @@ besoin de Blender). Ce dossier n'est pas lu par Godot (`.gdignore`).
 | `gestes_boss.py` | les 29 gestes : les poses et leur moment. **C'est ici qu'on retouche un geste.** |
 | `poses.py` | comment une pose se décrit (bassin, dos, mains, lame, pieds) |
 | `moteurb.py` | le calcul : bras et jambes, main gauche sur le manche, lame hors du corps |
+| `verifier_les_bras.py` | mesure si les bras restent humains (torsion, poignet, épaule, coude) |
 | `livrer.py` | écrit les gestes dans `chevalier_neant.glb` et `chevalier_neant_cinematique.glb` |
 
 Pour refaire les fichiers du jeu, depuis ce dossier : `python3 livrer.py`,
@@ -15,6 +16,10 @@ puis laisser Godot réimporter.
 
 ## À savoir
 
+- Les coudes se placent tout seuls là où un homme les mettrait (`coudes_humains`
+  dans `moteurb.py`) : `cD` et `cG` ne sont plus qu'une préférence. La main et
+  la lame restent là où la pose les met. Si `verifier_les_bras.py` signale un
+  geste, c'est la main ou la direction de la lame qu'il faut changer.
 - `touche` et `etourdi` restent ceux du modèle : `livrer.py` les garde.
 - **Les horaires des coups sont dans le jeu** (`chevalier_neant.gd` : `TOUCHE_…`,
   `COMBO_…`). Si on déplace le moment où la lame passe, on change les deux.
