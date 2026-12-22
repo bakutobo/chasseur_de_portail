@@ -28,6 +28,10 @@ coups_pour_l_interrompre = 0
 rayon = 1.1
 vitesse_de_l_animation = 2.2
 geste_de_tenue = &"marche"
+gestes_propres = Dictionary[String, float]({
+"marche": 1.0,
+"recul": -0.55
+})
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)

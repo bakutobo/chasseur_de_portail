@@ -34,7 +34,10 @@ func _ready() -> void:
 			corps.free()
 			continue
 		add_child(corps)
-		DeplacementAnime.installer(joueurs[0], bras, tenue, true)
+		# Une créature qui a ses propres gestes n'a pas besoin d'allures rangées.
+		var propres: Dictionary = SujetDeControle._lire_un_reglage(scene, &"gestes_propres", {})
+		if propres.is_empty():
+			DeplacementAnime.installer(joueurs[0], bras, tenue, true)
 		CorpsEnCapsules.mesurer(corps.find_children("*", "Skeleton3D", true, false)[0])
 		print("allures rangées : ", dossier)
 		corps.queue_free()
