@@ -3,8 +3,8 @@ class_name EntreeDuBoss
 ## EntreeDuBoss : la cinématique de la salle du trône (environ 17 secondes).
 ##
 ## Le Chevalier du Néant est DÉJÀ là quand on entre : assis sur son trône,
-## dans l'ombre, la pointe de son épée plantée entre ses pieds, les mains sur
-## le pommeau (`installer_le_boss`, dès le chargement du château). Pas de
+## dans l'ombre, les poings sur les genoux, l'épée dans la main droite, la
+## pointe posée au sol (`installer_le_boss`, dès le chargement du château). Pas de
 ## portail : c'est le maître des lieux.
 ##
 ## Quand le héros passe la porte (`Chateau` appelle `lancer`), il s'arrête net,
@@ -15,9 +15,9 @@ class_name EntreeDuBoss
 ##   2. L'ALLÉE        la caméra glisse vers le trône ; les torches
 ##                     s'éteignent une à une, puis les braseros : le noir ;
 ##   3. LES YEUX       gros plan sur le heaume : ses yeux s'allument, violets ;
-##   4. IL SE LÈVE     lentement ; il arrache son épée du sol : une onde de
-##                     choc court sur les dalles et rallume les braseros en
-##                     violet ;
+##   4. IL SE LÈVE     il pousse sur ses genoux et se dresse, bien droit : une
+##                     onde de choc court sur les dalles et rallume les
+##                     braseros en violet ;
 ##   5. IL DESCEND     les marches de l'estrade, droit, sans se presser ;
 ##   6. LA PHRASE      gros plan, il parle, en japonais (sous-titre en
 ##                     français ; sa voix si le fichier existe) ;
@@ -27,8 +27,8 @@ class_name EntreeDuBoss
 ## Le déroulé est une RECETTE, dans `_jouer_la_recette()` : chaque ligne
 ## attend, puis fait quelque chose. Les plans de caméra sont dans PLANS.
 ## Les gestes du boss pour cette scène (assis, se lever, debout, marche lente)
-## sont animés à la main dans Blender (`scripts_blender/cinematique_boss.py`)
-## et ajoutés au boss par `GestesDeLaCinematique`.
+## sont écrits dans `assets/animations/boss/gestes_boss.py` et ajoutés au boss
+## par `GestesDeLaCinematique`.
 ##
 ## On peut passer la cinématique (Espace, ou Échap) dès la deuxième fois.
 ## La voix : `assets/sons/voix/boss_entree.mp3` (ou .ogg, .wav), jouée si le
@@ -60,21 +60,25 @@ const HAUTEUR_DU_SIEGE: float = 1.0
 const BASSIN_AU_DESSUS_DU_SIEGE: float = 0.3
 const BASSIN_DEVANT_LE_DOSSIER: float = 0.31
 ## Les yeux : par rapport à l'os de la tête, vers l'avant et vers le haut (m).
-const YEUX_DEVANT: float = 0.27
-const YEUX_AU_DESSUS: float = 0.1
+const YEUX_DEVANT: float = 0.23
+const YEUX_AU_DESSUS: float = 0.27
+## Tant qu'il dort, les fentes de son heaume et les veines de son armure sont
+## presque éteintes (part de leur lueur normale).
+const LUEUR_ENDORMIE: float = 0.04
+const DUREE_DU_REVEIL: float = 0.9
 ## Là où il s'arrête, au pied de l'estrade, et le temps qu'il met à y aller.
 const BOSS_EN_BAS: Vector3 = Vector3(0.0, 0.0, -173.5)
-const DUREE_SE_LEVER: float = 2.8
-const MOMENT_ARRACHE: float = 0.27       # dans `se_lever`, l'épée quitte le sol
-## Là où la pointe de son épée est plantée : devant le trône (vers la porte).
+const DUREE_SE_LEVER: float = 2.33      # la durée du geste (voir LISEZMOI de assets/animations/boss)
+const MOMENT_DEBOUT: float = 1.33        # dans `se_lever`, il est debout et droit
+## Là où part l'onde de choc : devant le trône (vers la porte).
 const POINTE_DEVANT_LE_TRONE: float = 3.82
-const DUREE_DESCENTE: float = 3.4
+const DUREE_DESCENTE: float = 4.2       # 2,1 m/s : la vitesse de `marche_lente`
 ## Les yeux qui s'allument.
 const FORCE_DES_YEUX: float = 3.0
 ## Une lumière froide tombe sur le trône : on devine sa silhouette dans l'ombre.
 const COULEUR_DU_TRONE: Color = Color(0.55, 0.65, 1.0)
 const FORCE_DU_TRONE: float = 7.0
-## L'onde de choc quand il arrache son épée du sol.
+## L'onde de choc quand il se dresse.
 const RAYON_ONDE: float = 30.0
 const DUREE_ONDE: float = 1.4
 const VITESSE_DU_RALLUMAGE: float = 0.035   # secondes par mètre depuis le boss
@@ -85,7 +89,7 @@ const LUMIERE_AMBIANTE_DANS_LE_NOIR: float = 0.22
 var PLANS: Dictionary = {
 	"portes": [Vector3(3.2, 1.5, -152.0), Vector3(2.5, 1.7, -150.6), Vector3(0, 3.4, -143.5), Vector3(0, 3.4, -143.5)],
 	"allee": [Vector3(0, 0.7, -147.5), Vector3(0, 2.0, -160.0), Vector3(0, 3.0, -183), Vector3(0, 3.3, -183)],
-	"yeux": [Vector3(1.1, 3.6, -179.0), Vector3(0.85, 3.7, -179.7), Vector3(0, 3.72, -183.15), Vector3(0, 3.76, -183.15)],
+	"yeux": [Vector3(0.8, 3.55, -180.3), Vector3(0.55, 3.65, -180.9), Vector3(0, 3.8, -182.9), Vector3(0, 3.85, -182.9)],
 	"lever": [Vector3(-3.2, 1.35, -177.0), Vector3(-2.6, 1.45, -178.2), null, null],
 	"descente": [Vector3(2.4, 0.7, -169.8), Vector3(2.0, 0.8, -170.6), null, null],
 	"phrase": [Vector3(2.2, 0.9, -167.5), Vector3(1.2, 1.0, -169.3), Vector3(-0.2, 2.8, -173.5), Vector3(-0.2, 2.9, -173.5)],
@@ -99,6 +103,8 @@ var _heros: Heros = null
 var _boss: Boss = null
 var _yeux: OmniLight3D = null
 var _lueur_des_yeux: MeshInstance3D = null
+# Ses matières qui luisent : { matière : force normale de sa lueur }.
+var _lueurs_de_l_armure: Dictionary[BaseMaterial3D, float] = {}
 var _camera: Camera3D = null
 var _cinematique: Cinematique = null
 var _recette: Tween = null
@@ -148,17 +154,20 @@ func installer_le_boss() -> void:
 	_boss.jouer_un_geste(GestesDeLaCinematique.ASSIS)
 	_boss.mort.connect(_on_boss_mort)
 	_boss.add_child(BruitsDuBoss.new())   # ses pas lourds, sa lame qui racle
-	# On attend que le geste « assis » soit posé, puis on cale son bassin sur
-	# le siège et on place ses yeux dans la fente du heaume.
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# On cale son bassin sur le siège. Le geste est posé d'un coup, sans le
+	# fondu habituel : sinon on mesurerait une pose à moitié debout, et il
+	# s'enfoncerait dans le dossier.
 	var squelette: Skeleton3D = _boss.find_children("*", "Skeleton3D", true, false)[0]
+	var lecteur: AnimationPlayer = _boss.find_children("*", "AnimationPlayer", true, false)[0]
+	lecteur.play(GestesDeLaCinematique.ASSIS, 0.0)
+	lecteur.advance(0.0)
 	var bassin: Vector3 = squelette.global_transform * squelette.get_bone_global_pose(
 			squelette.find_bone("DEF-hips")).origin
 	var voulu: Vector3 = trone.global_position + Vector3(0.0, HAUTEUR_DU_SIEGE + BASSIN_AU_DESSUS_DU_SIEGE,
 			BASSIN_DEVANT_LE_DOSSIER)
 	_boss.global_position += voulu - bassin
 	_fabriquer_les_yeux(squelette)
+	_endormir_son_armure(squelette)
 	_eclairer_le_trone(trone)
 
 
@@ -224,7 +233,7 @@ func _jouer_la_recette() -> void:
 	r.tween_interval(0.7)
 	r.tween_callback(_allumer_les_yeux)
 	r.tween_interval(1.3)
-	# 4. Il se lève et arrache son épée du sol.
+	# 4. Il se lève ; une fois droit, l'onde de choc part.
 	r.tween_callback(_filmer.bind("lever", DUREE_SE_LEVER + 0.4))
 	r.tween_callback(_se_lever)
 	r.tween_interval(DUREE_SE_LEVER + 0.4)
@@ -283,20 +292,23 @@ func _eteindre_les_feux() -> void:
 func _allumer_les_yeux() -> void:
 	Sons.jouer("feu_violet", _boss.global_position + Vector3.UP * 3.0)
 	Sons.jouer("grondement")
+	_lueur_des_yeux.visible = true
 	var anime: Tween = create_tween().set_parallel()
 	anime.tween_property(_yeux, "light_energy", FORCE_DES_YEUX, 0.35).set_trans(Tween.TRANS_EXPO)
 	anime.tween_property(_lueur_des_yeux, "transparency", 0.0, 0.35)
+	# Puis la lueur gagne les veines de toute l'armure.
+	anime.tween_method(_regler_la_lueur, LUEUR_ENDORMIE, 1.0, DUREE_DU_REVEIL).set_trans(Tween.TRANS_QUAD)
 
 
 func _se_lever() -> void:
 	# Ses pieds ne bougent pas : c'est le geste qui le fait avancer au-dessus d'eux.
 	_boss.jouer_un_geste(GestesDeLaCinematique.SE_LEVER, DUREE_SE_LEVER)
-	_plus_tard(MOMENT_ARRACHE, _arracher_l_epee)
+	_plus_tard(MOMENT_DEBOUT, _onde_de_choc)
 
 
-# L'épée quitte le sol : l'onde rallume les braseros en violet, du plus
-# proche au plus loin, et les cristaux du Néant s'embrasent.
-func _arracher_l_epee() -> void:
+# Il est debout : l'onde part du pied de l'estrade et rallume les braseros
+# en violet, du plus proche au plus loin ; les cristaux du Néant s'embrasent.
+func _onde_de_choc() -> void:
 	var sol: Vector3 = _repere("Trone").global_position + Vector3(0, 0, POINTE_DEVANT_LE_TRONE)
 	OndeAuSol.lancer(_chateau, sol, COULEUR_NEANT, RAYON_ONDE, DUREE_ONDE)
 	Sons.jouer("onde_neant")
@@ -382,6 +394,8 @@ func _passer() -> void:
 		feu.rallumer(COULEUR_NEANT, 0.2)
 	_yeux.light_energy = FORCE_DES_YEUX
 	_lueur_des_yeux.transparency = 0.0
+	_lueur_des_yeux.visible = true
+	_regler_la_lueur(1.0)
 	_boss.global_position = BOSS_EN_BAS
 	_boss.jouer_un_geste(GestesDeLaCinematique.DEBOUT)
 	var environnement: Environment = _environnement()
@@ -400,11 +414,11 @@ func _fabriquer_les_yeux(squelette: Skeleton3D) -> void:
 	var attache := BoneAttachment3D.new()
 	attache.bone_name = "DEF-head"
 	squelette.add_child(attache)
-	# La fente du heaume, dans le monde, puis dans le repère de l'os.
-	var tete: Transform3D = squelette.global_transform * squelette.get_bone_global_pose(
-			squelette.find_bone("DEF-head"))
-	var devant: Vector3 = _boss.global_transform.basis.z.normalized()   # il regarde vers +Z
-	var fente: Vector3 = tete.origin + devant * YEUX_DEVANT + Vector3.UP * YEUX_AU_DESSUS
+	# La fente du heaume, mesurée sur le modèle au repos (il regarde vers son
+	# +Z) : elle suit la tête, quelle que soit la pose.
+	var tete: Transform3D = squelette.get_bone_global_rest(squelette.find_bone("DEF-head"))
+	var taille: float = squelette.global_transform.basis.get_scale().x
+	var fente: Vector3 = tete.origin + Vector3(0.0, YEUX_AU_DESSUS, YEUX_DEVANT) / taille
 	var dans_l_os: Vector3 = tete.affine_inverse() * fente
 	_yeux = OmniLight3D.new()
 	_yeux.light_color = COULEUR_NEANT
@@ -425,10 +439,32 @@ func _fabriquer_les_yeux(squelette: Skeleton3D) -> void:
 	quad.material = matiere
 	_lueur_des_yeux.mesh = quad
 	_lueur_des_yeux.transparency = 1.0
+	_lueur_des_yeux.visible = false
 	_lueur_des_yeux.position = dans_l_os
 	_lueur_des_yeux.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	attache.add_child(_lueur_des_yeux)
 
+
+
+# Son armure luit par elle-même. On en prend une copie pour lui seul, presque
+# éteinte : elle se réveille avec ses yeux.
+func _endormir_son_armure(squelette: Skeleton3D) -> void:
+	for maillage: MeshInstance3D in squelette.find_children("*", "MeshInstance3D", true, false):
+		if maillage.mesh == null:
+			continue
+		for i: int in maillage.mesh.get_surface_count():
+			var matiere: BaseMaterial3D = maillage.get_active_material(i) as BaseMaterial3D
+			if matiere == null or not matiere.emission_enabled:
+				continue
+			var copie: BaseMaterial3D = matiere.duplicate()
+			maillage.set_surface_override_material(i, copie)
+			_lueurs_de_l_armure[copie] = matiere.emission_energy_multiplier
+	_regler_la_lueur(LUEUR_ENDORMIE)
+
+
+func _regler_la_lueur(part: float) -> void:
+	for matiere: BaseMaterial3D in _lueurs_de_l_armure:
+		matiere.emission_energy_multiplier = _lueurs_de_l_armure[matiere] * part
 
 
 # Un projecteur froid et faible, tombé de la rosace, dessine le trône dans le noir.

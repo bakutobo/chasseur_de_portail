@@ -48,6 +48,13 @@ const GESTES_SOURCES: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint"]
 const BIBLIOTHEQUE: StringName = &"deplacement"
 ## Les bibliothèques d'allures déjà fabriquées, une par sorte de créature.
 const DOSSIER_DES_ALLURES: String = "res://scripts/animation/allures"
+## Certaines créatures ont leurs propres allures, posées à la main dans leur
+## modèle : « allure_0 », « allure_1 »... Ici, la vitesse de chacune (en m/s, à
+## la taille du modèle : celle à laquelle ses pieds ne glissent pas). Le boss
+## avance penché, d'un pas lourd, sa lame qui traîne derrière lui.
+const ALLURES_A_ELLES: Dictionary = {
+	"chevalier_neant": [0.85, 1.2, 1.6, 2.05, 2.6, 3.3],
+}
 ## Deux allures voisines ont au plus cet écart de vitesse (1.25 = 25 %).
 const ECART_ENTRE_ALLURES: float = 1.25
 const IMAGES_PAR_SECONDE: float = 30.0
@@ -123,7 +130,10 @@ static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_te
 	deplacement._squelette = animation.get_node(animation.root_node).find_children("*", "Skeleton3D", true, false)[0]
 	var fichier: String = _fichier_de_la_bibliotheque(animation, bras_armes, geste_de_tenue)
 	if not _bibliotheques.has(fichier):
-		if not sauver and ResourceLoader.exists(fichier):
+		var modele: String = animation.get_parent().scene_file_path.get_file().get_basename()
+		if ALLURES_A_ELLES.has(modele):
+			_bibliotheques[fichier] = _ranger_ses_allures(animation, ALLURES_A_ELLES[modele])
+		elif not sauver and ResourceLoader.exists(fichier):
 			# Déjà fabriquée et rangée : on la charge (presque instantané).
 			_bibliotheques[fichier] = load(fichier)
 		else:
@@ -145,6 +155,19 @@ static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_te
 	for numero: int in deplacement._vitesses.size():
 		deplacement._noms.append(StringName("%s/allure_%d" % [BIBLIOTHEQUE, numero]))
 	return deplacement
+
+
+# Les allures que la créature a déjà dans son modèle : rien à fabriquer.
+static func _ranger_ses_allures(animation: AnimationPlayer, vitesses: Array) -> AnimationLibrary:
+	var bibliotheque: AnimationLibrary = AnimationLibrary.new()
+	var durees: Array[float] = []
+	for numero: int in vitesses.size():
+		var nom: StringName = StringName("allure_%d" % numero)
+		bibliotheque.add_animation(nom, animation.get_animation(nom))
+		durees.append(animation.get_animation(nom).length)
+	bibliotheque.set_meta(&"vitesses", vitesses)
+	bibliotheque.set_meta(&"durees", durees)
+	return bibliotheque
 
 
 ## Où est rangée la bibliothèque d'allures d'une sorte de créature.

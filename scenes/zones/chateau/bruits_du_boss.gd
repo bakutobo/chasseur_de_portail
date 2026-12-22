@@ -9,7 +9,9 @@ class_name BruitsDuBoss
 ##     pour charger.
 
 ## Les gestes de marche, et à quels moments du cycle (de 0 à 1) un pied se pose.
-const GESTES_DE_MARCHE: Array[StringName] = [&"marche", &"marche_lente", &"charge"]
+const GESTES_DE_MARCHE: Array[StringName] = [&"cinematique/marche_lente"]
+## Ses allures de combat (voir `DeplacementAnime`) : le gauche se pose à 0, le droit à la moitié.
+const DEBUT_DES_ALLURES: String = "deplacement/"
 const POSES_DU_PIED: Array[float] = [0.05, 0.55]
 ## Les gestes où l'épée racle le sol.
 const GESTES_QUI_RACLENT: Array[StringName] = [&"charge_prep"]
@@ -40,7 +42,7 @@ func _process(_delta: float) -> void:
 		if geste in GESTES_QUI_RACLENT:
 			Sons.jouer("boss_epee_racle", boss.global_position)
 		return
-	if geste in GESTES_DE_MARCHE:
+	if geste in GESTES_DE_MARCHE or String(geste).begins_with(DEBUT_DES_ALLURES):
 		for moment: float in POSES_DU_PIED:
 			# Le pied se pose entre la dernière image et celle-ci (le cycle peut boucler).
 			var passe: bool = (_part_precedente < moment and part >= moment) \

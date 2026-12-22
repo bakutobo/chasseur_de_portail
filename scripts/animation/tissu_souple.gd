@@ -43,6 +43,8 @@ const PLI_MAX: float = 0.7
 ## Un bond plus grand que ça en une image (en mètres) est une téléportation :
 ## le tissu reprend sa place au lieu de s'étirer derrière.
 const BOND_MAX: float = 1.5
+## Un personnage qui change de taille (le boss qui se téléporte) : même chose.
+const CHANGEMENT_DE_TAILLE_MAX: float = 0.01
 ## Le bouclier, vu dans son propre repère (mètres).
 const DEMI_LARGEUR_BOUCLIER: float = 0.29
 const BAS_BOUCLIER: float = -0.50
@@ -55,6 +57,9 @@ var _p: Array[PackedVector3Array] = []      # où sont les points (monde)
 var _avant: Array[PackedVector3Array] = []  # où ils étaient au pas d'avant
 var _parent_avant: Transform3D
 var _pret: bool = false
+# La taille du personnage dans le monde : le boss est 1,8 fois plus grand que
+# son modèle, l'épaisseur de son corps aussi.
+var _taille: float = 1.0
 var _reste: float = 0.0
 ## Pour les ralentis des vidéos d'essai (1 : vitesse normale).
 var allure: float = 1.0
@@ -101,6 +106,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			return
 	var monde: Transform3D = sk.global_transform
 	var parent: Transform3D = monde * sk.get_bone_global_pose(_parent)
+	var taille: float = absf(monde.basis.get_scale().x)
+	if absf(taille - _taille) > CHANGEMENT_DE_TAILLE_MAX * taille:
+		_taille = taille
+		_pret = false
 	var repos: Array[PackedVector3Array] = _places_de_repos(sk, parent)
 	if _pret and parent.origin.distance_to(_parent_avant.origin) > BOND_MAX:
 		_pret = false
@@ -129,7 +138,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var a: int = sk.find_bone(partie[0])
 		var b: int = sk.find_bone(partie[1])
 		if a != -1 and b != -1:
-			capsules.append([monde * sk.get_bone_global_pose(a).origin, monde * sk.get_bone_global_pose(b).origin, float(partie[2]) + EPAISSEUR])
+			capsules.append([monde * sk.get_bone_global_pose(a).origin, monde * sk.get_bone_global_pose(b).origin, (float(partie[2]) + EPAISSEUR) * _taille])
 	var est_sous_le_bouclier: bool = bouclier != null and bouclier.is_visible_in_tree()
 	var raideurs: PackedFloat32Array = raideur_sous_le_bouclier if est_sous_le_bouclier else raideur
 
@@ -185,7 +194,7 @@ func _avancer(repos: Array[PackedVector3Array], raideurs: PackedFloat32Array, ca
 					if absf(q.x) < DEMI_LARGEUR_BOUCLIER and q.y > BAS_BOUCLIER and q.y < HAUT_BOUCLIER and q.z < EPAISSEUR:
 						q.z = EPAISSEUR
 						p = t * q
-				p.y = maxf(p.y, sol + EPAISSEUR)
+				p.y = maxf(p.y, sol + EPAISSEUR * _taille)
 				# Les os gardent leur longueur, et le tissu ne se casse pas en deux :
 				# un os ne plie pas de plus de 40 degrés par rapport à celui du dessus.
 				var haut: Vector3 = _p[c][k - 1]
