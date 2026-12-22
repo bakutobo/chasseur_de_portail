@@ -210,7 +210,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/arme.gd`, `coup_arme.gd` | Les fiches de réglages d'une arme et de ses 3 coups |
 | `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
-| `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois |
+| `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois. Elle repart de la correction de l'image d'avant : le poignet ne claque pas |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
@@ -535,7 +535,7 @@ Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par 
 
 **Ajouter des feux :** dans `chateau.py`, `torche_murale(...)`, `brasero(...)`, `lustre(...)`, `bougies(...)`. Le repère vide part avec le fichier, et `chateau.gd` allume le feu tout seul. Seuls quelques braseros font des ombres (`FEUX_AVEC_OMBRES`, et ceux de la salle du trône) : c'est coûteux.
 
-**Les objets solides :** les gravats, les rochers, les chaises et le lustre tombé reçoivent des boîtes invisibles (`decor_solide.tscn`, comme en ville), ajoutées avant le calcul du navmesh. Ce qui fait moins de 35 cm a une boîte que seule la carte des chemins voit. Si le décor change, relancer `controle_decor` avec `-- --zone=chateau --generer`, puis `controle_passages` (aucune porte, arrivée ou caméra bouchée, un chemin partout). L'outil ne regarde que le rez-de-chaussée, pas la galerie ni la crypte.
+**Les objets solides :** les gravats, les rochers, les chaises et le lustre tombé reçoivent des boîtes invisibles (`decor_solide.tscn`, comme en ville), ajoutées avant le calcul du navmesh. Ce qui fait moins de 35 cm a une boîte que seule la carte des chemins voit. Si le décor change, relancer `controle_decor` avec `-- --zone=chateau --generer`, puis `controle_passages` (aucune porte, arrivée ou caméra bouchée, un chemin partout). L'outil regarde tous les étages (tableau `NIVEAUX`). Les couvercles des tombeaux et la grande porte n'ont pas de boîte : ils bougent. Les créatures suivent cette carte (`Creature._direction_vers`) : elle flotte 0,5 m au-dessus du sol, et `agent_max_climb` reste à 0,25, sinon leur chemin passe par-dessus les objets bas et elles s'y coincent.
 
 **Le navmesh** se calcule au chargement à partir de `Collisions-colonly` et de ces boîtes. Les escaliers ont une **rampe invisible** (`rampe_solide`) : c'est elle qu'on monte, les marches qu'on voit sont posées dessus. Le colimaçon est une hélice (`_helice_solide`). Le navmesh est découpé en bandes (« monotone », `sample_partition_type = 1` dans `chateau.tscn`) : avec le découpage par défaut, les étages qui se superposent (le palier de la tour au-dessus de la rampe) disparaissaient de la carte. Le chemin passe maintenant partout, de l'approche au trône.
 

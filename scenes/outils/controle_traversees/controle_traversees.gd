@@ -189,13 +189,14 @@ func _controler_un_geste(sujet: SujetDeControle, geste: StringName, depart: Stri
 		"personnage": sujet.nom, "geste": nom, "depart": depart, "arrivee": geste,
 		"images": nombre_d_images, "images_touchees": 0, "pire": {},
 	}
+	sujet.oublier_la_garde()
 	for image: int in nombre_d_images:
 		var temps: float = minf(image / images_par_seconde, duree)
 		_mesure_faite = false
 		if est_un_fondu:
-			sujet.poser_un_fondu(depart, geste, temps)
+			sujet.poser_un_fondu(depart, geste, temps, 1.0 / images_par_seconde)
 		else:
-			sujet.poser(geste, temps)
+			sujet.poser(geste, temps, 1.0 / images_par_seconde)
 		# La pose n'est prête qu'à l'image suivante du moteur. Si le squelette
 		# ne s'est pas recalculé (la pose n'a pas changé), on mesure nous-mêmes.
 		var attente: int = 0
