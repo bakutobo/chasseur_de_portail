@@ -96,6 +96,7 @@ func ouvrir() -> void:
 	_montrer_le_bilan(total, creatures, 0.0 if fruit == "" else HAUTEUR_DU_BILAN_AVEC_FRUIT)
 	if fruit != "":
 		get_tree().create_timer(DELAI_DU_FRUIT, false).timeout.connect(_sortir_le_fruit.bind(fruit))
+	Evenements.coffre_ouvert.emit()
 
 
 # Le fruit monte du fond du coffre et reste au-dessus, jusqu'à ce qu'on le mange.

@@ -12,13 +12,14 @@ config_version=5
 
 config/name="Chasseur de Portails"
 config/description="Jeu d'action 3D : chasser les créatures derrière les portails et nettoyer les donjons."
-run/main_scene="res://scenes/principal/principal.tscn"
+run/main_scene="res://scenes/titre/titre.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
 Evenements="*res://autoload/evenements.gd"
 Partie="*res://autoload/partie.gd"
+Sauvegarde="*res://autoload/sauvegarde.gd"
 Rythme="*res://autoload/rythme.gd"
 Sons="*res://autoload/sons.gd"
 
