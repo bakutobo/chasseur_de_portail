@@ -93,7 +93,10 @@ func _endroits_a_tester() -> Array:
 		var t: float = (i + 1) / 4.0
 		points.append(["escalier du hall %d" % (i + 1), Vector3(0.0, lerpf(0.0, 6.4, t) + 0.4, -lerpf(50.0, 62.0, t))])
 		points.append(["escalier de la crypte %d" % (i + 1), Vector3(0.0, lerpf(-3.0, 0.0, t) + 0.4, -lerpf(128.6, 136.0, t))])
-	points.append(["marches de l'estrade", Vector3(1.5, 0.9, -176.05)])
+	# L'estrade : le bas, le milieu et le haut des sept marches.
+	for i: int in 3:
+		var t: float = [0.2, 0.5, 0.85][i]
+		points.append(["marches de l'estrade %d" % (i + 1), Vector3(1.5, lerpf(0.0, 1.2, t) + 0.4, -lerpf(174.2, 176.0, t))])
 	return points
 
 

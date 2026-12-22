@@ -26,16 +26,24 @@ extends Node3D
 ##         godot --headless --path . res://scenes/outils/controle_decor/controle_decor.tscn
 ##     Après `--` :
 ##         --zone=ville     seulement la ville (ou --zone=chateau)
-##         --generer        écrit aussi `scenes/zones/ville_accueil/decor_solide.tscn` :
-##                          une boîte solide pour chaque objet sans collision de la ville
+##         --generer        écrit aussi le `decor_solide.tscn` de chaque zone contrôlée
+##                          (à côté de sa scène) : une boîte pour chaque objet sans collision
 ## Le rapport va dans `captures/controles/decor_<date>.md`.
+##
+## LIMITE : on ne regarde que le rez-de-chaussée (le sol à 0). Au château, la
+## galerie de l'étage et la crypte ne sont pas contrôlées, ni ce qui est sous un
+## balcon ou un plafond solide.
 
 const ZONES: Dictionary = {
 	"ville": "res://scenes/zones/ville_accueil/ville_accueil.tscn",
 	"chateau": "res://scenes/zones/chateau/chateau.tscn",
 }
 const DOSSIER_DU_RAPPORT: String = "res://captures/controles/"
-const SCENE_GENEREE: String = "res://scenes/zones/ville_accueil/decor_solide.tscn"
+## Les boîtes générées de chaque zone.
+const SCENES_GENEREES: Dictionary = {
+	"ville": "res://scenes/zones/ville_accueil/decor_solide.tscn",
+	"chateau": "res://scenes/zones/chateau/decor_solide.tscn",
+}
 
 ## La taille d'un carré du quadrillage (en mètres).
 const PAS: float = 0.15
@@ -53,6 +61,17 @@ const RAYON_D_UN_CORPS: float = 0.3
 const DUREE_DE_LA_PROMENADE: float = 40.0
 const ACCELERATION_DU_TEMPS: float = 4.0
 const RAYON_TRAVERSE: float = 0.18
+## Pour regarder les poules et les pigeons : un faux héros leur court après.
+## Il reste d'abord près des pigeons (ils s'envolent), puis traverse le
+## poulailler dans tous les sens (pendant ce temps les pigeons se reposent).
+const DUREE_DES_ANIMAUX: float = 160.0
+const DUREE_CHEZ_LES_PIGEONS: float = 4.0
+const DUREE_CHEZ_LES_POULES: float = 22.0
+const VITESSE_DU_FAUX_HEROS: float = 3.0
+## La moitié de l'épaisseur d'une poule ou d'un pigeon.
+const RAYON_D_UN_ANIMAL: float = 0.12
+## Au-dessus de cette hauteur, un pigeon vole.
+const HAUTEUR_DE_VOL_MINIMUM: float = 0.2
 ## Un objet plus petit que ça (en carrés) est ignoré (une marche, un bord).
 const CARRES_MINIMUM: int = 3
 ## Autour d'une collision, la boîte est souvent un peu plus petite que le
@@ -71,6 +90,9 @@ const COUCHE_DU_MONDE: int = 1
 const CLASSES_IGNOREES: Array[StringName] = [&"Habitant", &"Cheval", &"Poule", &"Pigeons", &"OiseauxDuCiel"]
 const NOMS_IGNORES: Array[String] = ["Sol", "Paves", "Eau", "Tissus", "Portail", "Lointain", "Montagne", "Ciel",
 		"ObjetsDeLaVille"]
+## Les morceaux du décor qui bougent : une boîte fixe resterait dans le vide
+## quand ils sont partis (la grande porte du trône se referme, les tombeaux s'ouvrent).
+const NOMS_QUI_BOUGENT: Array[String] = ["PorteTrone", "Couvercle"]
 ## Des repères du décor de la ville (fichier Blender `ville_accueil.py`), pour
 ## donner un nom aux objets trouvés. Godot : x = x de Blender, z = −y de Blender.
 const OBJETS_CONNUS: Dictionary = {
@@ -105,7 +127,7 @@ func _ready() -> void:
 	for nom: String in ZONES:
 		if options.has("zone") and options["zone"] != nom:
 			continue
-		await _controler_la_zone(nom, options.has("generer") and nom == "ville")
+		await _controler_la_zone(nom, options.has("generer"))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOSSIER_DU_RAPPORT))
 	var chemin: String = DOSSIER_DU_RAPPORT + "decor_%s.md" % date
 	var fichier: FileAccess = FileAccess.open(chemin, FileAccess.WRITE)
@@ -132,16 +154,18 @@ func _controler_la_zone(nom: String, generer: bool) -> void:
 	await get_tree().physics_frame
 	var boite: AABB = _boite_de_la_zone(zone)
 	_quadriller(boite)
-	var objets: Array[Dictionary] = _objets_sans_collision()
+	var objets: Array[Dictionary] = _objets_sans_collision(nom)
 	var passages: Array[Dictionary] = _passages_dans_le_decor(zone, objets)
 	var poules: Array[Dictionary] = _poules_dans_le_decor(zone)
 	var marcheurs: Dictionary = await _regarder_marcher_les_habitants(zone)
 	print("%s : %d objets sans collision, %d passages dans le décor (%.1f s)" % [nom, objets.size(),
 			passages.size(), (Time.get_ticks_msec() - debut) / 1000.0])
+	var animaux: Dictionary = await _regarder_les_animaux(zone)
 	_ecrire(nom, objets, passages, poules)
 	_ecrire_les_marcheurs(marcheurs)
+	_ecrire_les_animaux(animaux)
 	if generer:
-		_generer_les_boites(objets)
+		_generer_les_boites(objets, SCENES_GENEREES[nom])
 	for forme: Node in formes:
 		forme.queue_free()
 	zone.queue_free()
@@ -172,7 +196,9 @@ func _poser_la_forme_dessinee(zone: Node3D) -> Array[Node]:
 func _est_ignore(noeud: Node, zone: Node) -> bool:
 	var parent: Node = noeud
 	while parent != null and parent != zone:
-		for nom: String in NOMS_IGNORES:
+		if parent is Creature:
+			return true   # les gardes figés sur leurs socles, le boss sur son trône
+		for nom: String in NOMS_IGNORES + NOMS_QUI_BOUGENT:
 			if String(parent.name).begins_with(nom):
 				return true
 		var script: Script = parent.get_script() as Script
@@ -263,7 +289,7 @@ func _solide_tout_pres(case: Vector2i) -> bool:
 
 
 # Les objets : des groupes de carrés « vus mais pas solides » qui se touchent.
-func _objets_sans_collision() -> Array[Dictionary]:
+func _objets_sans_collision(zone: String) -> Array[Dictionary]:
 	var colonnes: int = _quadrillage["colonnes"]
 	var lignes: int = _quadrillage["lignes"]
 	var deja_vu: PackedByteArray = PackedByteArray()
@@ -288,7 +314,7 @@ func _objets_sans_collision() -> Array[Dictionary]:
 						deja_vu[suivante.y * colonnes + suivante.x] = 1
 						a_voir.append(suivante)
 			if cases.size() >= CARRES_MINIMUM:
-				objets.append(_decrire_l_objet(cases))
+				objets.append(_decrire_l_objet(cases, zone))
 	objets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cases"].size() > b["cases"].size())
 	for numero: int in objets.size():
 		objets[numero]["numero"] = numero + 1
@@ -299,7 +325,7 @@ func _est_un_trou(case: Vector2i) -> bool:
 	return _valeur("vu", case) == 1 and not _solide_tout_pres(case)
 
 
-func _decrire_l_objet(cases: Array[Vector2i]) -> Dictionary:
+func _decrire_l_objet(cases: Array[Vector2i], zone: String) -> Dictionary:
 	var mini: Vector2i = cases[0]
 	var maxi: Vector2i = cases[0]
 	var plus_haut: float = 0.0
@@ -309,7 +335,8 @@ func _decrire_l_objet(cases: Array[Vector2i]) -> Dictionary:
 		plus_haut = maxf(plus_haut, (_quadrillage["hauteur"] as PackedFloat32Array)[case.y * _quadrillage["colonnes"] + case.x])
 	var centre: Vector3 = (_centre_de(mini) + _centre_de(maxi)) * 0.5
 	return {"cases": cases, "centre": centre, "largeur": (maxi.x - mini.x + 1) * PAS,
-			"profondeur": (maxi.y - mini.y + 1) * PAS, "hauteur": plus_haut, "nom": _nom_probable(centre)}
+			"profondeur": (maxi.y - mini.y + 1) * PAS, "hauteur": plus_haut,
+			"nom": _nom_probable(centre) if zone == "ville" else "objet"}
 
 
 func _nom_probable(centre: Vector3) -> String:
@@ -436,6 +463,102 @@ func _ecrire_les_marcheurs(marcheurs: Dictionary) -> void:
 	print("  habitants : %d images dans un objet sur %d" % [dedans, total])
 
 
+# On fait courir un faux héros après les poules et les pigeons, et on regarde
+# à chaque image s'ils sont dans un objet, un mur ou un toit.
+func _regarder_les_animaux(zone: Node3D) -> Dictionary:
+	var poules: Array[Node3D] = []
+	var pigeons: Array[Node3D] = []
+	var troupe: Node3D = null
+	for noeud: Node in zone.find_children("*", "Node3D", true, false):
+		var script: Script = noeud.get_script() as Script
+		if script != null and script.get_global_name() == &"Poule":
+			poules.append(noeud as Node3D)
+		elif script != null and script.get_global_name() == &"Pigeons":
+			troupe = noeud as Node3D
+			for oiseau: Node in troupe.get_children():
+				pigeons.append(oiseau as Node3D)
+	if poules.is_empty() or pigeons.is_empty():
+		return {}
+	var faux_heros: CharacterBody3D = CharacterBody3D.new()
+	faux_heros.add_to_group(&"heros")
+	add_child(faux_heros)
+	var centre: Vector3 = poules[0].get("centre")
+	var but: Vector3 = centre
+	var bilan: Dictionary = {}
+	for nom: String in ["Poules", "Pigeons au sol", "Pigeons en vol"]:
+		bilan[nom] = {"images": 0, "dans_un_objet": 0, "endroits": {}, "chemin": 0.0}
+	var avant: Dictionary = {}
+	Engine.time_scale = ACCELERATION_DU_TEMPS
+	var temps: float = 0.0
+	while temps < DUREE_DES_ANIMAUX:
+		await get_tree().physics_frame
+		var delta: float = get_physics_process_delta_time()
+		temps += delta
+		if fmod(temps, DUREE_CHEZ_LES_PIGEONS + DUREE_CHEZ_LES_POULES) < DUREE_CHEZ_LES_PIGEONS:
+			faux_heros.global_position = troupe.global_position
+		else:
+			if faux_heros.global_position.distance_to(but) < 0.2 or faux_heros.global_position.distance_to(centre) > 6.0:
+				var angle: float = randf() * TAU
+				but = centre + Vector3(cos(angle), 0.0, sin(angle)) * 3.0
+				if faux_heros.global_position.distance_to(centre) > 6.0:
+					faux_heros.global_position = but
+			faux_heros.global_position = faux_heros.global_position.move_toward(but, VITESSE_DU_FAUX_HEROS * delta)
+		for poule: Node3D in poules:
+			_compter(bilan["Poules"], poule, avant, _touche_du_decor(poule.global_position, RAYON_D_UN_ANIMAL))
+		for pigeon: Node3D in pigeons:
+			if pigeon.global_position.y < HAUTEUR_DE_VOL_MINIMUM:
+				_compter(bilan["Pigeons au sol"], pigeon, avant, _touche_du_decor(pigeon.global_position, RAYON_D_UN_ANIMAL))
+			else:
+				var de: Vector3 = avant.get(pigeon, pigeon.global_position)
+				_compter(bilan["Pigeons en vol"], pigeon, avant, _touche_en_vol(de, pigeon.global_position))
+	Engine.time_scale = 1.0
+	faux_heros.queue_free()
+	return bilan
+
+
+func _compter(bilan: Dictionary, animal: Node3D, avant: Dictionary, touche: bool) -> void:
+	var ici: Vector3 = animal.global_position
+	bilan["images"] += 1
+	bilan["chemin"] += ici.distance_to(avant.get(animal, ici))
+	avant[animal] = ici
+	if touche:
+		bilan["dans_un_objet"] += 1
+		var carre: String = "(%d, %d, %d)" % [roundi(ici.x), roundi(ici.y), roundi(ici.z)]
+		bilan["endroits"][carre] = bilan["endroits"].get(carre, 0) + 1
+
+
+# En vol : le pigeon touche-t-il une surface dessinée, ou en a-t-il traversé une ?
+func _touche_en_vol(de: Vector3, a: Vector3) -> bool:
+	var monde: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if de.distance_to(a) > 0.001 and not _rayon(monde, de, a, COUCHE_DU_DESSIN).is_empty():
+		return true
+	var boule: SphereShape3D = SphereShape3D.new()
+	boule.radius = RAYON_D_UN_ANIMAL
+	var question: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	question.shape = boule
+	question.transform.origin = a
+	question.collision_mask = COUCHE_DU_DESSIN
+	return not monde.intersect_shape(question, 1).is_empty()
+
+
+func _ecrire_les_animaux(animaux: Dictionary) -> void:
+	if animaux.is_empty():
+		return
+	_lignes.append("")
+	_lignes.append("### Les poules et les pigeons, poursuivis pendant %.0f s de jeu" % DUREE_DES_ANIMAUX)
+	_lignes.append("")
+	_lignes.append("| Animaux | Images dans le décor | Images regardées | Part | Chemin parcouru (m) | Endroits (x, y, z) |")
+	_lignes.append("|---|---|---|---|---|---|")
+	for nom: String in animaux:
+		var bilan: Dictionary = animaux[nom]
+		var endroits: Array = (bilan["endroits"] as Dictionary).keys()
+		endroits.sort_custom(func(a: String, b: String) -> bool: return bilan["endroits"][a] > bilan["endroits"][b])
+		var part: float = 100.0 * bilan["dans_un_objet"] / maxi(1, bilan["images"])
+		_lignes.append("| %s | %d | %d | %.1f %% | %.0f | %s |" % [nom, bilan["dans_un_objet"], bilan["images"],
+				part, bilan["chemin"], " ".join(PackedStringArray(endroits.slice(0, 8)))])
+		print("  %s : %d images dans le décor sur %d (%.1f %%)" % [nom, bilan["dans_un_objet"], bilan["images"], part])
+
+
 # Les poules se promènent dans un cercle : quelle part du cercle est occupée ?
 func _poules_dans_le_decor(zone: Node3D) -> Array[Dictionary]:
 	var resultats: Array[Dictionary] = []
@@ -495,7 +618,7 @@ func _ecrire(nom: String, objets: Array[Dictionary], passages: Array[Dictionary]
 # Écrit une scène avec une boîte solide par objet sans collision. Chaque objet
 # est découpé en bandes (une par rangée de carrés), puis les bandes pareilles
 # qui se suivent sont réunies : les boîtes suivent la forme de l'objet.
-func _generer_les_boites(objets: Array[Dictionary]) -> void:
+func _generer_les_boites(objets: Array[Dictionary], scene: String) -> void:
 	var boites: Array[Dictionary] = []
 	for objet: Dictionary in objets:
 		var rangees: Dictionary = {}
@@ -552,7 +675,7 @@ func _generer_les_boites(objets: Array[Dictionary]) -> void:
 		texte.append("transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %.3f, %.3f, %.3f)" % [centre.x, centre.y, centre.z])
 		texte.append("shape = SubResource(\"Boite_%d\")" % numero)
 		texte.append("")
-	var fichier: FileAccess = FileAccess.open(SCENE_GENEREE, FileAccess.WRITE)
+	var fichier: FileAccess = FileAccess.open(scene, FileAccess.WRITE)
 	fichier.store_string("\n".join(texte))
 	fichier.close()
-	print("Boîtes écrites : %d, dans %s" % [boites.size(), SCENE_GENEREE])
+	print("Boîtes écrites : %d, dans %s" % [boites.size(), scene])

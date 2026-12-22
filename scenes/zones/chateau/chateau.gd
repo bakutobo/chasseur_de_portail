@@ -13,7 +13,12 @@ class_name Chateau
 ##     la lueur des cristaux, là où Blender a laissé des repères vides
 ##     (`Torche_01`, `Brasero_03`, `Rayon_02`...) ;
 ##   - fabrique les salles de combat (`SalleChateau`, tableau SALLES) ;
-##   - calcule la carte des chemins des créatures (le navmesh) ;
+##   - rend solides les objets du décor (gravats, rochers, chaises...) avec les
+##     boîtes de `decor_solide.tscn`, fabriquées par l'outil
+##     `scenes/outils/controle_decor/` (option `--generer`). Si le décor
+##     change, on relance l'outil ;
+##   - calcule la carte des chemins des créatures (le navmesh), qui contourne
+##     tout ce qui est solide ;
 ##   - lance l'entrée du boss (`EntreeDuBoss`) quand on entre dans la salle du
 ##     trône, et ouvre le portail du retour quand il est vaincu.
 ##
@@ -25,6 +30,7 @@ const OMBRE_RAPIDE: PackedScene = preload("res://scenes/ennemis/ombre_rapide/omb
 const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn")
 const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_neant.tscn")
 const GARDE: PackedScene = preload("res://scenes/ennemis/garde_maudite/garde_maudite.tscn")
+const DECOR_SOLIDE: PackedScene = preload("res://scenes/zones/chateau/decor_solide.tscn")
 const PORTAIL_ZONE: PackedScene = preload("res://scenes/zones/portail_zone/portail_zone.tscn")
 const ZONE_DE_RETOUR: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"
 
@@ -108,6 +114,9 @@ const POSITION_DU_RETOUR: Vector3 = Vector3(0, 0, -158)
 const POSITION_DU_COFFRE: Vector3 = Vector3(-3.4, 0, -155.5)
 const DELAI_SORTIE_APRES_BOSS: float = 3.0
 
+## Les battants de la grande porte bougent : leur boîte solide bouge avec eux.
+const BATTANTS: Array[String] = ["PorteTroneG", "PorteTroneD"]
+
 ## La lumière.
 const COULEUR_LUNE: Color = Color(0.58, 0.7, 1.0)
 const FORCE_RAYON: float = 7.0
@@ -147,6 +156,9 @@ func _ready() -> void:
 	_creer_le_seuil_du_trone()
 	_poser_la_poussiere()
 	_entree_du_boss.boss_vaincu.connect(_on_boss_vaincu)
+	# Avant de calculer la carte : elle doit contourner ces boîtes.
+	_navigation.add_child(DECOR_SOLIDE.instantiate())
+	_rendre_les_battants_solides()
 	_navigation.bake_navigation_mesh(true)
 
 
@@ -165,6 +177,23 @@ func _regler_les_ombres() -> void:
 	for maillage: MeshInstance3D in _decor.find_children("*", "MeshInstance3D", true, false):
 		if maillage.name.begins_with("Decor_Lointain"):
 			maillage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _rendre_les_battants_solides() -> void:
+	for nom: String in BATTANTS:
+		var battant: MeshInstance3D = _decor.get_node_or_null(nom) as MeshInstance3D
+		if battant == null:
+			continue
+		var boite: AABB = battant.get_aabb()
+		var forme := BoxShape3D.new()
+		forme.size = boite.size
+		var collision := CollisionShape3D.new()
+		collision.shape = forme
+		collision.position = boite.get_center()
+		var corps := StaticBody3D.new()
+		corps.collision_mask = 0
+		corps.add_child(collision)
+		battant.add_child(corps)
 
 
 # Des feux, des lumières et des rayons là où Blender a posé des repères.
