@@ -9,6 +9,7 @@ class_name Boss
 ##   - plusieurs ATTAQUES, tirées au sort, jamais deux fois la même d'affilée ;
 ##   - une zone rouge au sol avant chaque attaque (`ZoneDanger`) ;
 ##   - le contre parfait : contrer un de ses coups le met à genoux ;
+##   - sa jauge d'équilibre : une vraie série de coups le met à genoux aussi ;
 ##   - la barre de vie du haut de l'écran, prévenue par `Evenements`.
 ##
 ## Un boss ne recule pas, ne peut être ni étourdi ni projeté, et ne vise que
@@ -65,6 +66,21 @@ const CONTRE_DUREE_A_GENOUX: float = 2.5
 ## « Après plusieurs attaques, le boss reste vulnérable un court instant. »
 const ATTAQUES_AVANT_FATIGUE: int = 3
 const DUREE_FATIGUE: float = 1.3
+
+## Sa jauge d'équilibre (comme les boss d'Elden Ring) : chaque coup reçu la
+## remplit du poids de son recul (un coup d'épée pèse 4, le coup final 7).
+## Pleine, il pose un genou à terre, même au milieu d'une attaque : c'est le
+## moment de le punir. Elle ne redescend qu'après un moment sans être touché,
+## puis vite : il faut une vraie série de coups (une quinzaine), pas des coups
+## isolés. Le contre parfait, lui, le met à genoux tout de suite.
+const EQUILIBRE_DU_BOSS: float = 70.0
+const POIDS_MINIMAL_D_UN_COUP_SUR_LE_BOSS: float = 1.0
+const DELAI_AVANT_RETOUR_DE_LA_JAUGE: float = 2.5
+const RETOUR_DE_LA_JAUGE: float = 12.0
+const DUREE_A_GENOUX_EQUILIBRE: float = 2.0
+const SECOUSSE_EQUILIBRE_BRISE: float = 0.6
+const RALENTI_EQUILIBRE_BRISE: float = 0.25
+const ETINCELLES_EQUILIBRE_BRISE: int = 20
 
 ## Ses PV s'adaptent au niveau du héros : 5 % par niveau d'écart, entre 75 % et 135 %.
 const PV_PAR_NIVEAU: float = 0.05
@@ -145,6 +161,9 @@ var _numero_action: int = 0
 var _demande_mort: bool = false
 var _demande_phase: bool = false
 var _demande_a_genoux: float = 0.0
+# Sa jauge d'équilibre (voir EQUILIBRE_DU_BOSS), et depuis quand il n'a pas été touché.
+var _jauge_d_equilibre: float = 0.0
+var _temps_sans_coup: float = 0.0
 
 
 # --- Ce que les autres peuvent demander ------------------------------------
@@ -219,7 +238,25 @@ func recevoir_coup(coup: Coup) -> bool:
 	if coup.est_contre and combat != null:
 		coup.degats = CONTRE_DEGATS_BASE + CONTRE_DEGATS_PAR_FORCE * combat.force
 		_demande_a_genoux = CONTRE_DUREE_A_GENOUX
+	elif not coup.est_sans_reaction:
+		_remplir_la_jauge(maxf(POIDS_MINIMAL_D_UN_COUP_SUR_LE_BOSS, coup.force_recul))
 	return super(coup)
+
+
+# Un coup remplit sa jauge d'équilibre. Pleine, il tombe à genoux.
+# (Déjà à genoux, en train de rugir ou mort : la jauge ne bouge pas.)
+func _remplir_la_jauge(poids: float) -> void:
+	if moment == Moment.A_GENOUX or moment == Moment.RUGISSEMENT or moment == Moment.MORT:
+		return
+	_temps_sans_coup = 0.0
+	_jauge_d_equilibre += poids
+	if _jauge_d_equilibre < EQUILIBRE_DU_BOSS:
+		return
+	_jauge_d_equilibre = 0.0
+	_demande_a_genoux = maxf(_demande_a_genoux, DUREE_A_GENOUX_EQUILIBRE)
+	Rythme.secouer(SECOUSSE_EQUILIBRE_BRISE)
+	Rythme.ralentir(RALENTI_EQUILIBRE_BRISE)
+	_creer_impact(Color.WHITE, ETINCELLES_EQUILIBRE_BRISE)
 
 
 # --- Le cerveau (appelé à chaque image par Ennemi) -------------------------
@@ -227,6 +264,10 @@ func recevoir_coup(coup: Coup) -> bool:
 func _agir(delta: float) -> void:
 	_traiter_les_demandes()
 	_temps_moment += delta
+	# Sa jauge d'équilibre redescend après un moment sans être touché.
+	_temps_sans_coup += delta
+	if _temps_sans_coup >= DELAI_AVANT_RETOUR_DE_LA_JAUGE:
+		_jauge_d_equilibre = maxf(0.0, _jauge_d_equilibre - RETOUR_DE_LA_JAUGE * delta)
 	vitesse_voulue = _elan
 
 	match moment:
