@@ -3,7 +3,8 @@ extends RefCounted
 ## Pendants : donne sa physique à tout ce qui pend sur un personnage.
 ##
 ## Certains modèles ont des os exprès pour ce qui se balance : la barbe et la
-## corde du moine, la lanterne du porte-lanterne. Ces os s'appellent
+## corde du moine, la lanterne du porte-lanterne, la chaîne du Contremaître.
+## Ces os s'appellent
 ## « Barbe.1.1 », « Barbe.1.2 »... Ce script regarde lesquels existent dans le
 ## squelette, et pose un `TissuSouple` (voir `tissu_souple.gd`) pour chacun.
 ## Sans lui, ces pièces suivent le corps comme du bois.
@@ -18,6 +19,7 @@ const RAIDEURS: Dictionary = {
 	"Barbe": [60.0, 25.0, 12.0],
 	"Corde": [3.0, 2.0, 1.0],
 	"Lanterne": [3.0, 2.0, 1.0],
+	"Chaine": [2.0, 1.6, 1.2, 0.9, 0.7],
 }
 
 
