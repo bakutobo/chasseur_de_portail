@@ -88,6 +88,13 @@ const TISSUS: Array[Array] = [
 	["Tabard", [14.0, 5.0, 1.6], 3.2],
 	["Plumet", [60.0, 25.0, 12.0], 3.2],
 ]
+## Le tabard passe devant la jupe de maille, plus large que les cuisses : des
+## rayons plus grands, sinon la maille le traverse dès qu'une jambe avance.
+const CORPS_SOUS_LE_TABARD: Array = [
+	["Hips", "UpperChest", 0.17],
+	["LeftUpperLeg", "LeftLowerLeg", 0.20], ["RightUpperLeg", "RightLowerLeg", 0.20],
+	["LeftLowerLeg", "LeftFoot", 0.10], ["RightLowerLeg", "RightFoot", 0.10],
+]
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -539,6 +546,8 @@ func _preparer_les_tissus() -> void:
 		tissu.frein = piece[2]
 		if piece[0] == "Cape":
 			tissu.bouclier = _bouclier_au_dos
+		elif piece[0] == "Tabard":
+			tissu.corps = CORPS_SOUS_LE_TABARD
 		_squelette.add_child(tissu)
 
 

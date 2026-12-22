@@ -279,7 +279,8 @@ On maintient `attaquer` pour bander (la caméra se rapproche, le héros marche l
 | Morceau | Rôle |
 | --- | --- |
 | `scenes/heros/arc_heros.gd` (nœud `Modele/Arc`) | Les états de l'arc : REPOS, ENCOCHE, BANDE, RELACHE. **Les réglages de l'arc sont ici** (dégâts, vitesses, temps). |
-| `scenes/heros/geste_de_l_arc.gd` | Pose le corps par le calcul (`SkeletonModifier3D`) : les packs n'ont aucun geste d'arc. |
+| `scenes/heros/geste_de_l_arc.gd` | Pose le corps par le calcul (`SkeletonModifier3D`) : les packs n'ont aucun geste d'arc. Les jambes se campent, le dos s'ouvre, l'arc se lève en bandant, et le corps encaisse le tir. Il dit aussi où sont l'arc, la flèche et le carquois (pendu à l'os des hanches, il se balance). |
+| `assets/modeles/arc/` | L'arc, la flèche et le carquois, dans le style de l'armure du héros. Fabriqués par `assets/modeles/scripts_blender/arc.py` : pour les changer, modifier le script et le relancer. |
 | `scenes/effets/fleche/fleche.gd` | La flèche : elle vole, retombe, se plante, et se ramasse si elle n'est pas cassée. |
 | `ui/viseur_arc/viseur_arc.gd` | La courbe de la flèche si on lâche maintenant (`Fleche.prevoir`, mêmes calculs que le vrai vol) : rouge, verte quand elle arrive sur un ennemi, plus claire au moment parfait. Il n'y a pas de point au milieu de l'écran. |
 | `scenes/outils/essai_arc/essai_arc.tscn` | L'essai automatique de l'arc ; `-- --jouer` pour essayer soi-même, `-- --film` pour filmer. |

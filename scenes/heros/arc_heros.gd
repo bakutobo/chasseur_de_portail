@@ -103,6 +103,13 @@ const HAUTEUR_DE_TIR_MAX: float = deg_to_rad(55.0)
 const VIBRATIONS_PAR_SECONDE: float = 16.0
 const FORCE_VIBRATION: float = 0.05
 const ETINCELLES: int = 4
+## Le balancement du carquois (voir `_balancer_le_carquois`).
+const LONGUEUR_DU_PENDULE: float = 1.6
+const RAIDEUR_DU_CARQUOIS: float = 85.0
+const FREIN_DU_CARQUOIS: float = 7.0
+const POUSSEE_MAX: float = 40.0
+const BALANCEMENT_MAX: float = 0.30
+const VITESSE_DE_TELEPORTATION: float = 40.0
 
 var etat: Etat = Etat.REPOS
 var tension: float = 0.0
@@ -131,6 +138,9 @@ var _maillage_arc: MeshInstance3D = null
 var _fleche: Node3D = null
 var _carquois: Node3D = null
 var _fleches_du_carquois: Node3D = null
+var _place_du_carquois: Vector3 = Vector3.ZERO
+var _vitesse_du_carquois: Vector3 = Vector3.ZERO
+var _elan_du_carquois: Vector2 = Vector2.ZERO
 
 @onready var _heros: Heros = owner as Heros
 @onready var _combat: CombatHeros = $"../Combat"
@@ -148,8 +158,7 @@ func _ready() -> void:
 		objet.visible = false
 	_armes.add_child(_arc)
 	_armes.add_child(_fleche)
-	_armes.get_node(^"Hanche").add_child(_carquois)
-	_carquois.transform = _geste.carquois_sur_les_hanches()
+	_armes.add_child(_carquois)
 	_maillage_arc = _arc.find_children("*", "MeshInstance3D", true, false)[0]
 	_fleches_du_carquois = _carquois.find_child("Fleches", true, false)
 	# L'arc et la flèche suivent les mains, une fois tout le corps en place.
@@ -470,6 +479,31 @@ func _animer(delta: float) -> void:
 		_geste.hauteur_de_tir = lerpf(_geste.hauteur_de_tir, angle, minf(1.0, 14.0 * delta))
 	_tourner_les_jambes(delta)
 	_vibration = move_toward(_vibration, 0.0, delta / DUREE_RELACHER)
+	# Le choc monte d'un coup, puis s'éteint en douceur.
+	_geste.secousse = 0.0 if _vibration <= 0.0 else minf(1.0, (1.0 - _vibration) * 5.0) * _vibration
+	_geste.fatigue = tremblement() / TREMBLEMENT_MAX
+	_balancer_le_carquois(delta)
+
+
+# Le carquois pend à la ceinture comme un pendule : quand le héros accélère, il
+# reste un peu en arrière, puis il revient à sa place en se balançant.
+func _balancer_le_carquois(delta: float) -> void:
+	var place: Vector3 = _carquois.global_position
+	var vitesse: Vector3 = (place - _place_du_carquois) / delta
+	var pousse: Vector3 = (_vitesse_du_carquois - vitesse) / delta
+	_place_du_carquois = place
+	_vitesse_du_carquois = vitesse
+	if vitesse.length() > VITESSE_DE_TELEPORTATION:
+		_elan_du_carquois = Vector2.ZERO
+		return
+	pousse = _geste.get_skeleton().global_basis.orthonormalized().inverse() * pousse.limit_length(POUSSEE_MAX)
+	var force := Vector2(-pousse.z, pousse.x) / LONGUEUR_DU_PENDULE
+	var angle: Vector2 = _geste.balancement_du_carquois
+	_elan_du_carquois += (force - angle * RAIDEUR_DU_CARQUOIS - _elan_du_carquois * FREIN_DU_CARQUOIS) * delta
+	angle += _elan_du_carquois * delta
+	# De côté, la jambe l'arrête : il ne peut que s'écarter du corps.
+	_geste.balancement_du_carquois = Vector2(clampf(angle.x, -BALANCEMENT_MAX, BALANCEMENT_MAX),
+			clampf(angle.y, -BALANCEMENT_MAX, 0.02))
 
 
 # En visant, le buste reste vers la cible : ce sont les jambes qui vont où le
@@ -505,6 +539,7 @@ func _placer_les_modeles() -> void:
 	var squelette: Transform3D = _geste.get_skeleton().global_transform
 	_arc.global_transform = squelette * _geste.pose_de_l_arc
 	_fleche.global_transform = squelette * _geste.pose_de_la_fleche
+	_carquois.global_transform = squelette * _geste.pose_du_carquois()
 	_fleche.visible = etat == Etat.BANDE \
 			or (etat == Etat.ENCOCHE and _temps >= DUREE_ENCOCHER * MOMENT_FLECHE_PRISE)
 	# La corde : tirée par la main, ou qui vibre juste après le tir.

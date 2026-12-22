@@ -35,6 +35,12 @@ var main_droite: float = 0.0
 var a_la_corde: float = 0.0
 ## Juste après le tir, la main droite part en arrière.
 var lacher: float = 0.0
+## Le choc du tir dans le corps et dans l'arc : monte d'un coup, puis s'éteint.
+var secousse: float = 0.0
+## Le bras gauche fatigue : 0 = solide, 1 = il tremble à fond.
+var fatigue: float = 0.0
+## Le carquois se balance (radians) : d'avant en arrière, et de côté.
+var balancement_du_carquois: Vector2 = Vector2.ZERO
 ## L'angle de tir vers le haut, en radians.
 var hauteur_de_tir: float = 0.0
 ## Vers où vont les jambes (radians, 0 = devant), et si elles marchent.
@@ -51,8 +57,14 @@ const CORDE_AU_REPOS: float = 0.17
 const CORDE_BANDEE: float = 0.64
 ## À l'arrêt, les hanches sont un peu de profil, un pied devant l'autre.
 const ANGLE_DES_JAMBES_A_L_ARRET: float = deg_to_rad(-40.0)
-const ECART_DES_JAMBES: float = deg_to_rad(8.0)
-const BASSIN_PLUS_BAS: float = 0.01
+## Bien campé pour tirer : le pied gauche devant, le droit derrière en travers,
+## les genoux un peu pliés. Pour chaque pied (gauche, droit) : sa place au sol
+## et vers où il pointe.
+const BASSIN_PLUS_BAS: float = 0.045
+const PLACES_DES_PIEDS: Array[Vector3] = [Vector3(0.05, 0.0, 0.25), Vector3(-0.07, 0.0, -0.24)]
+const ANGLES_DES_PIEDS: Array[float] = [deg_to_rad(-22.0), deg_to_rad(-78.0)]
+## Pour se camper, il fait un petit pas : le pied se lève de tant.
+const HAUTEUR_DU_PAS: float = 0.05
 ## La poitrine se met de profil : l'épaule gauche vers la cible.
 const ANGLE_DE_LA_POITRINE: float = deg_to_rad(-76.0)
 const ANGLE_DE_LA_POITRINE_AU_DEPART: float = deg_to_rad(-26.0)
@@ -69,9 +81,25 @@ const POIGNEE_DEPUIS_L_EPAULE: Vector3 = Vector3(0.0, 0.104, 0.62)
 ## Le poignet gauche, depuis la poignée.
 const POIGNET_GAUCHE: Vector3 = Vector3(0.030, -0.02, -0.085)
 ## La main droite sur la corde, dans le repère de l'arc.
-const POIGNET_DROIT: Vector3 = Vector3(0.022, 0.0, 0.115)
-## La flèche posée contre l'arc (repère de l'arc).
-const FLECHE_SUR_L_ARC: Vector3 = Vector3(0.012, 0.022, 0.0)
+const POIGNET_DROIT: Vector3 = Vector3(0.022, 0.015, 0.115)
+const MAIN_APRES_LE_TIR: Vector3 = Vector3(0.07, -0.03, 0.17)
+## Là où la flèche touche l'arc (repère de l'arc) : sur la main, à gauche de la
+## poignée. Son encoche, elle, est au milieu de la corde.
+const FLECHE_SUR_L_ARC: Vector3 = Vector3(-0.026, 0.022, 0.0)
+
+## Pendant qu'il pose la flèche, l'arc est plus bas et penché vers le sol ; il
+## le lève vers la cible en commençant à tirer la corde.
+const ARC_BAISSE: float = deg_to_rad(24.0)
+const POIGNEE_BAISSEE: Vector3 = Vector3(0.0, -0.10, -0.05)
+const TENSION_ARC_LEVE: float = 0.3
+## Un archer penche un peu son arc sur le côté : il voit mieux sa cible.
+const ARC_INCLINE: float = deg_to_rad(9.0)
+## La vie dans la pose : le souffle, le bras qui tremble, le choc du tir.
+const SOUFFLES_PAR_SECONDE: float = 0.32
+const FORCE_DU_SOUFFLE: float = 0.014
+const TREMBLEMENT_DES_MAINS: float = 0.007
+const ARC_QUI_BASCULE: float = deg_to_rad(16.0)
+const BUSTE_QUI_ENCAISSE: float = deg_to_rad(7.0)
 
 ## L'arc porté le long du corps : le poignet depuis l'épaule, les doigts et la
 ## paume. La branche du haut pointe devant lui, un peu vers le haut.
@@ -99,6 +127,8 @@ const CARQUOIS: Vector3 = Vector3(-0.245, 1.02, -0.045)
 const PENCHE_DU_CARQUOIS: float = deg_to_rad(28.0)
 ## Où la main attrape la flèche, au-dessus du bord du carquois.
 const PRISE_DE_LA_FLECHE: float = 0.24
+## La tête se tourne vers le carquois : de côté, puis vers le bas (radians).
+const REGARD_VERS_LE_CARQUOIS: Vector2 = Vector2(-0.40, 0.28)
 ## Entre le carquois et la corde, la main passe par ce point (depuis le bassin).
 const DETOUR: Vector3 = Vector3(-0.42, 0.62, 0.22)
 
@@ -121,14 +151,20 @@ class Bras:
 	var longueur_bas: float = 0.0
 	var phalanges: Array[Dictionary] = []   # { os, doigt, rang, repos, axe }
 
+# Les os d'une jambe.
+class Jambe:
+	var cuisse: int = -1
+	var tibia: int = -1
+	var pied: int = -1
+
 var _gauche: Bras = null
 var _droit: Bras = null
 var _hanches: int = -1
 var _dos: Array[int] = []
 var _cou: int = -1
 var _tete: int = -1
-var _cuisses: Array[int] = []
-var _pieds: Array[int] = []
+var _jambes: Array[Jambe] = []
+var _temps: float = 0.0
 # L'arc vu depuis la main gauche : il y est fixé.
 var _arc_dans_la_main: Transform3D = Transform3D.IDENTITY
 
@@ -144,22 +180,15 @@ func installer() -> void:
 	_cou = squelette.find_bone(&"Neck")
 	_tete = squelette.find_bone(&"Head")
 	for cote: String in ["Left", "Right"]:
-		_cuisses.append(squelette.find_bone(cote + "UpperLeg"))
-		_pieds.append(squelette.find_bone(cote + "Foot"))
+		var jambe := Jambe.new()
+		jambe.cuisse = squelette.find_bone(cote + "UpperLeg")
+		jambe.tibia = squelette.find_bone(cote + "LowerLeg")
+		jambe.pied = squelette.find_bone(cote + "Foot")
+		_jambes.append(jambe)
 	var main: Transform3D = Transform3D(
 			_orientation_de_la_main(_gauche, Vector3(0, 0, 1), Vector3(-1, 0, 0)), POIGNET_GAUCHE)
 	_arc_dans_la_main = main.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	squelette.skeleton_updated.connect(_placer_les_objets)
-
-
-## Le carquois, accroché aux hanches (à poser dans leur repère).
-func carquois_sur_les_hanches() -> Transform3D:
-	var repos: Transform3D = get_skeleton().get_bone_global_rest(_hanches)
-	return repos.affine_inverse() * _carquois_au_repos()
-
-
-func _carquois_au_repos() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, PENCHE_DU_CARQUOIS) * Basis(Vector3.UP, PI * 0.5), CARQUOIS)
 
 
 # Godot appelle cette fonction à chaque image, juste après le geste en cours.
@@ -167,6 +196,7 @@ func _process_modification() -> void:
 	if sortie <= 0.0 and visee <= 0.0 and main_droite <= 0.0:
 		return
 	var squelette: Skeleton3D = get_skeleton()
+	_temps += get_physics_process_delta_time()
 	if visee > 0.0:
 		_poser_les_jambes(squelette)
 		_poser_le_dos(squelette)
@@ -186,12 +216,14 @@ func _placer_les_objets() -> void:
 			Basis(Vector3.BACK, PENCHE_DANS_LE_DOS) * Basis(Vector3.UP, PI * 0.5), DOS_DE_L_ARC)
 	var suivi: float = smoothstep(MOMENT_MAIN_AU_DOS - 0.05, MOMENT_ARC_EN_MAIN, sortie)
 	pose_de_l_arc = au_dos.interpolate_with(_arc_en_main(squelette), suivi)
-	# La flèche : dans la main droite, puis couchée sur l'arc.
-	var sur_l_arc: Transform3D = pose_de_l_arc * Transform3D(Basis.IDENTITY,
-			FLECHE_SUR_L_ARC + Vector3(0.0, 0.0, distance_de_la_corde()))
+	# La flèche : dans la main droite, puis couchée sur l'arc. Elle va de la
+	# corde (au milieu) au côté gauche de la poignée, donc un peu en biais.
+	var encoche := Vector3(0.0, FLECHE_SUR_L_ARC.y, distance_de_la_corde())
+	var sur_l_arc: Transform3D = pose_de_l_arc * Transform3D(
+			Basis.looking_at(FLECHE_SUR_L_ARC - encoche, Vector3.UP), encoche)
 	var main: Transform3D = squelette.get_bone_global_pose(_droit.main)
 	var doigts: Vector3 = main.basis.y.normalized()
-	var carquois: Transform3D = _carquois_maintenant(squelette)
+	var carquois: Transform3D = pose_du_carquois()
 	var vers_le_bas: Basis = Basis.looking_at(-carquois.basis.y.normalized(), Vector3.RIGHT)
 	var en_main := Transform3D(vers_le_bas.slerp(sur_l_arc.basis.orthonormalized(),
 			smoothstep(0.15, 0.85, a_la_corde)), main.origin + doigts * POIGNET_DROIT.z)
@@ -207,8 +239,14 @@ func _arc_en_main(squelette: Skeleton3D) -> Transform3D:
 	return squelette.get_bone_global_pose(_gauche.main) * _arc_dans_la_main
 
 
-func _carquois_maintenant(squelette: Skeleton3D) -> Transform3D:
-	return squelette.get_bone_global_pose(_hanches) * carquois_sur_les_hanches()
+## Le carquois, pendu à la hanche droite par le haut : il se balance.
+func pose_du_carquois() -> Transform3D:
+	var squelette: Skeleton3D = get_skeleton()
+	var repos: Transform3D = squelette.get_bone_global_rest(_hanches)
+	var au_repos := Transform3D(Basis(Vector3.BACK, balancement_du_carquois.y)
+			* Basis(Vector3.RIGHT, PENCHE_DU_CARQUOIS + balancement_du_carquois.x)
+			* Basis(Vector3.UP, PI * 0.5), CARQUOIS)
+	return squelette.get_bone_global_pose(_hanches) * repos.affine_inverse() * au_repos
 
 
 # --- Le corps ----------------------------------------------------------------
@@ -221,15 +259,44 @@ func _poser_les_jambes(squelette: Skeleton3D) -> void:
 	squelette.set_bone_global_pose(_hanches, hanches)
 	if campe <= 0.0:
 		return
-	# À l'arrêt : le pied gauche devant, le droit derrière, bien campé.
+	# À l'arrêt : bien campé. Pendant qu'il s'installe, il lève un peu les pieds.
+	var pas: float = sin(campe * PI) * HAUTEUR_DU_PAS
 	for i: int in 2:
-		var angle: float = ECART_DES_JAMBES * campe * (-1.0 if i == 0 else 1.0)
-		var axe: Vector3 = hanches.basis.x.normalized()
-		var pied: Basis = squelette.get_bone_global_pose(_pieds[i]).basis
-		var cuisse: Transform3D = squelette.get_bone_global_pose(_cuisses[i])
-		cuisse.basis = Basis(axe, angle) * cuisse.basis
-		squelette.set_bone_global_pose(_cuisses[i], cuisse)
-		_orienter(squelette, _pieds[i], pied)   # Le pied reste à plat.
+		var pied: Transform3D = squelette.get_bone_global_pose(_jambes[i].pied)
+		var place: Vector3 = PLACES_DES_PIEDS[i]
+		place.y = squelette.get_bone_global_rest(_jambes[i].pied).origin.y
+		var tourne := Basis(Vector3.UP, ANGLES_DES_PIEDS[i])
+		var a_plat: Basis = tourne * squelette.get_bone_global_rest(_jambes[i].pied).basis.orthonormalized()
+		_plier_la_jambe(squelette, _jambes[i], pied.origin.lerp(place, campe) + Vector3.UP * pas,
+				pied.basis.orthonormalized().slerp(a_plat, campe), tourne * Vector3.BACK, minf(1.0, campe * 3.0))
+
+
+# Pose une jambe : la cheville à `place`, le genou plié vers `vers_le_genou`.
+func _plier_la_jambe(squelette: Skeleton3D, jambe: Jambe, place: Vector3, pied: Basis,
+		vers_le_genou: Vector3, force: float) -> void:
+	var os: Array[int] = [jambe.cuisse, jambe.tibia, jambe.pied]
+	var geste: Array[Quaternion] = []
+	var repos: Array[Vector3] = []
+	for numero: int in os:
+		geste.append(squelette.get_bone_pose_rotation(numero))
+		repos.append(squelette.get_bone_global_rest(numero).origin)
+	var a: float = repos[0].distance_to(repos[1])
+	var b: float = repos[1].distance_to(repos[2])
+	var hanche: Vector3 = squelette.get_bone_global_pose(jambe.cuisse).origin
+	var vers: Vector3 = place - hanche
+	var distance: float = clampf(vers.length(), 0.2, (a + b) * 0.998)
+	var axe: Vector3 = vers.normalized()
+	var x: float = (a * a - b * b + distance * distance) / (2.0 * distance)
+	var devant: Vector3 = (vers_le_genou - axe * vers_le_genou.dot(axe)).normalized()
+	var genou: Vector3 = hanche + axe * x + devant * sqrt(maxf(a * a - x * x, 0.0))
+	_orienter_depuis_le_repos(squelette, jambe.cuisse, _repere(repos[1] - repos[0], Vector3.BACK),
+			_repere(genou - hanche, devant))
+	_orienter_depuis_le_repos(squelette, jambe.tibia, _repere(repos[2] - repos[1], Vector3.BACK),
+			_repere(hanche + axe * distance - genou, devant))
+	_orienter(squelette, jambe.pied, pied)
+	for i: int in os.size():
+		squelette.set_bone_pose_rotation(os[i],
+				geste[i].slerp(squelette.get_bone_pose_rotation(os[i]), force))
 
 
 func _poser_le_dos(squelette: Skeleton3D) -> void:
@@ -238,8 +305,11 @@ func _poser_le_dos(squelette: Skeleton3D) -> void:
 	var avant: Array[Basis] = []
 	for numero: int in os:
 		avant.append(squelette.get_bone_global_pose(numero).basis.orthonormalized())
-	var penche: float = -hauteur_de_tir * PART_DU_DOS_POUR_VISER_HAUT
-	var poitrine: float = lerpf(ANGLE_DE_LA_POITRINE_AU_DEPART, ANGLE_DE_LA_POITRINE, ouverture)
+	# Il respire ; arc bandé, il retient presque son souffle. Le tir le secoue.
+	var souffle: float = sin(_temps * TAU * SOUFFLES_PAR_SECONDE) * FORCE_DU_SOUFFLE * (1.0 - 0.7 * tension)
+	var penche: float = -hauteur_de_tir * PART_DU_DOS_POUR_VISER_HAUT + souffle - 0.35 * BUSTE_QUI_ENCAISSE * secousse
+	var poitrine: float = lerpf(ANGLE_DE_LA_POITRINE_AU_DEPART, ANGLE_DE_LA_POITRINE, ouverture) \
+			- BUSTE_QUI_ENCAISSE * secousse
 	for i: int in 3:
 		var voulu: Basis = Basis(Vector3.RIGHT, penche * PARTS_DU_DOS[i]) \
 				* Basis(Vector3.UP, lerpf(angle_des_jambes, poitrine, PARTS_DU_DOS[i]))
@@ -247,6 +317,10 @@ func _poser_le_dos(squelette: Skeleton3D) -> void:
 	# Le cou fait la moitié du chemin, la tête regarde la cible.
 	var cou: Basis = Basis(Vector3.RIGHT, penche) * Basis(Vector3.UP, poitrine * 0.55)
 	var tete: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir * 0.85) * Basis(Vector3.UP, poitrine * 0.05)
+	# Un coup d'œil vers le carquois quand la main y prend la flèche.
+	var coup_d_oeil: float = main_droite * (1.0 - smoothstep(0.0, 0.45, a_la_corde))
+	tete = Basis(Vector3.UP, REGARD_VERS_LE_CARQUOIS.x * coup_d_oeil) \
+			* Basis(Vector3.RIGHT, REGARD_VERS_LE_CARQUOIS.y * coup_d_oeil) * tete
 	_orienter(squelette, _cou, avant[3].slerp(cou, visee))
 	_orienter(squelette, _tete, avant[4].slerp(tete, visee))
 
@@ -266,8 +340,12 @@ func _poser_le_bras_gauche(squelette: Skeleton3D) -> void:
 	# L'arc levé vers la cible.
 	if visee > 0.0:
 		var part: float = smoothstep(0.0, 1.0, visee)
-		var tir := Basis(Vector3.RIGHT, -hauteur_de_tir)
-		var poignee: Vector3 = Vector3(POIGNEE_X, epaule.y, epaule.z) + tir * POIGNEE_DEPUIS_L_EPAULE
+		var baisse: float = 1.0 - smoothstep(0.0, TENSION_ARC_LEVE, maxf(tension, lacher))
+		# L'arc baissé pour encocher, incliné, et qui bascule après le tir.
+		var tir: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir + ARC_BAISSE * baisse + ARC_QUI_BASCULE * secousse) \
+				* Basis(Vector3.BACK, ARC_INCLINE)
+		var poignee: Vector3 = Vector3(POIGNEE_X, epaule.y, epaule.z) + tir * POIGNEE_DEPUIS_L_EPAULE \
+				+ POIGNEE_BAISSEE * baisse + _tremblement(0.0)
 		place = place.lerp(poignee + tir * POIGNET_GAUCHE, part)
 		main = main.slerp(tir * _orientation_de_la_main(_gauche, Vector3(0, 0, 1), Vector3(-1, 0, 0)), part)
 		coude = coude.lerp(Vector3(0.6, -0.8, 0.0), part)
@@ -289,14 +367,16 @@ func _poser_le_bras_gauche(squelette: Skeleton3D) -> void:
 
 func _poser_le_bras_droit(squelette: Skeleton3D) -> void:
 	# Au carquois : la main descend sur les plumes.
-	var carquois: Transform3D = _carquois_maintenant(squelette)
+	var carquois: Transform3D = pose_du_carquois()
 	var haut: Vector3 = carquois.basis.y.normalized()
 	var au_carquois: Vector3 = carquois.origin + haut * (PRISE_DE_LA_FLECHE + POIGNET_DROIT.z)
 	var main_carquois: Basis = _orientation_de_la_main(_droit, -haut, Vector3(1, 0, 0))
 	# Sur la corde.
 	var arc: Transform3D = _arc_en_main(squelette)
-	var recul: float = 0.13 * lacher
-	var a_la_joue: Vector3 = arc * (POIGNET_DROIT + Vector3(0.05 * lacher, 0.0, distance_de_la_corde() + recul))
+	# Après le tir, la main ouverte file en arrière, le long de la mâchoire.
+	var recul: Vector3 = MAIN_APRES_LE_TIR * ease(lacher, 0.4)
+	var a_la_joue: Vector3 = arc * (POIGNET_DROIT + recul + Vector3(0.0, 0.0, distance_de_la_corde())) \
+			+ _tremblement(2.0) * 0.6
 	var main_corde: Basis = _orientation_de_la_main(_droit,
 			arc.basis * Vector3(-0.12, 0.0, -1.0), arc.basis * Vector3(-1.0, 0.0, 0.1))
 	# Entre les deux, un arc de cercle qui passe à côté de l'épaule.
@@ -362,6 +442,14 @@ func _fermer_les_doigts(squelette: Skeleton3D, bras: Bras, ferme: float, force: 
 				* Quaternion(phalange["axe"], deg_to_rad(angles[phalange["rang"]]) * ferme)
 		squelette.set_bone_pose_rotation(phalange["os"],
 				squelette.get_bone_pose_rotation(phalange["os"]).slerp(voulu, force))
+
+
+# Les mains qui tremblent quand le bras fatigue. `decalage` : pour que les deux
+# mains ne tremblent pas ensemble.
+func _tremblement(decalage: float) -> Vector3:
+	var t: float = _temps + decalage
+	return Vector3(sin(t * 47.0) + 0.6 * sin(t * 71.0), sin(t * 53.0) + 0.6 * sin(t * 83.0), 0.0) \
+			* (TREMBLEMENT_DES_MAINS * fatigue * 0.6)
 
 
 # --- Petits outils -----------------------------------------------------------
