@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/zones/brumefer/brumefer.gd" id="1_script"]
+[ext_resource type="Script" path="res://scenes/zones/porte_de_ville/porte_de_ville.gd" id="40_porte"]
 [ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
 [ext_resource type="PackedScene" path="res://assets/modeles/decor/brumefer/brumefer.glb" id="3_decor"]
 [ext_resource type="Shader" path="res://scenes/zones/chateau/ciel_chateau.gdshader" id="4_ciel"]
@@ -321,3 +322,7 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30, 5, -17)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, -70)
 zone = "res://scenes/zones/mine/mine.tscn"
 titre = "La mine"
+
+[node name="PorteDeVille" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 57.8)
+script = ExtResource("40_porte")

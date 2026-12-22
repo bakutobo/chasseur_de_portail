@@ -22,7 +22,7 @@ const TAILLE_TITRE: int = 40
 const TAILLE_NOM: int = 26
 const TAILLE_TEXTE: int = 19
 const TAILLE_MESSAGE: int = 22
-const COULEUR_GRISE: Color = Color(0.55, 0.53, 0.5)
+const COULEUR_GRISE: Color = StyleJeu.TEXTE_GRISE
 const COULEUR_OR: Color = Color(1.0, 0.82, 0.32)
 const AUTRES_ARMES: String = "Dague, lance"
 
@@ -155,7 +155,7 @@ func _fabriquer() -> void:
 	add_child(centre)
 	var cadre := PanelContainer.new()
 	cadre.custom_minimum_size = Vector2(LARGEUR, 0)
-	cadre.add_theme_stylebox_override("panel", _style_cadre())
+	cadre.add_theme_stylebox_override("panel", StyleJeu.cadre_de_fenetre())
 	centre.add_child(cadre)
 	var colonne := VBoxContainer.new()
 	colonne.add_theme_constant_override("separation", 14)
@@ -249,14 +249,7 @@ func _ligne(sorte: Icone.Sorte, nom: String, action: Callable) -> Array:
 func _bouton(texte: String) -> Button:
 	var bouton := Button.new()
 	bouton.text = texte
-	bouton.add_theme_font_size_override("font_size", 22)
-	bouton.add_theme_stylebox_override("normal", StyleJeu.boite(Color(0.16, 0.13, 0.1), 2, StyleJeu.LAITON, 2))
-	bouton.add_theme_stylebox_override("hover", StyleJeu.boite(Color(0.26, 0.2, 0.12), 2, StyleJeu.LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("focus", StyleJeu.boite(Color(0.26, 0.2, 0.12), 3, StyleJeu.LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("pressed", StyleJeu.boite(Color(0.36, 0.27, 0.14), 2, StyleJeu.LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("disabled", StyleJeu.boite(Color(0.1, 0.09, 0.08), 1, Color(0.3, 0.27, 0.22), 2))
-	bouton.add_theme_color_override("font_color", StyleJeu.TEXTE)
-	bouton.add_theme_color_override("font_disabled_color", COULEUR_GRISE)
+	StyleJeu.habiller_bouton(bouton, 22)
 	return bouton
 
 
@@ -280,12 +273,3 @@ func _filet() -> ColorRect:
 	ligne.color = StyleJeu.LAITON
 	ligne.custom_minimum_size = Vector2(0, 2)
 	return ligne
-
-
-func _style_cadre() -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleJeu.boite(Color(0.05, 0.045, 0.04, 0.96), 3, StyleJeu.LAITON, 4)
-	style.content_margin_left = 28
-	style.content_margin_right = 28
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
-	return style

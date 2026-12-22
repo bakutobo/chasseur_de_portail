@@ -26,6 +26,7 @@
 [ext_resource type="Shader" path="res://scenes/zones/ville_accueil/ciel_ville.gdshader" id="60_ciel"]
 [ext_resource type="Texture2D" path="res://assets/textures/ville/bruit.png" id="61_bruit"]
 [ext_resource type="Script" path="res://scenes/zones/ville_accueil/moulin_vivant.gd" id="62_moulin"]
+[ext_resource type="Script" path="res://scenes/zones/porte_de_ville/porte_de_ville.gd" id="63_porte"]
 
 [sub_resource type="BoxShape3D" id="Forme_sol"]
 size = Vector3(140, 1, 140)
@@ -466,6 +467,10 @@ sol = NodePath("../Sol")
 
 [node name="AutelsDesFruits" parent="." instance=ExtResource("52_autels")]
 transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 15.5, 0, 14)
+
+[node name="PorteDeVille" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.6)
+script = ExtResource("63_porte")
 
 [node name="ObjetsDeLaVille" type="Node3D" parent="."]
 script = ExtResource("51_objets")

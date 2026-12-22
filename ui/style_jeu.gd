@@ -18,6 +18,7 @@ const SANG_VIF: Color = Color(0.90, 0.15, 0.12)
 const TRACE: Color = Color(0.92, 0.80, 0.62, 0.75)   # la vie qui vient d'être perdue
 const TEXTE: Color = Color(0.93, 0.90, 0.84)
 const TEXTE_DISCRET: Color = Color(0.86, 0.83, 0.77)
+const TEXTE_GRISE: Color = Color(0.55, 0.53, 0.5)   # ce qu'on ne peut pas choisir
 const CONTOUR: Color = Color(0.02, 0.02, 0.02, 0.9)
 
 
@@ -50,3 +51,25 @@ static func habiller_texte(texte: Label, taille: int, couleur: Color = TEXTE) ->
 	texte.add_theme_color_override("font_color", couleur)
 	texte.add_theme_color_override("font_outline_color", CONTOUR)
 	texte.add_theme_constant_override("outline_size", maxi(3, taille / 7))
+
+
+## Habille un bouton : fond brun, bord de laiton, plus clair quand il est choisi.
+static func habiller_bouton(bouton: Button, taille: int) -> void:
+	bouton.add_theme_font_size_override("font_size", taille)
+	bouton.add_theme_stylebox_override("normal", boite(Color(0.16, 0.13, 0.1), 2, LAITON, 2))
+	bouton.add_theme_stylebox_override("hover", boite(Color(0.26, 0.2, 0.12), 2, LAITON_CLAIR, 2))
+	bouton.add_theme_stylebox_override("focus", boite(Color(0.26, 0.2, 0.12), 3, LAITON_CLAIR, 2))
+	bouton.add_theme_stylebox_override("pressed", boite(Color(0.36, 0.27, 0.14), 2, LAITON_CLAIR, 2))
+	bouton.add_theme_stylebox_override("disabled", boite(Color(0.1, 0.09, 0.08), 1, Color(0.3, 0.27, 0.22), 2))
+	bouton.add_theme_color_override("font_color", TEXTE)
+	bouton.add_theme_color_override("font_disabled_color", TEXTE_GRISE)
+
+
+## Le grand cadre d'une fenêtre (la boutique, le choix de la ville).
+static func cadre_de_fenetre() -> StyleBoxFlat:
+	var style: StyleBoxFlat = boite(Color(0.05, 0.045, 0.04, 0.96), 3, LAITON, 4)
+	style.content_margin_left = 28
+	style.content_margin_right = 28
+	style.content_margin_top = 22
+	style.content_margin_bottom = 22
+	return style

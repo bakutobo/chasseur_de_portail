@@ -65,6 +65,8 @@ Partie.changer_zone("res://scenes/zones/qg/qg.tscn")
 
 `ville_accueil` est le bourg fortifié où l'on arrive au lancement (`Partie.ZONE_DE_DEPART`, voir la section 15). On en part par la séquence « le portail surgit », qui mène au `chateau` abandonné (section 16) ; le portail du retour, ouvert après le boss, y ramène.
 
+**D'une ville à l'autre**, on passe par la porte : le nœud `PorteDeVille` (`scenes/zones/porte_de_ville/`), posé dans la porte de `ville_accueil` et de `brumefer`. Quand le héros s'en approche, G ouvre la liste des villes (`ui/choix_de_ville/`) ; il part, l'écran devient noir (`VoileDeVoyage`) et il arrive à la porte de l'autre ville. Toutes les villes sont ouvertes dès le début. Ajouter une ville : une ligne dans `Sauvegarde.VILLES`, une dans `ChoixDeVille.FICHES`, et un `PorteDeVille` dans sa porte. Contrôle : `scenes/outils/controle_portes`.
+
 `salle_test` est la salle grise pour essayer le héros. On n'y arrive plus en jouant : pour y aller, remettre son chemin dans `Partie.ZONE_DE_DEPART` le temps d'un essai. Elle n'a plus de caméra : celle du héros (`Heros/PivotCamera/BrasCamera/Camera`) prend le relais.
 
 `arene_test` est l'arène où les créatures sortent d'un portail, vague après vague. On y entre par le portail bleu de `salle_test`.
