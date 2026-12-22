@@ -101,6 +101,17 @@ const PART_VITESSE_RECUL: float = 0.55
 ## s'est enfuie, un mur la gêne...).
 const DUREE_MAX_D_UN_JETON: float = 3.0
 
+## Quand elle garde ses distances face à une cible qui bouge, elle avance une
+## image, s'arrête une image, repart... Ses gestes suivent donc sa vitesse
+## moyenne (sur DUREE_DE_LA_MOYENNE) : elle marche au pas de sa cible, au lieu
+## d'hésiter vingt fois par seconde entre marcher et s'arrêter. Elle se met à
+## marcher au-dessus de VITESSE_DE_DEPART, et s'arrête sous VITESSE_D_ARRET ou
+## après DUREE_D_ARRET sans bouger. Ses déplacements, eux, ne changent pas.
+const DUREE_DE_LA_MOYENNE: float = 0.15
+const VITESSE_DE_DEPART: float = 0.5
+const VITESSE_D_ARRET: float = 0.2
+const DUREE_D_ARRET: float = 0.2
+
 ## Ce qui se voit.
 const FONDU_ANIMATION: float = 0.12
 const DUREE_FLASH: float = 0.12
@@ -234,6 +245,9 @@ var _taille: float = 1.0
 var _voile: StandardMaterial3D = null
 # Marcher, trotter, courir avec les bons gestes (voir `deplacement_anime.gd`).
 var _deplacement: DeplacementAnime = null
+var _vitesse_moyenne: float = 0.0     # Celle que montrent ses gestes (négative : elle recule).
+var _temps_sans_bouger: float = 0.0
+var _marche: bool = false             # Ses gestes la montrent-ils en train de marcher ?
 var _position_du_modele: Vector3 = Vector3.ZERO   # Où est son modèle quand elle ne tremble pas.
 
 @onready var _modele: Node3D = $Modele
@@ -384,6 +398,7 @@ func _agir(delta: float) -> void:
 func _changer_etat(nouvel_etat: Etat) -> void:
 	etat = nouvel_etat
 	_temps_etat = 0.0
+	_marche = false
 	# Son attaque est finie ou coupée, elle est sonnée, ou morte : elle rend
 	# son jeton (voir `JetonsDAttaque`). Elle le prend pendant la poursuite :
 	# on ne revient jamais à la poursuite en le gardant.
@@ -465,7 +480,28 @@ func _agir_en_poursuite(delta: float) -> void:
 	# Repos, marche, trot ou course : le geste qui va avec sa vitesse. Si elle
 	# recule en regardant sa cible (le Mage), le geste est joué à l'envers.
 	var recule: bool = vitesse_voulue.dot(direction_regard()) < 0.0
-	_deplacement.animer(vitesse_voulue.length() * (-1.0 if recule else 1.0))
+	_animer_le_deplacement(vitesse_voulue.length() * (-1.0 if recule else 1.0), delta)
+
+
+# Joue la marche ou le repos d'après sa vitesse moyenne (voir DUREE_DE_LA_MOYENNE).
+func _animer_le_deplacement(vitesse_du_moment: float, delta: float) -> void:
+	if _temps_etat <= delta:
+		_vitesse_moyenne = vitesse_du_moment  # Elle vient de changer d'état : rien à moyenner.
+	_vitesse_moyenne = lerpf(vitesse_du_moment, _vitesse_moyenne, exp(-delta / DUREE_DE_LA_MOYENNE))
+	_temps_sans_bouger = 0.0 if absf(vitesse_du_moment) > VITESSE_MINIMALE else _temps_sans_bouger + delta
+	# En plein demi-tour (elle avançait, elle recule), sa vitesse moyenne passe
+	# par zéro : elle bouge encore, elle ne s'arrête pas.
+	var est_lente: bool = absf(_vitesse_moyenne) < VITESSE_D_ARRET and _temps_sans_bouger > 0.0
+	if est_lente or _temps_sans_bouger >= DUREE_D_ARRET:
+		_marche = false
+	elif absf(_vitesse_moyenne) > VITESSE_DE_DEPART:
+		_marche = true
+	if not _marche:
+		_deplacement.animer(0.0)
+		return
+	# Au moins la vitesse de la marche la plus lente que `animer` sait montrer.
+	var montree: float = maxf(absf(_vitesse_moyenne), DeplacementAnime.VITESSE_MINIMALE)
+	_deplacement.animer(montree * signf(_vitesse_moyenne))
 
 
 func _agir_en_preparation(delta: float) -> void:
