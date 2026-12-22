@@ -120,6 +120,13 @@ const TISSUS: Array[Array] = [
 	["Tabard", [14.0, 5.0, 1.6], 3.2],
 	["Plumet", [60.0, 25.0, 12.0], 3.2],
 ]
+## Le tabard passe devant la jupe de maille, plus large que les cuisses : des
+## rayons plus grands, sinon la maille le traverse dès qu'une jambe avance.
+const CORPS_SOUS_LE_TABARD: Array = [
+	["Hips", "UpperChest", 0.17],
+	["LeftUpperLeg", "LeftLowerLeg", 0.20], ["RightUpperLeg", "RightLowerLeg", 0.20],
+	["LeftLowerLeg", "LeftFoot", 0.10], ["RightLowerLeg", "RightFoot", 0.10],
+]
 ## L'os que l'animateur déplace pour faire avancer le corps.
 const PISTE_RACINE: NodePath = ^"%GeneralSkeleton:Root"
 
@@ -160,6 +167,10 @@ var _main_sur_le_fourreau: TenueDeLame = null
 var _cible_de_la_main: Marker3D = null
 # Empêche l'épée d'entrer dans le corps du héros (voir `garde_de_lame.gd`).
 var _garde_de_lame: GardeDeLame = null
+## Pose le corps quand le héros a un arc (commandé par `arc_heros.gd`).
+var geste_de_l_arc: GesteDeLArc = null
+## Vrai quand il recule en visant à l'arc : la marche se joue à l'envers.
+var marche_a_reculons: bool = false
 var _encaisse: EncaisserCoup = null
 # Le geste de la potion, et où on en est (moins que 0 : il ne boit pas).
 var _geste_potion: GesteDuHaut = null
@@ -216,6 +227,10 @@ func _ready() -> void:
 	_preparer_le_bras_arme()
 	_preparer_la_potion()
 	_preparer_le_fourreau()
+	geste_de_l_arc = GesteDeLArc.new()
+	geste_de_l_arc.name = "GesteDeLArc"
+	_squelette.add_child(geste_de_l_arc)
+	geste_de_l_arc.installer()
 	# Les pieds se posent sur le vrai sol (marches, pentes : voir `pieds_au_sol.gd`).
 	SolDesPieds.ecouter()
 	# Les effets de combat sont dessinés une fois au chargement de chaque zone.
@@ -495,6 +510,8 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 			fondu = FONDU_GARDE  # Il se redresse doucement.
 		_joueur.play(nom, fondu)
 	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
+	if marche_a_reculons and nom == &"Walk":
+		_joueur.speed_scale *= -1.0
 
 
 # --- La potion -------------------------------------------------------------
@@ -660,6 +677,8 @@ func _preparer_les_tissus() -> void:
 		tissu.frein = piece[2]
 		if piece[0] == "Cape":
 			tissu.bouclier = _bouclier_au_dos
+		elif piece[0] == "Tabard":
+			tissu.corps = CORPS_SOUS_LE_TABARD
 		_squelette.add_child(tissu)
 
 

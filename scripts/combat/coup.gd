@@ -30,5 +30,7 @@ var duree_projection: float = 0.0
 ## Vrai pour une blessure qui fait perdre des PV sans faire broncher la cible
 ## (le saignement du Fruit de Ronce) : ni recul, ni sursaut, ni déséquilibre.
 var est_sans_reaction: bool = false
+## Vrai pour une flèche : elle a ses propres bruits (voir `fleche.gd`).
+var est_une_fleche: bool = false
 ## Celui qui a donné le coup (pour savoir à qui renvoyer un contre).
 var attaquant: Node3D = null

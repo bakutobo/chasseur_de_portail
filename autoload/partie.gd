@@ -34,6 +34,11 @@ const SOIN_POTION: float = 0.4
 const PALIERS_EPEE_MAX: int = 5
 const PRIX_PALIER_EPEE: int = 200
 const BONUS_PAR_PALIER: float = 0.15
+## L'arc et son carquois s'achètent une fois. Le carquois se remplit tout seul,
+## gratuitement, quand on revient dans la ville d'accueil.
+const PRIX_ARC: int = 120
+const FLECHES_MAX: int = 20
+const VILLE_QUI_REMPLIT_LE_CARQUOIS: String = "VilleAccueil"
 ## Le premier fruit que donne le coffre du donjon ; les suivants sont tirés au hasard.
 const PREMIER_FRUIT: String = "braise"
 ## Une élite lâche trois fois plus d'or.
@@ -53,6 +58,8 @@ var points_de_competence: int = 0
 var or_: int = OR_DE_DEPART
 var potions: int = POTIONS_DE_DEPART
 var palier_epee: int = 0
+var possede_l_arc: bool = false
+var fleches: int = 0
 ## L'or gagné dans le donjon en cours, pas encore donné (voir `DONJONS`), et
 ## combien de créatures y sont tombées (pour le bilan du coffre).
 var or_du_donjon: int = 0
@@ -165,6 +172,9 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 	zone_actuelle = scene.instantiate()
 	_conteneur_zone.add_child(zone_actuelle)
 
+	if possede_l_arc and String(zone_actuelle.name) == VILLE_QUI_REMPLIT_LE_CARQUOIS:
+		remplir_le_carquois()
+
 	# 3. On prévient tout le monde.
 	Evenements.zone_changee.emit(zone_actuelle)
 
@@ -270,6 +280,40 @@ func renforcer_l_epee() -> bool:
 	if prix == 0 or not depenser(prix):
 		return false
 	palier_epee += 1
+	return true
+
+
+## Achète l'arc et son carquois plein. Répond vrai si c'est fait.
+func acheter_l_arc() -> bool:
+	if possede_l_arc or not depenser(PRIX_ARC):
+		return false
+	donner_l_arc()
+	return true
+
+
+## Le héros reçoit l'arc et un carquois plein.
+func donner_l_arc() -> void:
+	possede_l_arc = true
+	remplir_le_carquois()
+
+
+func remplir_le_carquois() -> void:
+	fleches = FLECHES_MAX
+	Evenements.fleches_changees.emit(fleches, FLECHES_MAX)
+
+
+## Une flèche de moins (elle vient d'être tirée).
+func utiliser_une_fleche() -> void:
+	fleches = maxi(0, fleches - 1)
+	Evenements.fleches_changees.emit(fleches, FLECHES_MAX)
+
+
+## Une flèche ramassée. Répond faux si le carquois est plein.
+func ramasser_une_fleche() -> bool:
+	if fleches >= FLECHES_MAX:
+		return false
+	fleches += 1
+	Evenements.fleches_changees.emit(fleches, FLECHES_MAX)
 	return true
 
 

@@ -53,6 +53,7 @@ const MOTS_PAR_ARME: Dictionary = {
 	"Poings": ["POW !", "BAM !", "PAF !"],
 	"Dague": ["TCHAK !", "SHK !", "ZIP !"],
 	"Epee": ["SHING !", "ZWIP !", "SWISH !"],
+	"Arc": ["TCHAK !", "THUNK !"],
 	"Lance": ["FWOUSH !", "TCHAK !", "SPLATCH !"],
 }
 const MOTS_PAR_DEFAUT: Array[String] = ["PAF !"]

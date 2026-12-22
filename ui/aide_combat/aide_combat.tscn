@@ -39,7 +39,7 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 48.0
-offset_top = -480.0
+offset_top = -514.0
 offset_right = 700.0
 offset_bottom = -104.0
 grow_vertical = 0
@@ -52,6 +52,7 @@ theme_override_constants/separation = 36
 layout_mode = 2
 text = "Clic gauche
 Clic droit ou F
+1, 2, 3
 X
 Maj
 Espace
@@ -59,12 +60,15 @@ Tab
 E
 R
 A
-V"
+V
+C
+G"
 
 [node name="Actions" type="Label" parent="Touches/Colonnes"]
 layout_mode = 2
-text = "frapper (3 clics : enchaînement)
+text = "frapper (arc : maintenir, puis relâcher)
 parer, bouclier levé si maintenu
+poings, épée, arc
 sortir ou ranger l'épée
 esquiver
 sauter

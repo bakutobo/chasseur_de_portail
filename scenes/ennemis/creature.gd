@@ -199,6 +199,10 @@ const ELITE_OPACITE: float = 0.22
 @export var bras_armes: Array[String] = ["R"]
 ## Le geste dont la première image donne la pose de ces bras.
 @export var geste_de_tenue: StringName = &"repos"
+## Ses propres gestes pour se déplacer, avec leur vitesse en m/s (voir
+## `DeplacementAnime`). Vide : elle prend les allures communes, et ses bras
+## armés gardent la pose de `geste_de_tenue`.
+@export var gestes_propres: Dictionary[String, float] = {}
 
 ## L'état en cours de la machine à états.
 var etat: Etat = Etat.POURSUITE
@@ -255,7 +259,7 @@ func _ready() -> void:
 			maillage.material_overlay = _voile
 	_alerte.visible = false
 	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
-	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue)
+	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue, false, gestes_propres)
 	var squelette: Skeleton3D = _modele.find_children("*", "Skeleton3D", true, false)[0]
 	# Ses pieds se posent sur le vrai sol (voir `pieds_au_sol.gd`).
 	PiedsAuSol.installer(squelette, self)

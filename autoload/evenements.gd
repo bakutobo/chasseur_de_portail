@@ -121,6 +121,21 @@ signal or_change(total: int, gain: int)
 @warning_ignore("unused_signal")
 signal potions_changees(nombre: int, maximum: int)
 
+## Le nombre de flèches a changé (tir, flèche ramassée, achat, retour en ville).
+@warning_ignore("unused_signal")
+signal fleches_changees(nombre: int, maximum: int)
+
+## Le héros vise à l'arc. Sur l'écran : `courbe` est le chemin de la flèche
+## (vide : on ne vise plus), `arrivee` l'endroit où elle se plante
+## (`Vector2.INF` : nulle part). `sur_un_ennemi` : elle arrive sur une créature.
+## `parfait` : c'est le moment de lâcher. Le viseur de l'interface écoute.
+@warning_ignore("unused_signal")
+signal visee_a_l_arc(courbe: PackedVector2Array, arrivee: Vector2, sur_un_ennemi: bool, parfait: bool)
+
+## Le héros a lâché la corde juste au bon moment.
+@warning_ignore("unused_signal")
+signal tir_parfait
+
 ## Une créature vient de lâcher de l'or à cet endroit (pour l'afficher).
 @warning_ignore("unused_signal")
 signal or_lache(quantite: int, position: Vector3)

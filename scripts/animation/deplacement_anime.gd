@@ -37,6 +37,12 @@ class_name DeplacementAnime
 ## tourner l'os de la créature d'autant. Les corps ont les mêmes proportions :
 ## c'est le même mannequin de départ.
 ##
+## LES GESTES À ELLE. Une créature peut aussi avoir ses propres gestes de
+## déplacement, faits pour son corps et ses armes (le Colosse : « marche » et
+## « recul »). On les donne avec leur vitesse (`gestes_propres`) et ils
+## remplacent tout ce qui précède : ni mélange, ni bras figé. Un geste à
+## vitesse négative sert à reculer.
+##
 ## Les allures sont fabriquées une seule fois par sorte de créature, au
 ## premier besoin (quelques dixièmes de seconde), puis partagées.
 
@@ -114,7 +120,8 @@ var _animation: AnimationPlayer = null
 var _squelette: Skeleton3D = null
 var _noms: Array[StringName] = []
 var _allure: int = -1
-# La vitesse et la durée de chaque allure (rangées avec la bibliothèque).
+# La vitesse et la durée de chaque allure (rangées avec la bibliothèque). Une
+# vitesse négative : un geste fait pour reculer (voir `gestes_propres`).
 var _vitesses: Array[float] = []
 var _durees: Array[float] = []
 var _vitesse_actuelle: float = 0.0
@@ -122,9 +129,10 @@ var _vitesse_actuelle: float = 0.0
 
 ## Prépare le déplacement d'une créature. `bras_armes` : les bras qui tiennent
 ## une arme, par exemple ["R"]. `geste_de_tenue` : le geste où ces bras ont
-## la bonne pose (sa première image est prise).
+## la bonne pose (sa première image est prise). `gestes_propres` : les gestes de
+## déplacement de la créature elle-même, { nom du geste : vitesse en m/s }.
 static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_tenue: StringName = &"repos",
-		sauver: bool = false) -> DeplacementAnime:
+		sauver: bool = false, gestes_propres: Dictionary = {}) -> DeplacementAnime:
 	var deplacement: DeplacementAnime = DeplacementAnime.new()
 	deplacement._animation = animation
 	deplacement._squelette = animation.get_node(animation.root_node).find_children("*", "Skeleton3D", true, false)[0]
@@ -133,6 +141,8 @@ static func installer(animation: AnimationPlayer, bras_armes: Array, geste_de_te
 		var modele: String = animation.get_parent().scene_file_path.get_file().get_basename()
 		if ALLURES_A_ELLES.has(modele):
 			_bibliotheques[fichier] = _ranger_ses_allures(animation, ALLURES_A_ELLES[modele])
+		elif not gestes_propres.is_empty():
+			_bibliotheques[fichier] = _ranger_les_gestes_propres(animation, gestes_propres)
 		elif not sauver and ResourceLoader.exists(fichier):
 			# Déjà fabriquée et rangée : on la charge (presque instantané).
 			_bibliotheques[fichier] = load(fichier)
@@ -170,6 +180,21 @@ static func _ranger_ses_allures(animation: AnimationPlayer, vitesses: Array) -> 
 	return bibliotheque
 
 
+# Range les gestes de déplacement de la créature comme des allures.
+static func _ranger_les_gestes_propres(animation: AnimationPlayer, gestes_propres: Dictionary) -> AnimationLibrary:
+	var bibliotheque: AnimationLibrary = AnimationLibrary.new()
+	var vitesses: Array[float] = []
+	var durees: Array[float] = []
+	for nom: String in gestes_propres:
+		var geste: Animation = animation.get_animation(nom)
+		bibliotheque.add_animation(StringName("allure_%d" % vitesses.size()), geste)
+		vitesses.append(gestes_propres[nom])
+		durees.append(geste.length)
+	bibliotheque.set_meta(&"vitesses", vitesses)
+	bibliotheque.set_meta(&"durees", durees)
+	return bibliotheque
+
+
 ## Où est rangée la bibliothèque d'allures d'une sorte de créature.
 static func _fichier_de_la_bibliotheque(animation: AnimationPlayer, bras_armes: Array, geste_de_tenue: StringName) -> String:
 	var modele: String = animation.get_parent().scene_file_path.get_file().get_basename()
@@ -188,10 +213,12 @@ func se_deplace() -> bool:
 
 ## Choisit et joue le bon geste pour avancer à `vitesse_sol` (en m/s), ou
 ## « repos » si la créature est presque arrêtée. Une vitesse négative : elle
-## recule (le geste est joué à l'envers).
+## recule (avec son geste de recul si elle en a un, sinon à l'envers).
 func animer(vitesse_sol: float, geste_de_repos: StringName = &"repos") -> void:
 	var sens: float = -1.0 if vitesse_sol < 0.0 else 1.0
 	vitesse_sol = absf(vitesse_sol)
+	# Elle a un geste fait pour reculer : il se joue à l'endroit.
+	var a_un_recul: bool = sens < 0.0 and _vitesses.any(func(v: float) -> bool: return v < 0.0)
 	var taille: float = absf(_squelette.global_basis.get_scale().x)
 	var vitesse_du_modele: float = vitesse_sol / maxf(0.01, taille)
 	if vitesse_sol < VITESSE_MINIMALE:
@@ -202,17 +229,19 @@ func animer(vitesse_sol: float, geste_de_repos: StringName = &"repos") -> void:
 		return
 
 	var vient_de_partir: bool = not se_deplace()
-	var lecture: float = 0.0 if vient_de_partir else vitesse_du_modele / _vitesses[_allure]
+	var lecture: float = 0.0 if vient_de_partir else vitesse_du_modele / absf(_vitesses[_allure])
+	if not vient_de_partir and a_un_recul != (_vitesses[_allure] < 0.0):
+		lecture = 0.0  # Elle avançait et se met à reculer (ou l'inverse).
 	if vient_de_partir or lecture < LECTURE_MIN or lecture > LECTURE_MAX:
 		var ancienne_part: float = 0.0
 		if not vient_de_partir:
 			ancienne_part = _animation.current_animation_position / _animation.current_animation_length
-		_allure = _allure_la_plus_proche(vitesse_du_modele)
+		_allure = _allure_la_plus_proche(vitesse_du_modele, a_un_recul)
 		_animation.play(_noms[_allure], duree_du_fondu(_animation.current_animation, _noms[_allure]))
 		# Les allures commencent toutes pied gauche en avant : on garde le même
 		# moment du pas, pour que les jambes ne sautent pas.
 		_animation.seek(ancienne_part * _durees[_allure])
-	_animation.speed_scale = sens * clampf(vitesse_du_modele / _vitesses[_allure],
+	_animation.speed_scale = (1.0 if a_un_recul else sens) * clampf(vitesse_du_modele / absf(_vitesses[_allure]),
 			LECTURE_LIMITE_MIN, LECTURE_LIMITE_MAX)
 
 
@@ -280,11 +309,13 @@ static func vitesse_pour_s_arreter_dans(distance: float) -> float:
 
 # --- Fabrication des allures --------------------------------------------------
 
-func _allure_la_plus_proche(vitesse_du_modele: float) -> int:
+func _allure_la_plus_proche(vitesse_du_modele: float, pour_reculer: bool = false) -> int:
 	var meilleure: int = 0
 	var meilleur_ecart: float = INF
 	for numero: int in _vitesses.size():
-		var ecart: float = absf(log(vitesse_du_modele / _vitesses[numero]))
+		if (_vitesses[numero] < 0.0) != pour_reculer:
+			continue
+		var ecart: float = absf(log(vitesse_du_modele / absf(_vitesses[numero])))
 		if ecart < meilleur_ecart:
 			meilleur_ecart = ecart
 			meilleure = numero
