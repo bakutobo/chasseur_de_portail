@@ -10,7 +10,7 @@ class_name VieDeLaVille
 ##   autour de `Poulailler` ;
 ## - plante les arbres (marqueurs `Arbre_xx` du décor, et `ArbreLointain_xx`
 ##   pour la forêt hors des murs) et fait tomber quelques-unes de leurs feuilles ;
-## - fait sonner de temps en temps une cloche lointaine.
+## - fait sonner de temps en temps la cloche du beffroi.
 ## Les habitants, les chemins, les pigeons, les hirondelles, la fontaine et les
 ## sons d'ambiance sont des nœuds de la scène (enfants de ce nœud) : on les
 ## règle et on en ajoute dans l'éditeur. Voir ARCHITECTURE.md, section 15.
@@ -55,9 +55,9 @@ const ECORCE_RUGOSITE: Texture2D = preload("res://assets/textures/ville/ecorce_r
 ## La forêt est loin : au-delà de cette distance, on ne la dessine plus.
 const DISTANCE_FORET: float = 260.0
 const FEUILLES_PAR_ARBRE: int = 6
-## La cloche : de temps en temps, loin derrière les remparts.
+## La cloche du beffroi, dans la ville haute : de temps en temps.
 const PAUSE_ENTRE_CLOCHES: Vector2 = Vector2(70.0, 140.0)
-const POSITION_CLOCHE: Vector3 = Vector3(-10.0, 22.0, -36.0)
+const POSITION_CLOCHE: Vector3 = Vector3(0.0, 20.0, -41.0)
 const VOLUME_CLOCHE: float = -6.0
 const DUREE_DU_SILENCE: float = 3.0
 

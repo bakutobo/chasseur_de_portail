@@ -2160,27 +2160,36 @@ def finir():
                               export_all_vertex_colors=False)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.context.preferences.view.use_translate_new_dataname = False
-random.seed(1789)     # Toujours le même hasard : la ville ne change pas d'un essai à l'autre.
 MAT = {}
-for nom_, couleur_ in MATIERES.items():
-    MAT[nom_] = bpy.data.materials.new(nom_)
-    MAT[nom_].diffuse_color = (*couleur_, 1.0)
-    MAT[nom_].use_nodes = True
-    MAT[nom_].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*couleur_, 1.0)
 
-la_porte()
-terrasse_basse()
-mur_de_terrasse(10.0, 0.0, HAUT_FORGE)
-escalier(22.0, 10.0, 0.0, HAUT_FORGE)
-la_forge()
-terrasse_de_la_forge()
-mur_de_terrasse(-38.0, HAUT_FORGE, HAUT_MINE)
-escalier(-26.0, -38.0, HAUT_FORGE, HAUT_MINE)
-la_mine()
-le_sol()               # Après les bâtiments : la neige s'entasse contre eux.
-les_falaises()
-les_montagnes()
-les_sapins()
-finir()
+
+def preparer(graine):
+    """Une scène vide, un hasard toujours pareil, et les matières de MATIERES."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.view.use_translate_new_dataname = False
+    random.seed(graine)     # Toujours le même hasard : la ville ne change pas d'un essai à l'autre.
+    for nom, couleur in MATIERES.items():
+        MAT[nom] = bpy.data.materials.new(nom)
+        MAT[nom].diffuse_color = (*couleur, 1.0)
+        MAT[nom].use_nodes = True
+        MAT[nom].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*couleur, 1.0)
+
+
+# `ville_accueil.py` se sert aussi des outils de ce fichier (`import brumefer`) :
+# Brumefer elle-même n'est construite que si on lance ce script directement.
+if __name__ == "__main__":
+    preparer(1789)
+    la_porte()
+    terrasse_basse()
+    mur_de_terrasse(10.0, 0.0, HAUT_FORGE)
+    escalier(22.0, 10.0, 0.0, HAUT_FORGE)
+    la_forge()
+    terrasse_de_la_forge()
+    mur_de_terrasse(-38.0, HAUT_FORGE, HAUT_MINE)
+    escalier(-26.0, -38.0, HAUT_FORGE, HAUT_MINE)
+    la_mine()
+    le_sol()               # Après les bâtiments : la neige s'entasse contre eux.
+    les_falaises()
+    les_montagnes()
+    les_sapins()
+    finir()

@@ -51,7 +51,9 @@ const SCENES_GENEREES: Dictionary = {
 ## Les autres endroits où l'on marche, zone par zone : un `depart` (debout, là),
 ## et la `boite` où l'on reste (coin le plus bas, puis taille).
 const NIVEAUX: Dictionary = {
-	"ville": [],
+	"ville": [
+		{"nom": "ville haute", "depart": Vector3(0.0, 3.2, -28.0), "boite": AABB(Vector3(-30.0, 2.6, -49.5), Vector3(60.0, 1.6, 24.6))},
+	],
 	"chateau": [
 		{"nom": "bas-côté gauche du hall", "depart": Vector3(-7.4, 0.0, -45.0), "boite": AABB(Vector3(-14.0, -0.5, -68.0), Vector3(6.4, 1.5, 36.5))},
 		{"nom": "bas-côté droit du hall", "depart": Vector3(7.4, 0.0, -45.0), "boite": AABB(Vector3(7.0, -0.5, -68.0), Vector3(7.0, 1.5, 36.5))},
@@ -110,24 +112,26 @@ const COUCHE_DU_MONDE: int = 1
 ## Ce qui bouge ou ne gêne pas : on ne le compte pas comme décor.
 const CLASSES_IGNOREES: Array[StringName] = [&"Habitant", &"Cheval", &"Poule", &"Pigeons", &"OiseauxDuCiel"]
 const NOMS_IGNORES: Array[String] = ["Sol", "Paves", "Eau", "Tissus", "Portail", "Lointain", "Montagne", "Ciel",
-		"ObjetsDeLaVille"]
+		"Feuillage", "Herbes", "RoueDuMoulin", "Moulin", "SequencePortail", "ObjetsDeLaVille"]
 ## Les morceaux du décor qui bougent : une boîte fixe resterait dans le vide
 ## quand ils sont partis (la grande porte du trône se referme, les tombeaux s'ouvrent).
 const NOMS_QUI_BOUGENT: Array[String] = ["PorteTrone", "Couvercle"]
 ## Des repères du décor de la ville (fichier Blender `ville_accueil.py`), pour
 ## donner un nom aux objets trouvés. Godot : x = x de Blender, z = −y de Blender.
 const OBJETS_CONNUS: Dictionary = {
-	"pot de fleurs": [Vector2(-3.0, 22.5), Vector2(3.0, 22.5), Vector2(-9.5, -13.0), Vector2(9.8, -12.5),
-			Vector2(-12.5, 9.5), Vector2(12.0, -10.0), Vector2(-18.0, -18.6), Vector2(17.5, -18.6),
-			Vector2(-21.5, 12.0), Vector2(21.0, 12.5)],
-	"lanterne": [Vector2(-4.3, 26.0), Vector2(-4.3, 19.0), Vector2(-4.3, 12.0),
-			Vector2(4.3, 26.0), Vector2(4.3, 19.0), Vector2(4.3, 12.0)],
-	"arbre": [Vector2(0.0, -21.0), Vector2(-11.5, -10.5), Vector2(11.5, 9.5), Vector2(-15.5, -16.5),
-			Vector2(15.0, -16.5), Vector2(-13.0, 11.0)],
+	"lanterne": [Vector2(-4.2, 28.3), Vector2(4.2, 28.3), Vector2(-4.3, 19.0), Vector2(4.3, 19.2), Vector2(-10.0, 8.6),
+			Vector2(8.6, 9.7), Vector2(-9.6, -8.9), Vector2(9.8, -9.0), Vector2(-6.0, -16.7), Vector2(6.0, -16.7),
+			Vector2(15.0, 4.4), Vector2(-16.4, -6.2)],
+	"arbre": [Vector2(-10.4, -11.8), Vector2(11.9, 9.8), Vector2(14.6, -17.4), Vector2(-19.0, 18.6), Vector2(27.0, 6.6),
+			Vector2(-7.6, -21.8), Vector2(10.8, -21.8)],
+	"grand chêne": [Vector2(8.2, -31.0)],
 	"puits": [Vector2(12.5, -14.5)],
-	"charrette": [Vector2(-6.2, 27.5)],
-	"sac": [Vector2(-12.0, -9.6), Vector2(-11.6, -9.0)],
+	"four à pain": [Vector2(-17.0, -21.8)],
+	"tas de bois": [Vector2(-13.6, -23.8), Vector2(28.2, 9.6)],
+	"banc": [Vector2(-9.0, -10.4), Vector2(11.4, -11.2), Vector2(20.4, 11.4)],
+	"charrette": [Vector2(-6.6, 29.2)],
 	"fontaine": [Vector2(-8.0, 16.0)],
+	"vieille halle": [Vector2(-10.2, -31.0)],
 }
 
 var _quadrillage: Dictionary = {}   # Rempli par `_quadriller` (voir plus bas).

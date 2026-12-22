@@ -430,21 +430,37 @@ Le jeu garde un rendu 3D normal (les matières des modèles `.glb` telles qu'ell
 
 ### La zone `ville_accueil`
 
-`scenes/zones/ville_accueil/` : un bourg fortifié en plein jour, chaud et rassurant (le contraire du château en ruine). Le nord est du côté −Z.
+`scenes/zones/ville_accueil/` : un bourg fortifié en fin d'après-midi, doré et rassurant (le contraire du château en ruine). Le nord est du côté −Z. Refait en entier le 22 décembre 2026, au niveau de Brumefer.
 
 | Lieu | Où (Godot) | |
 | --- | --- | --- |
-| La porte et `DepartHeros` | (0, 0, 25), tourné vers la place | Deux tours rondes, battants ouverts, herse levée |
+| La porte et `DepartHeros` | (0, 0, 25), tourné vers la place | Un châtelet entre deux tours rondes, herse levée, bannières |
+| L'auberge et la boulangerie | (−6,4, 0, 23,7) et (6,2, 0, 23,4) | De chaque côté de la grand-rue ; balcon d'un côté, étal à pains de l'autre |
+| La fontaine et le marché | (−8, 0, 16) et (5,6, 0, 15) | Deux vasques, quatre becs ; l'étal de la marchande |
 | La place des portails | (0, 0, 0) | Cercle de dalles gravées, huit pierres levées, une arche vide au milieu |
+| Les autels des fruits | (15,5, 0, 14) | Un cercle de dalles fermé par un muret fleuri et deux pierres levées |
 | L'armurier (`Armurier`) | (−17,5, 0, 1) | Étal sous toile rouge, râteliers, boucliers, enclume, forge à braise |
-| L'écurie (`Ecurie`) | (17,5, 0, −4) | Quatre stalles et trois chevaux, foin, abreuvoir, enclos et poules, selles |
-| La fontaine | (−8, 0, 16) | Sur la grand-rue : deux vasques, quatre becs, deux bancs, deux bacs fleuris |
+| L'écurie (`Ecurie`) | (24, 0, −4) | Quatre stalles et trois chevaux, fenil, abreuvoir, enclos et poules, selles |
+| Le moulin | (19, 0, −20) | Une roue qui tourne sous une chute d'eau (`moulin_vivant.gd`) |
+| La ville haute | au nord de z = −25, à 3 m de haut | Le grand escalier, le beffroi (0, 3, −41), la vieille halle, le grand chêne et son banc |
 
-Tout le décor vient d'un seul fichier fabriqué par Blender : `assets/modeles/scripts_blender/ville_accueil.py` → `assets/modeles/decor/ville_accueil/ville_accueil.glb`. Le script fabrique aussi les murs invisibles : un objet nommé `Collisions-colonly`. Godot lit ce suffixe `-colonly` et en fait un corps solide sans rien dessiner. Si on déplace une maison dans le script, sa collision suit toute seule. Le sol, lui, est une grande boîte dans la scène (`Sol`).
+Tout le décor vient d'un seul fichier fabriqué par Blender, `assets/modeles/decor/ville_accueil/ville_accueil.glb` (et `objets_ville.glb` pour ce qu'on peut pousser). Cinq scripts, dans `assets/modeles/scripts_blender/`, à lancer par le premier :
 
-Le décor n'est plus un seul gros objet : `finir()` le découpe en carreaux de 16 m (`Batiments_i_j`, `Details_i_j` pour les pièces de moins de 0,9 m, `Lointain_i_j` hors des murs, plus `Sol`, `Paves`, `Tissus` et l'eau `EauBassin`, `EauVasque`, `EauVasqueHaute`). Godot ne dessine ainsi que les carreaux que la caméra voit. Le script pose aussi des **marqueurs** (des points vides, des `Node3D` dans Godot) : `Cheminee_00` à `Cheminee_15`, `ForgeCheminee`, `ForgeFeu`, `Enclume`, `Forgeron`, `MarchandArmurier`, `MarchandMarche`, `Stalle_0` à `Stalle_3`, `Palefrenier`, `Poulailler`, `Fontaine`, `FontaineBec_0` à `_3`, `FontaineSommet`, et un par arbre : `Arbre_00` à `Arbre_05` dans la ville, `ArbreLointain_00`... pour la forêt hors des murs (leur échelle = la taille de l'arbre, leur rotation le tourne). Un marqueur regarde « devant » par son +Z. Les tissus (bannières, auvents, linge, fanions) sont des grilles souples : la couleur rouge de chaque sommet dit combien il bouge au vent (0 tenu, 1 libre).
+| Script | Rôle |
+| --- | --- |
+| `ville_accueil.py` | Le plan : quelle maison va où, les rues, les pavés posés un par un, le sol, les herbes, le paysage jusqu'aux montagnes, l'exportation |
+| `village_maisons.py` | Les maisons : colombages, toits, lucarnes, tourelles, étals |
+| `village_metiers.py` | L'armurier, l'écurie, la fontaine, le marché, le puits, les petits objets |
+| `village_monuments.py` | Les remparts, la porte, la terrasse, le beffroi, le moulin, la halle, la place et l'arche, les autels, les bancs |
+| `village_outils.py` | La boîte à outils : elle reprend celle de Brumefer (`brumefer.py`), sans la neige, et ajoute les tuiles, le lierre, l'herbe, le foin, les tissus |
 
-`ville_accueil.gd` s'occupe du temps qu'il fait : le beau temps est réglé dans la scène (`Soleil`, `Environnement`), la tempête dans ses constantes. La musique est celle de la cour (`MUSIQUES` dans `sons.gd`).
+Le script fabrique aussi les murs invisibles : un objet nommé `Collisions-colonly`. Godot lit ce suffixe `-colonly` et en fait un corps solide sans rien dessiner. Si on déplace une maison dans le script, sa collision suit toute seule. Le sol du bas est une grande boîte dans la scène (`Sol`). La pente de l'escalier arrive 3 cm au-dessus de la terrasse, sur un petit palier : pile à la même hauteur, le héros butait contre l'arête. **Après avoir refait le décor**, relancer `scenes/outils/controle_decor` avec `--zone=ville --generer` : il refait `decor_solide.tscn` (les boîtes des petites choses) et vérifie les chemins des habitants.
+
+`finir()` découpe le décor en carreaux de 24 m : `Batiments_i_j`, `Details_i_j` (les petites pièces), `Paves_i_j`, `Feuillage_i_j` (lierre), `Herbes_i_j`, plus `Lointain_1` à `_3`, `Lointain_Chateau`, `Sol`, `Tissus`, `RoueDuMoulin` et l'eau (`EauBassin`, `EauVasque`, `EauVasqueHaute`, `EauCanal`, `EauGoulotte`). Godot ne dessine ainsi que ce que la caméra voit. Le script pose aussi des **marqueurs** (des points vides, des `Node3D` dans Godot) : `Cheminee_xx`, `ForgeCheminee`, `ForgeFeu`, `Enclume`, `Forgeron`, `MarchandArmurier`, `MarchandMarche`, `Stalle_0` à `Stalle_3`, `Palefrenier`, `Poulailler`, `Fontaine`, `FontaineBec_0` à `_3`, `FontaineSommet`, `Cloche`, `AxeDeLaRoue`, `ChuteDuMoulin`, `LanterneA_xx`, et un par arbre : `Arbre_xx` dans la ville, `ArbreLointain_xx` hors des murs (leur échelle = la taille de l'arbre, leur rotation le tourne). Un marqueur regarde « devant » par son +Z.
+
+**Les couleurs des sommets** disent des choses aux shaders. Partout : rouge = à l'abri (pas de mousse sous un toit), vert = la teinte propre à chaque pièce (chaque pierre, chaque tuile a la sienne). Sur le sol : rouge pavé, vert herbe, bleu humide. Dans les tissus et les plantes : rouge = combien ça bouge au vent.
+
+`ville_accueil.gd` s'occupe du temps qu'il fait : le beau temps est réglé dans la scène (`Soleil`, `Environnement`, et le ciel `ciel_ville.gdshader`), la tempête dans ses constantes. Quand elle se lève, les nuages se ferment et tout le village allume ses fenêtres et ses lanternes (`MatieresVille.eclairer_les_fenetres`). La musique est celle de la cour (`MUSIQUES` dans `sons.gd`).
 
 ### La ville vivante
 
@@ -452,8 +468,11 @@ Tout ce qui bouge est sous le nœud `VieDeLaVille` de `ville_accueil.tscn` :
 
 | Fichier | Rôle |
 | --- | --- |
-| `vie_de_la_ville.gd` | Habille le décor, allume la fumée d'une cheminée sur deux et de la forge, pose les chevaux (`ROBES_DES_STALLES`, `BALZANES_DES_STALLES`, `LISTES_DES_STALLES`) et les poules, plante les arbres aux marqueurs `Arbre_xx` (la forêt `ArbreLointain_xx` en un seul `MultiMesh`), fait tomber leurs feuilles, sonne la cloche lointaine. `calmer_tout()` arrête la vie quand la tempête se lève. |
-| `matieres_ville.gd` | Remplace chaque couleur unie de Blender par une matière texturée (tableau `TEXTURES` : début du nom de la matière → texture et taille en mètres). Projection triplanaire, sans UV. Coupe les ombres des petites pièces et les cache au-delà de 48 m. |
+| `vie_de_la_ville.gd` | Habille le décor, allume la fumée d'une cheminée sur deux et de la forge, pose les chevaux (`ROBES_DES_STALLES`, `BALZANES_DES_STALLES`, `LISTES_DES_STALLES`) et les poules, plante les arbres aux marqueurs `Arbre_xx` (la forêt `ArbreLointain_xx` en un seul `MultiMesh`), fait tomber leurs feuilles, sonne la cloche du beffroi. `calmer_tout()` arrête la vie quand la tempête se lève. |
+| `matieres_ville.gd` | Remplace chaque matière unie de Blender par une vraie, d'après son NOM (tableau `FICHES` : début du nom, photo, réglages). La pierre et l'enduit se posent par le monde, sans UV ; le bois et les tuiles suivent les UV. Range aussi les morceaux : les petites pièces et l'herbe ne font pas d'ombre et s'effacent au-delà de 48 m et 42 m. `habiller_un_objet` fait la même chose pour ce qu'on pousse. |
+| `matiere_ville.gdshader`, `sol_ville.gdshader`, `paysage_ville.gdshader` | La matière des bâtiments (teinte de chaque pièce, saleté au pied des murs, coulures de pluie, mousse), le sol (terre, sable entre les pavés, herbe), le pays autour (prés, bois, roche, neige). |
+| `ciel_ville.gdshader` | Le ciel doré et ses nuages, éclairés par le soleil de la scène. Il ne bouge pas, exprès : un ciel qui change à chaque image coûte cher. |
+| `moulin_vivant.gd` + `cascade.gdshader` | Nœud `Moulin` : la roue qui tourne, la chute d'eau, l'écume, le bruit. |
 | `fontaine_vivante.gd` + `eau.gdshader` | Nœud `Fontaine` : l'eau qui bouge et reflète, des ronds là où l'eau tombe, le bouillon, le rideau de la vasque, les quatre jets, les éclaboussures, le bruit de l'eau. Les mesures en haut du script sont celles de `fontaine()` dans Blender. |
 | `habitant.gd` | Un habitant (modèles de `assets/modeles/villageois/`, sur le squelette des packs Quaternius ; ce qu'il porte est dans la maille « Objet », cachée pour le forgeron qui frappe avec son propre marteau). Trois façons de vivre : `PROMENADE` (suit un chemin), `SUR_PLACE` (marchand), `FORGE` (frappe l'enclume, voir `geste_du_marteau.gd`). Pas de corps solide : il ne gêne pas le héros et ne prend pas les coups ; il s'arrête quand le héros est devant lui. |
 | `geste_du_marteau.gd` | Le geste du forgeron, calculé sur les os (aucun geste des packs ne frappe une enclume) : un angle de manche mène tout (lever au-dessus de l'épaule, abattre de plus en plus vite, choc, rebond), deux `TwoBoneIK3D` placent les mains, `TenueDuMarteau` tourne la main droite et ferme les doigts. Le signal `marteau_touche` part à l'image où la tête touche la pièce rouge : étincelles et son. Le forgeron se place lui-même devant l'enclume (`place_devant`). Entre deux séries, le marteau repose sur l'enclume. |
@@ -467,7 +486,7 @@ Tout ce qui bouge est sous le nœud `VieDeLaVille` de `ville_accueil.tscn` :
 
 **Ajouter un chemin :** dans `VieDeLaVille/Chemins`, ajouter un `Path3D` et poser ses points au sol, en évitant les murs, les bancs, les lampadaires. L'habitant fait l'aller-retour et peut s'arrêter à chaque point du milieu. Les chemins actuels : `GrandRue`, `FontaineMarche`, `Ecurie`, `Nord`.
 
-**Les textures** sont dans `assets/textures/ville/` : albédo, relief (normal) et rugosité pour pierre, enduit, bois, bois_planche, tuile, ardoise, pave, terre, herbe, tissu, fer, ecorce, plus `eau_normal.png`, et deux images à transparence : `feuilles.png` (quatre rameaux) et `crins.png`. Elles sont fabriquées par `fabriquer_textures.py` (commande en tête du fichier), rien n'est téléchargé (`LICENCE.txt`). **Les sons** de la ville (`eau_fontaine_boucle`, `foule_boucle`, `oiseaux_boucle`, `forge_feu_boucle`, `marteau_enclume`, `cheval_*`, `poule`, `pigeons_envol`, `pigeon_roucoule`, `cloche_lointaine`) sont fabriqués par `fabriquer_les_sons_de_la_vie_en_ville()` dans `fabriquer_sons.py`.
+**Les textures** sont dans `assets/textures/ville/` : albédo, relief (normal) et rugosité pour pierre, enduit, bois, bois_planche, tuile, ardoise, pave, terre, herbe, tissu, fer, ecorce, plus `eau_normal.png`, et trois images à transparence : `feuilles.png` (quatre rameaux), `herbes.png` (deux touffes, deux bouquets) et `crins.png`. Elles sont fabriquées par `fabriquer_textures.py` (commande en tête du fichier), rien n'est téléchargé (`LICENCE.txt`). **Les sons** de la ville (`eau_fontaine_boucle`, `foule_boucle`, `oiseaux_boucle`, `forge_feu_boucle`, `marteau_enclume`, `cheval_*`, `poule`, `pigeons_envol`, `pigeon_roucoule`, `cloche_lointaine`) sont fabriqués par `fabriquer_les_sons_de_la_vie_en_ville()` dans `fabriquer_sons.py`.
 
 **Performances** (mesurées le 20 décembre 2026, 1920 × 1080, RTX 5070 portable, quatre vues : porte, place, fontaine, vue haute) :
 
@@ -486,7 +505,11 @@ Après les retouches (chevaux, pigeons, arbres, forgeron), mesuré le même jour
 | Triangles dessinés par image (vue haute) | 1,30 million | 1,27 million |
 | Triangles du décor (Blender) | 542 000 | 468 000 (les boules de feuillage sont parties ; un arbre de la ville fait 1 800 à 2 300 triangles, un arbre de la forêt 500) |
 
-Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par carreau) et les matières triplanaires. Si on manque d'images : agrandir `CARREAU` dans `ville_accueil.py`, réduire `DISTANCE_DETAILS`, ou fusionner des matières proches (les quatre teintes de pierre, par exemple).
+Le nouveau village (22 décembre 2026), compté sans carte graphique : 935 000 triangles dans le décor (Brumefer est du même ordre), 1 300 à 2 100 appels de dessin et 2,4 à 3,7 millions de triangles par image, ombres et habitants compris. **Les images par seconde ne sont pas encore mesurées** : le faire sur le PC avec `images_brumefer`, option `--mesure`.
+
+Ce qui coûte le plus maintenant : les appels de dessin (un par matière et par carreau) et les matières triplanaires. Si on manque d'images : agrandir `CARREAU` (dans `brumefer.py`, le village s'en sert aussi), réduire `DISTANCE_DETAILS`, ou fusionner des matières proches (les teintes de pierre, par exemple).
+
+**Les images du village** : `scenes/outils/images_village` (option `--tempete` pour le voir quand le portail surgit).
 
 ### La séquence « le portail surgit »
 

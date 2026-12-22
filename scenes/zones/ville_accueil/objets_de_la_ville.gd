@@ -16,6 +16,9 @@ func _ready() -> void:
 	for modele: Node in modeles.get_children():
 		if not String(modele.name).begins_with("Objet_") or not modele is Node3D:
 			continue
+		for dessin: Node in [modele] + modele.find_children("*", "MeshInstance3D", true, false):
+			if dessin is MeshInstance3D:
+				MatieresVille.habiller_un_objet((dessin as MeshInstance3D).mesh)
 		var objet: ObjetPhysique = ObjetPhysique.depuis(modele as Node3D)
 		add_child(objet)
 		objet.global_transform = (modele as Node3D).global_transform
