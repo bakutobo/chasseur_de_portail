@@ -249,7 +249,10 @@ func _ready() -> void:
 	_voile.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_voile.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
 	for maillage: MeshInstance3D in _modele.find_children("*", "MeshInstance3D", true, false):
-		maillage.material_overlay = _voile
+		# Les poils et les tissus déchirés sont dessinés sur des rectangles en
+		# partie transparents : le voile, lui, montrerait les rectangles entiers.
+		if not maillage.name.begins_with("Franges"):
+			maillage.material_overlay = _voile
 	_alerte.visible = false
 	_pause_attaque = randf_range(0.0, PAUSE_MIN)  # Elles ne frappent pas toutes en même temps.
 	_deplacement = DeplacementAnime.installer(_animation, bras_armes, geste_de_tenue)
@@ -260,6 +263,8 @@ func _ready() -> void:
 	_encaisse = EncaisserCoup.installer(squelette)
 	# Son arme ne rentre jamais dans son propre corps (voir `garde_de_lame.gd`).
 	_garde_de_lame = GardeDeLame.installer_sur_une_creature(squelette, bras_armes)
+	# Ce qui pend sur elle se balance (la lanterne du porte-lanterne).
+	Pendants.installer(squelette)
 	# À sa mort, son corps tombe vraiment (voir `corps_inerte.gd`) : préparé
 	# dès maintenant pour ne rien fabriquer au moment de la mort.
 	_squelette = squelette
@@ -606,12 +611,14 @@ func _lacher_le_corps(direction: Vector3, force: float) -> void:
 	if not _corps_inerte.lacher(_squelette, direction, force):
 		return
 	# Les autres retouches du squelette (pieds, garde de lame, regard)
-	# s'arrêtent ; la cape continue de flotter, après la chute du corps.
+	# s'arrêtent ; la cape et ce qui pend continuent de flotter, après la
+	# chute du corps.
 	for retouche: Node in _squelette.get_children():
-		if retouche is SpringBoneSimulator3D:
+		if retouche is SpringBoneSimulator3D or retouche is TissuSouple:
 			_squelette.move_child(_corps_inerte, retouche.get_index())
-		elif retouche is SkeletonModifier3D and retouche != _corps_inerte:
+		elif retouche is SkeletonModifier3D and retouche != _corps_inerte and retouche != _corps_inerte.taille:
 			(retouche as SkeletonModifier3D).active = false
+	_squelette.move_child(_corps_inerte.taille, _corps_inerte.get_index() + 1)
 
 
 func _maillages_au_depart() -> Dictionary:

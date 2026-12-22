@@ -29,6 +29,15 @@ Deux formats pour chaque modèle, et ce n'est pas un doublon :
 - le **.blend** est le fichier de travail. Chaque pièce (une botte, une mèche, la garde du katana) y est un objet séparé, encore modifiable.
 - le **.glb** est le fichier livré au jeu. Tout y est soudé en un seul objet, plus léger à afficher. C'est celui que Godot lit.
 
+## Les personnages détaillés
+
+Les créatures et les habitants ont été refaits en détail le 22 décembre 2026. Leur modèle vient d'une version de plusieurs millions de facettes, dont le relief et les couleurs ont été copiés dans des images. Les scripts qui les fabriquent ne sont pas dans le dépôt (trop lourds) : ils sont dans les fichiers du projet, dossier `test-opus-5-6/scripts/`. **Ne pas relancer `generer_monstres.py` ni `villageois.py`** : ils remettraient les anciens modèles.
+
+- Les images sont à côté du `.glb` et il va les chercher là : `garde_maudite_principal_couleur.jpg`, `_normale` (le relief), `_orm` (ombres, rugosité, métal), `_lueur` (ce qui brille). Celles qui commencent par `commun_` servent à plusieurs personnages (la maille, les poils).
+- Dans Godot, elles sont réglées sur « VRAM Compressed » : la carte graphique les lit sans les décompresser. Le relief est en plus déclaré « Normal Map ».
+- La maille « Franges » (créatures) contient les poils et les tissus déchirés. `creature.gd` ne la blanchit pas quand la créature prend un coup, sinon on verrait les bords carrés des mèches.
+- Après un changement de modèle, relancer `scenes/outils/allures/allures.tscn` : il mesure à nouveau le corps et l'arme (`scripts/combat/corps/`, `scripts/animation/allures/`).
+
 ## Tout refabriquer
 
 Dans un terminal ouvert à la racine du projet :

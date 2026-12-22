@@ -42,7 +42,7 @@ const AVANCE_TIR: float = 1.0
 ## L'os de la main qui tient le bâton, et où est le cristal quand le modèle a
 ## les bras en croix (en mètres, dans le repère du squelette).
 const OS_DE_LA_MAIN: String = "DEF-hand.R"
-const CRISTAL_BRAS_EN_CROIX: Vector3 = Vector3(-0.83, 1.425, 1.12)
+const CRISTAL_BRAS_EN_CROIX: Vector3 = Vector3(-0.92, 1.34, 0.95)
 ## La taille de la boule qui grossit sur le cristal, à la fin de la préparation.
 const TAILLE_DE_LA_CHARGE: float = 0.3
 const COULEUR_DE_LA_CHARGE: Color = Color(0.5, 0.2, 1.0)
