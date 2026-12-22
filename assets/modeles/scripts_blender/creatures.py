@@ -32,6 +32,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atelier import (PIECES, accrocher, boite, cape, colorier_le_corps, copier_un_geste, coque,
                      exporter, gauche_et_droite, ouvrir_le_pack, ouvrir_un_modele_de_gestes,
                      photographier, profil, reunir, tube)
+from mineurs import (GESTES_PIOCHEUR, GESTES_PORTE_LANTERNE, faire_le_piocheur,
+                     faire_le_porte_lanterne)
 
 ARGUMENTS = sys.argv[sys.argv.index("--") + 1:]
 NOM = ARGUMENTS[0]
@@ -816,6 +818,9 @@ CREATURES = {
     "mage_neant": (faire_le_mage, GESTES_MAGE, vues(8, 4)),
     "chevalier_neant": (faire_le_boss, GESTES_BOSS, vues(6, 3)),
     "garde_maudite": (faire_la_garde, GESTES_GARDE, vues(6, 3)),
+    # Les maudits de la mine de Brumefer (voir `mineurs.py`).
+    "piocheur": (faire_le_piocheur, GESTES_PIOCHEUR, vues(6, 3)),
+    "porte_lanterne": (faire_le_porte_lanterne, GESTES_PORTE_LANTERNE, vues(8, 3)),
 }
 
 

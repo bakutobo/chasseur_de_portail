@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scenes/zones/mine/mine.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="2_portail"]
+[ext_resource type="PackedScene" path="res://assets/modeles/decor/mine/mine.glb" id="3_decor"]
+[ext_resource type="Script" path="res://scenes/zones/mine/ambiance_mine.gd" id="4_ambiance"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
@@ -16,14 +18,33 @@ agent_max_slope = 42.0
 
 [sub_resource type="Environment" id="Environnement_mine"]
 background_mode = 1
-background_color = Color(0.01, 0.012, 0.018, 1)
+background_color = Color(0.008, 0.008, 0.011, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.5, 0.56, 0.7, 1)
-ambient_light_energy = 0.22
-tonemap_mode = 2
+ambient_light_color = Color(0.56, 0.55, 0.62, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 4
+tonemap_exposure = 1.2
+tonemap_white = 6.0
 ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.2
+ssil_enabled = true
+ssil_intensity = 0.7
 glow_enabled = true
 glow_intensity = 0.5
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_hdr_threshold = 1.1
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.014
+volumetric_fog_albedo = Color(0.7, 0.68, 0.68, 1)
+volumetric_fog_emission = Color(0.006, 0.006, 0.008, 1)
+volumetric_fog_anisotropy = 0.35
+volumetric_fog_length = 64.0
+volumetric_fog_ambient_inject = 0.15
+adjustment_enabled = true
+adjustment_contrast = 1.05
+adjustment_saturation = 0.95
 
 [sub_resource type="BoxShape3D" id="Forme_vide"]
 size = Vector3(34, 12, 34)
@@ -39,8 +60,14 @@ navigation_mesh = SubResource("Carte_chemins")
 
 [node name="Decor" type="Node3D" parent="Navigation"]
 
+[node name="Mine" parent="Navigation/Decor" instance=ExtResource("3_decor")]
+
 [node name="Environnement" type="WorldEnvironment" parent="."]
 environment = SubResource("Environnement_mine")
+
+[node name="Ambiance" type="Node3D" parent="." node_paths=PackedStringArray("decor")]
+script = ExtResource("4_ambiance")
+decor = NodePath("../Navigation/Decor")
 
 [node name="DepartHeros" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
@@ -53,7 +80,7 @@ titre = "Retour à Brumefer"
 [node name="Vide" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -28, -46)
 collision_layer = 64
-collision_mask = 2
+collision_mask = 6
 
 [node name="Forme" type="CollisionShape3D" parent="Vide"]
 shape = SubResource("Forme_vide")
@@ -61,7 +88,7 @@ shape = SubResource("Forme_vide")
 [node name="Filet" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -60, -90)
 collision_layer = 64
-collision_mask = 2
+collision_mask = 6
 
 [node name="Forme" type="CollisionShape3D" parent="Filet"]
 shape = SubResource("Forme_filet")
@@ -101,55 +128,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -22.9, -145)
 [node name="Bord_11" type="Marker3D" parent="RetoursAuBord"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -26.9, -170)
 
-[node name="Apparitions" type="Node3D" parent="."]
-
-[node name="Entree_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0, -15)
-
-[node name="Entree_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 0, -17)
-
-[node name="Puits_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.75, -4, -59.75)
-
-[node name="Puits_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13.75, -8, -59.75)
-
-[node name="Puits_03" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, -12, -32.25)
-
-[node name="Galerie_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.5, -16, -88)
-
-[node name="Galerie_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, -18, -84)
-
-[node name="Veine_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, -20, -117)
-
-[node name="Veine_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 40, -20, -117)
-
-[node name="Veine_03" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, -23, -146)
-
-[node name="Veine_04" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 38, -23, -146)
-
-[node name="Veine_05" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, -23, -138)
-
-[node name="Fonderie_01" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, -27, -182)
-
-[node name="Fonderie_02" type="Marker3D" parent="Apparitions"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 36, -27, -182)
-
 [node name="BossApparition" type="Marker3D" parent="."]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, -27, -190)
 
 [node name="SeuilDuBoss" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -27, -170)
+
+[node name="BossSol" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -27, -182)
 
 [connection signal="body_entered" from="PortailDuRetour/Detection" to="." method="_on_portail_du_retour_body_entered"]
 [connection signal="body_entered" from="Vide" to="." method="_on_vide_body_entered"]

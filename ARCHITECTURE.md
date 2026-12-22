@@ -641,6 +641,7 @@ L'habitant joue son geste « parler » (`Idle_Talking`) pendant qu'il répond. L
 | **Ambiances** en boucle, sans écho (bus « Ambiances »), en fondu de 1,5 s : vent des ruines, crypte (`AMBIANCES`) ; le crépitement des feux (`flamme.gd`) ; la foule, les oiseaux, la forge et la fontaine de la ville (dans sa scène) ; le bourdon des portails (`portail.tscn`) | |
 | **Chargement** : musiques, boucles et voix du boss sont lues au lancement (ou à l'entrée du château), jamais au moment de jouer : sinon l'image se fige | `Sons._charger_les_musiques`, `entree_du_boss.gd` |
 | **Mixage** : la musique (bus « Musique ») baisse de 4 dB pendant 0,3 s sur les gros chocs ; un limiteur à −1 dB sur le bus principal ; la musique d'un boss est 5 dB plus forte | `Sons._baisser_la_musique` |
+| **Musiques de Brumefer et de la mine** : ville éteinte ou rallumée (`Brumefer.musique()`), mine, combat de salle (`MUSIQUES_DE_SALLE`), Contremaître. Une entrée jouée une fois, puis la reprise à `loop_offset`. La mine a l'écho et l'ambiance de la crypte. Contrôle : `scenes/outils/controle_musique/` | `Sons._on_zone_changee`, `Sons.combat_de_salle` |
 | **L'arc** : `arc_sortir`, `arc_bander`, `arc_tir`, puis la flèche selon ce qu'elle touche (`fleche_chair`, `fleche_armure`, `fleche_bois`, `fleche_pierre`) et `fleche_ramasser` | `arc_heros.gd`, `fleche.gd` |
 | **Le boss** : ses pas lourds et sa lame qui racle, calés sur ses gestes | `scenes/zones/chateau/bruits_du_boss.gd` |
 
@@ -701,3 +702,34 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
 ```
 godot --headless --audio-driver Dummy --path . res://scenes/outils/essai_sauvegarde/essai_sauvegarde.tscn
 ```
+
+## 21. La mine de Brumefer
+
+La zone `scenes/zones/mine/` : cinq lieux l'un sous l'autre (entrée, puits,
+galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
+`BossSol` est au milieu du sol, rien ne s'y bat encore.
+
+- **Le décor** vient de `assets/modeles/scripts_blender/mine.py`
+  (`assets/modeles/decor/mine/mine.glb`). `matieres_mine.gd` l'habille avec les
+  textures CC0 déjà dans le projet, `ambiance_mine.gd` n'allume que le lieu où
+  l'on est et ses voisins. Lumière chaude pour les lanternes, violet réservé aux
+  cristaux et aux maudits.
+- **Les combats** : le tableau `SALLES` de `mine.gd`, lu par `SalleMine`. C'est
+  une `SalleChateau` dont les créatures viennent par groupes, au fil de la
+  descente, par des galeries situées devant le héros. Pour changer un combat,
+  on ne touche qu'à ce tableau.
+- **Les chutes** : la zone `Vide` ramène au bord le héros et les créatures (jamais
+  à côté du héros). `rattrapage`, sur le pont, fait venir les groupes qu'un
+  héros tombé d'un palier aurait sautés. Une salle ne peut pas rester bloquée.
+- **Le Piocheur** (`scenes/ennemis/piocheur/`) : il prévient 0,9 s, frappe là où
+  tombe le bec de sa pioche, et reste planté 1,5 s s'il rate (coups reçus
+  × 1,5). Un coup paré ou bloqué n'est pas raté.
+- **Le Porte-lanterne** (`scenes/ennemis/porte_lanterne/`) : il écoute le signal
+  `blesse` des créatures de son cercle (5,5 m) et leur rend la moitié des PV
+  perdus avant qu'on regarde si elles sont mortes. `ennemi.gd` n'en sait rien.
+- **Leurs modèles** : refaits en décembre 2026 comme ceux des autres créatures, sur
+  le même squelette. Ne pas relancer `mineurs.py` : il remettrait les anciens.
+- **Les outils** : `scenes/outils/controle_mine/` contient `controle_mine` (un héros
+  piloté fait les quatre combats), `controle_ennemis_mine` (les règles des deux
+  créatures) et `mesure_mine` (images par seconde, comparées au château).
+  `scenes/outils/images_mine/` prend les images du décor et des créatures.

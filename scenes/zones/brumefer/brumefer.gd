@@ -40,6 +40,11 @@ static var etat_impose: String = ""
 @onready var _ambiance: AmbianceBrumefer = $Ambiance
 
 
+## La musique de la ville, selon son visage (demandée par `Sons`).
+func musique() -> String:
+	return "brumefer_rallumee" if etat == RALLUMEE else "brumefer_eteinte"
+
+
 # Avant que les habitants ne se préparent : on enlève ceux de l'autre visage.
 func _enter_tree() -> void:
 	if etat_impose != "":

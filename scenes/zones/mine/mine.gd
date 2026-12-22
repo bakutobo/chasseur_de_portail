@@ -1,8 +1,8 @@
 extends Node3D
 class_name Mine
-## Mine : la mine de Brumefer, en MAQUETTE GRISE (des blocs, aucune finition).
+## Mine : la mine de Brumefer, un donjon qui s'enfonce dans la montagne.
 ##
-## Cinq lieux qui s'enfoncent dans la montagne :
+## Cinq lieux, l'un sous l'autre :
 ##   1. l'entrée (sol à 0) : une halle de bois, le portail du retour ;
 ##   2. le puits (0 → −14) : des passerelles descendent le long des murs, autour
 ##      d'un grand vide, puis un pont le traverse. Quelques garde-corps sont
@@ -16,13 +16,15 @@ class_name Mine
 ## où il avait les pieds au sol. `Filet`, sous toute la mine, fait pareil au cas
 ## où il passerait à travers le décor.
 ##
-## Pas encore d'ennemis : les repères de `Apparitions` disent où ils sortiront
-## (`Puits_01`, `Veine_03`...), `BossApparition` et `SeuilDuBoss` serviront au
-## boss. L'avant est −Z.
-
-const COULEUR_LANTERNE: Color = Color(1.0, 0.72, 0.42)
-const COULEUR_VEINE: Color = Color(0.45, 0.75, 1.0)
-const COULEUR_FONTE: Color = Color(1.0, 0.42, 0.12)
+## Les créatures qui tombent reviennent aussi au bord, là où elles marchaient,
+## mais jamais tout contre le héros : une salle ne peut pas rester bloquée.
+##
+## LES COMBATS : une salle par lieu, sauf la fonderie (tableau SALLES, voir
+## `SalleMine`).
+##
+## Le décor vient de Blender (`assets/modeles/scripts_blender/mine.py`), sa lumière
+## de `AmbianceMine`. La fonderie attend son boss : `BossSol` (le milieu du sol),
+## `BossApparition` et `SeuilDuBoss` sont prêts. L'avant est −Z.
 
 ## Le puits : la moitié de son côté, la moitié du vide, le milieu (en z).
 const PUITS: float = 16.0
@@ -38,8 +40,72 @@ const FONDERIE: Vector3 = Vector3(24, -27, -182)
 const DEMI_FONDERIE: float = 15.0
 const ECART_DES_PILIERS: float = 8.0
 
-# Le dernier endroit où le héros avait les pieds au sol.
+const PIOCHEUR: PackedScene = preload("res://scenes/ennemis/piocheur/piocheur.tscn")
+const PORTE_LANTERNE: PackedScene = preload("res://scenes/ennemis/porte_lanterne/porte_lanterne.tscn")
+const RODEUR: PackedScene = preload("res://scenes/ennemis/rodeur/rodeur.tscn")
+const OMBRE_RAPIDE: PackedScene = preload("res://scenes/ennemis/ombre_rapide/ombre_rapide.tscn")
+const MAGE_NEANT: PackedScene = preload("res://scenes/ennemis/mage_neant/mage_neant.tscn")
+const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn")
+
+## Les combats. `seuil` : la bande qui ferme la salle quand le héros la
+## franchit ; `herses` : ses barrières [au sol, largeur, hauteur] ; `groupes` :
+## qui vient, d'où et quand (voir `SalleMine`).
+const SALLES: Array[Dictionary] = [
+	# Trois Piocheurs seuls, pour apprendre leur coup. Le portail reste ouvert.
+	{"nom": "L'entrée de la mine", "seuil": Vector3(0, 2, -2.5), "taille_seuil": Vector3(14, 4, 1),
+		"herses": [[Vector3(0, 0, -22.5), 6.0, 4.0]],
+		"annonce": Vector3(0, 4.6, -12),
+		"groupes": [
+			{"dormeurs": [[PIOCHEUR, Vector3(-4.0, 0, -15.8), Vector3.LEFT], [PIOCHEUR, Vector3(4.0, 0, -17.6), Vector3.RIGHT]]},
+			{"reste": 2, "dormeurs": [[PIOCHEUR, Vector3(-3.4, 0, -19.4), Vector3.FORWARD]]},
+		]},
+	# Un groupe par palier. Il sort toujours de la galerie du palier SUIVANT, à
+	# plus de vingt mètres, et monte à la rencontre du héros.
+	{"nom": "Le puits", "seuil": Vector3(-3.5, 2, -32.25), "taille_seuil": Vector3(1, 4, 5),
+		"herses": [[Vector3(0, 0, -29.3), 6.0, 4.0], [Vector3(0, -14.05, -63.4), 5.0, 3.6]],
+		"annonce": Vector3(0, -3, -46),
+		"rattrapage": [Vector3(0, -11, -45), Vector3(5, 5, 1)],
+		"groupes": [
+			{"galeries": [[Vector3(-18, -4, -59.75), Vector3(-13.6, -4, -59.75), [RODEUR, RODEUR]]]},
+			{"endroit": [Vector3(-13.75, -1, -51), Vector3(5, 6, 1)],
+				"galeries": [[Vector3(18, -8, -59.75), Vector3(13.6, -8, -59.75), [OMBRE_RAPIDE, PIOCHEUR]]]},
+			{"endroit": [Vector3(-1, -4, -59.75), Vector3(1, 6, 5)],
+				"galeries": [[Vector3(18, -12, -32.25), Vector3(13.6, -12, -32.25), [PIOCHEUR, OMBRE_RAPIDE]]]},
+			{"endroit": [Vector3(13.75, -7, -56), Vector3(5, 6, 1)],
+				"galeries": [[Vector3(18, -12, -32.25), Vector3(13.6, -12, -32.25), [RODEUR, PIOCHEUR]]]},
+		]},
+	# Étroit et noir : le premier Porte-lanterne attend au second coude.
+	{"nom": "La galerie noire", "seuil": Vector3(0, -12.7, -70), "taille_seuil": Vector3(5, 4, 1),
+		"herses": [[Vector3(0, -14.33, -66), 5.0, 3.5], [Vector3(24, -18.15, -92.4), 5.0, 3.5]],
+		"annonce": Vector3(0, -13.4, -84),
+		"groupes": [
+			{"dormeurs": [[PIOCHEUR, Vector3(-2.6, -16, -87.5), Vector3.LEFT], [PIOCHEUR, Vector3(2.4, -16, -88.6), Vector3.FORWARD]]},
+			{"endroit": [Vector3(4.6, -14.2, -86), Vector3(1, 5, 5)],
+				"galeries": [[Vector3(30, -18, -86), Vector3(25.6, -18, -86), [PIOCHEUR, PORTE_LANTERNE, PIOCHEUR]]]},
+		]},
+	# Le combat le plus dur : les deux galeries du haut, puis celles du bas.
+	{"nom": "La grande veine", "seuil": Vector3(24, -18, -113.5), "taille_seuil": Vector3(40, 4, 1),
+		"herses": [[Vector3(24, -19.95, -108.6), 5.0, 3.6], [Vector3(24, -23, -151.2), 6.0, 4.0]],
+		"annonce": Vector3(24, -14, -128),
+		"groupes": [
+			{"galeries": [[Vector3(2, -20, -114.5), Vector3(6.6, -20, -115.5), [PIOCHEUR, RODEUR]],
+				[Vector3(46, -20, -114.5), Vector3(41.4, -20, -115.5), [PIOCHEUR, RODEUR]]]},
+			{"reste": 1,
+				"galeries": [[Vector3(2, -23, -138), Vector3(6.8, -23, -138), [COLOSSE, MAGE_NEANT]],
+					[Vector3(46, -23, -138), Vector3(41.4, -23, -138), [PIOCHEUR, PORTE_LANTERNE, OMBRE_RAPIDE]]]},
+		]},
+]
+## Une créature tombée ne revient pas à moins de cette distance du héros.
+const ECART_AU_RETOUR: float = 5.0
+## Un endroit compte comme « le dernier sol » après tant d'images de suite les
+## pieds par terre : frôler une poutre en tombant ne compte pas.
+const IMAGES_AU_SOL: int = 12
+
+# Le dernier endroit où le héros avait les pieds au sol, et chaque créature.
 var _dernier_sol: Vector3 = Vector3.ZERO
+var _derniers_sols: Dictionary = {}
+var _images_au_sol: Dictionary = {}
+var _salles: Array[SalleMine] = []
 
 @onready var _navigation: NavigationRegion3D = $Navigation
 @onready var _depart_heros: Marker3D = $DepartHeros
@@ -48,160 +114,67 @@ var _dernier_sol: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_dernier_sol = _depart_heros.global_position
-	var blocs := BlocsGris.new($Navigation/Decor)
-	_poser_l_entree(blocs)
-	_poser_le_puits(blocs)
-	_poser_la_galerie_noire(blocs)
-	_poser_la_grande_veine(blocs)
-	_poser_la_fonderie(blocs)
 	_navigation.bake_navigation_mesh(true)
+	for i: int in SALLES.size():
+		var salle := SalleMine.new()
+		salle.configurer(i + 1, SALLES[i], [] as Array[PackedScene])
+		add_child(salle)
+		_salles.append(salle)
+
+
+## Les salles de combat, dans l'ordre de la descente.
+func salles() -> Array[SalleMine]:
+	return _salles
 
 
 func _physics_process(_delta: float) -> void:
 	var heros: Heros = get_tree().get_first_node_in_group(&"heros") as Heros
-	if heros != null and heros.is_on_floor():
+	if heros != null and _tient_au_sol(heros):
 		_dernier_sol = heros.global_position
+	for noeud: Node in get_tree().get_nodes_in_group(&"ennemis"):
+		var ennemi: Ennemi = noeud as Ennemi
+		if ennemi != null and (_tient_au_sol(ennemi) or not _derniers_sols.has(ennemi.get_instance_id())):
+			_derniers_sols[ennemi.get_instance_id()] = ennemi.global_position
 
 
-func _poser_l_entree(blocs: BlocsGris) -> void:
-	blocs.salle("Entree", Vector3(-7, 0, -20), Vector3(7, 8, 10), {"nord": [[-3, 3, 0, 5]]})
-	for z: float in [-15.0, -7.0, 1.0]:
-		for sens: float in [-1.0, 1.0]:
-			blocs.bloc_tourne("Etai", Vector3(sens * 6.4, 3.6, z), Vector3(0.8, 7.2, 0.8), Basis.IDENTITY, BlocsGris.GRIS_BOIS)
-		blocs.bloc("Poutre", Vector3(-7, 7.2, z - 0.4), Vector3(7, 8, z + 0.4), BlocsGris.GRIS_BOIS)
-		blocs.lampe(Vector3(0, 6.2, z), COULEUR_LANTERNE, 3.0, 13.0)
-	blocs.bloc("Wagonnet", Vector3(3.6, 0, -12.5), Vector3(5.2, 1.4, -10), BlocsGris.GRIS_BOIS)
-	blocs.bloc("Caisses", Vector3(-5.8, 0, -5), Vector3(-4.2, 1.5, -2.6), BlocsGris.GRIS_BOIS)
-	blocs.couloir("PassageDuPuits", Vector3(0, 0, -21), Vector3(0, 0, -29), 6.0, 5.0)
+func _tient_au_sol(corps: CharacterBody3D) -> bool:
+	var numero: int = corps.get_instance_id()
+	_images_au_sol[numero] = _images_au_sol.get(numero, 0) + 1 if corps.is_on_floor() else 0
+	return _images_au_sol[numero] >= IMAGES_AU_SOL
 
 
-# Le grand vide, carré. On longe trois murs en descendant (ouest, nord, est), on
-# revient sous l'entrée, et le pont ramène au nord, vers la galerie noire.
-func _poser_le_puits(blocs: BlocsGris) -> void:
-	var bois: Color = BlocsGris.GRIS_BOIS
-	var sud: float = Z_PUITS + PUITS
-	var nord: float = Z_PUITS - PUITS
-	var bord_sud: float = Z_PUITS + VIDE
-	var bord_nord: float = Z_PUITS - VIDE
-	var milieu: float = (PUITS + VIDE) / 2.0
-	var largeur: float = PUITS - VIDE
-	blocs.salle("Puits", Vector3(-PUITS, FOND_DU_PUITS, nord), Vector3(PUITS, 12, sud),
-			{"sud": [[-3, 3, 0, 5]], "nord": [[-2.5, 2.5, -14, -9.5]]})
-	# Les paliers.
-	_palier(blocs, Vector3(-PUITS, 0, bord_sud), Vector3(6, 0, sud))
-	_palier(blocs, Vector3(-PUITS, -4, nord), Vector3(-VIDE, -4, bord_nord))
-	_palier(blocs, Vector3(VIDE, -8, nord), Vector3(PUITS, -8, bord_nord))
-	_palier(blocs, Vector3(-3, -12, bord_sud), Vector3(PUITS, -12, sud))
-	_palier(blocs, Vector3(-4, -14, nord), Vector3(4, -14, bord_nord))
-	# Les passerelles en pente, et le pont.
-	blocs.rampe("Passerelle", Vector3(-milieu, 0, bord_sud), Vector3(-milieu, -4, bord_nord), largeur, bois)
-	blocs.rampe("Passerelle", Vector3(-VIDE, -4, Z_PUITS - milieu), Vector3(VIDE, -8, Z_PUITS - milieu), largeur, bois)
-	blocs.rampe("Passerelle", Vector3(milieu, -8, bord_nord), Vector3(milieu, -12, bord_sud), largeur, bois)
-	blocs.rampe("Pont", Vector3(0, -12, bord_sud), Vector3(0, -14, bord_nord), 4.0, bois)
-	# Les garde-corps cassés le long du vide...
-	_garde_corps_casse(blocs, Vector3(-VIDE - 0.15, 0, bord_sud), Vector3(-VIDE - 0.15, -4, bord_nord))
-	# (au nord, la brèche est décalée : au milieu, on tomberait sur le pont)
-	_garde_corps_casse(blocs, Vector3(-VIDE, -4, bord_nord - 0.15), Vector3(VIDE, -8, bord_nord - 0.15), 0.76)
-	_garde_corps_casse(blocs, Vector3(VIDE + 0.15, -8, bord_nord), Vector3(VIDE + 0.15, -12, bord_sud))
-	for x: float in [-1.85, 1.85]:
-		_garde_corps_casse(blocs, Vector3(x, -12, bord_sud), Vector3(x, -14, bord_nord))
-	# ... et ceux des paliers, entiers.
-	for bouts: Array in [
-			[Vector3(-VIDE, 0, bord_sud + 0.15), Vector3(6, 0, bord_sud + 0.15)],
-			[Vector3(5.85, 0, bord_sud), Vector3(5.85, 0, sud)],
-			[Vector3(-3, -12, bord_sud + 0.15), Vector3(-2, -12, bord_sud + 0.15)],
-			[Vector3(2, -12, bord_sud + 0.15), Vector3(VIDE, -12, bord_sud + 0.15)],
-			[Vector3(-2.85, -12, bord_sud), Vector3(-2.85, -12, sud)],
-			[Vector3(-4, -14, bord_nord - 0.15), Vector3(-2, -14, bord_nord - 0.15)],
-			[Vector3(2, -14, bord_nord - 0.15), Vector3(4, -14, bord_nord - 0.15)],
-			[Vector3(-3.85, -14, nord), Vector3(-3.85, -14, bord_nord)],
-			[Vector3(3.85, -14, nord), Vector3(3.85, -14, bord_nord)]]:
-		blocs.garde_corps("GardeCorps", bouts[0], bouts[1])
-	blocs.lampe(Vector3(0, 9, Z_PUITS), Color(0.7, 0.8, 1.0), 6.0, 34.0, true)
-	for point: Vector3 in [Vector3(-14, 3.5, -32), Vector3(-14, -0.5, -59.5), Vector3(14, -4.5, -59.5),
-			Vector3(14, -8.5, -32), Vector3(0, -10.5, -59.5), Vector3(0, -8.5, -32)]:
-		blocs.lampe(point, COULEUR_LANTERNE, 3.0, 12.0)
-
-
-# Un plancher à plat : `mini.y` et `maxi.y` sont la hauteur où l'on marche.
-func _palier(blocs: BlocsGris, mini: Vector3, maxi: Vector3) -> void:
-	blocs.bloc("Palier", mini + Vector3.DOWN * BlocsGris.EPAISSEUR_RAMPE, maxi, BlocsGris.GRIS_BOIS)
-
-
-# Un garde-corps avec une brèche : on peut tomber par là. `ou` : à quel
-# endroit entre `a` (0) et `b` (1).
-func _garde_corps_casse(blocs: BlocsGris, a: Vector3, b: Vector3, ou: float = 0.5) -> void:
-	var demi_breche: Vector3 = (b - a).normalized() * LARGEUR_BRECHE / 2.0
-	blocs.garde_corps("GardeCorps", a, a.lerp(b, ou) - demi_breche)
-	blocs.garde_corps("GardeCorps", a.lerp(b, ou) + demi_breche, b)
-
-
-func _poser_la_galerie_noire(blocs: BlocsGris) -> void:
-	blocs.couloir("Galerie", Vector3(0, -14, -63), Vector3(0, -16, -81), 5.0, 4.5)
-	blocs.salle("Coude", Vector3(-4, -16, -90), Vector3(4, -11.5, -82),
-			{"sud": [[-2.5, 2.5, -16, -11.5]], "est": [[-88.5, -83.5, -16, -11.5]]})
-	blocs.couloir("Galerie", Vector3(5, -16, -86), Vector3(19, -18, -86), 5.0, 4.5)
-	blocs.salle("Coude", Vector3(20, -18, -90), Vector3(28, -13.5, -82),
-			{"ouest": [[-88.5, -83.5, -18, -13.5]], "nord": [[21.5, 26.5, -18, -13.5]]})
-	blocs.couloir("Galerie", Vector3(24, -18, -91), Vector3(24, -20, -109), 5.0, 4.5)
-	# Deux lueurs faibles, pour deviner les coudes. Le reste est noir.
-	blocs.lampe(Vector3(0, -13, -86), COULEUR_LANTERNE, 0.9, 7.0)
-	blocs.lampe(Vector3(24, -15, -86), COULEUR_LANTERNE, 0.9, 7.0)
-
-
-func _poser_la_grande_veine(blocs: BlocsGris) -> void:
-	blocs.salle("Veine", Vector3(4, -23, -150), Vector3(44, -6, -110),
-			{"sud": [[21.5, 26.5, -20, -15.5]], "nord": [[21, 27, -23, -18]]})
-	# Le niveau haut, et la rampe large qui en descend.
-	blocs.bloc("VeineHaut", Vector3(4, -23, -122), Vector3(44, -20, -110), BlocsGris.GRIS_SOL)
-	blocs.rampe("VeineRampe", Vector3(24, -20, -122), Vector3(24, -23, -131), 10.0)
-	# La rampe est creuse dessous : on bouche ses côtés.
-	for x: float in [19.0, 28.5]:
-		blocs.bloc("VeineTalus", Vector3(x, -23, -127), Vector3(x + 0.5, -21.8, -122), BlocsGris.GRIS_ROCHE)
-	# La veine elle-même : une traînée de minerai qui brille, en travers de la salle.
-	blocs.bloc_tourne("Minerai", Vector3(24, -7.0, -138), Vector3(42, 1.6, 4), Basis(Vector3.UP, 0.35), COULEUR_VEINE, false, 1.6)
-	blocs.bloc_tourne("Minerai", Vector3(43.6, -14, -133), Vector3(1.4, 18, 4), Basis(Vector3.RIGHT, 0.4), COULEUR_VEINE, false, 1.6)
-	blocs.bloc_tourne("Minerai", Vector3(4.4, -14, -143), Vector3(1.4, 18, 4), Basis(Vector3.RIGHT, -0.3), COULEUR_VEINE, false, 1.6)
-	# Des rochers pour couper les lignes de vue, loin des murs.
-	for rocher: Array in [[Vector3(12, -20.5, -138), 4.0], [Vector3(35, -20.5, -140), 5.0], [Vector3(14, -17.5, -116), 3.0]]:
-		blocs.bloc_tourne("Rocher", rocher[0], Vector3(rocher[1], 5.0, rocher[1]), Basis(Vector3.UP, 0.5), BlocsGris.GRIS_ROCHE)
-	for point: Vector3 in [Vector3(12, -12, -140), Vector3(38, -12, -134), Vector3(24, -11, -118)]:
-		blocs.lampe(point, COULEUR_VEINE, 4.0, 24.0)
-	blocs.lampe(Vector3(24, -17, -146), COULEUR_LANTERNE, 3.0, 12.0)
-	blocs.couloir("DescenteFonderie", Vector3(24, -23, -151), Vector3(24, -27, -166), 6.0, 5.0)
-	blocs.lampe(Vector3(24, -21, -158), COULEUR_FONTE, 2.0, 10.0)
-
-
-func _poser_la_fonderie(blocs: BlocsGris) -> void:
-	var demi: float = DEMI_FONDERIE
-	blocs.salle("Fonderie", FONDERIE + Vector3(-demi, 0, -demi), FONDERIE + Vector3(demi, 13, demi),
-			{"sud": [[21, 27, -27, -22]]})
-	for x: float in [-ECART_DES_PILIERS, ECART_DES_PILIERS]:
-		for z: float in [-ECART_DES_PILIERS, ECART_DES_PILIERS]:
-			blocs.bloc_tourne("Pilier", FONDERIE + Vector3(x, 6.5, z), Vector3(2.2, 13, 2.2), Basis.IDENTITY)
-	# Le haut fourneau, au fond, et deux coulées de fonte dans les murs.
-	blocs.bloc("HautFourneau", FONDERIE + Vector3(-5, 0, -demi), FONDERIE + Vector3(5, 10, -demi + 2.5), BlocsGris.GRIS_ROCHE)
-	blocs.bloc_tourne("Fonte", FONDERIE + Vector3(0, 2.4, -demi + 2.5), Vector3(4, 3.4, 0.3), Basis.IDENTITY, COULEUR_FONTE, false, 3.0)
-	for sens: float in [-1.0, 1.0]:
-		blocs.bloc_tourne("Fonte", FONDERIE + Vector3(sens * demi, 5, 0), Vector3(0.4, 10, 2.0), Basis.IDENTITY, COULEUR_FONTE, false, 3.0)
-		blocs.lampe(FONDERIE + Vector3(sens * 12.5, 4, 0), COULEUR_FONTE, 4.0, 18.0)
-	blocs.lampe(FONDERIE + Vector3(0, 5, -9), COULEUR_FONTE, 5.0, 22.0, true)
-	blocs.lampe(FONDERIE + Vector3(0, 10, 6), COULEUR_LANTERNE, 3.0, 22.0)
-
-
-# Le héros est tombé : on le repose au bord, là où il marchait en dernier.
+# Quelqu'un est tombé : on le repose au bord, là où il marchait en dernier.
 func _on_vide_body_entered(corps: Node3D) -> void:
-	var heros: Heros = corps as Heros
-	if heros == null:
+	if corps is Heros:
+		var bord: Marker3D = _bord_le_plus_proche(_dernier_sol, Vector3.INF)
+		(corps as Heros).teleporter.call_deferred(bord.global_position, -bord.global_basis.z)
+	elif corps is Ennemi and not (corps as Ennemi).est_mort:
+		_remonter.call_deferred(corps as Ennemi)
+
+
+func _remonter(ennemi: Ennemi) -> void:
+	if not is_instance_valid(ennemi) or ennemi.est_mort:
 		return
+	var heros: Node3D = get_tree().get_first_node_in_group(&"heros") as Node3D
+	var loin_de: Vector3 = heros.global_position if heros != null else Vector3.INF
+	var sol: Vector3 = _derniers_sols.get(ennemi.get_instance_id(), ennemi.global_position)
+	ennemi.velocity = Vector3.ZERO
+	ennemi.global_position = _bord_le_plus_proche(sol, loin_de).global_position
+	ennemi.reset_physics_interpolation()
+
+
+# Le repère le plus proche de `sol`, mais pas à côté de `loin_de`.
+func _bord_le_plus_proche(sol: Vector3, loin_de: Vector3) -> Marker3D:
 	var plus_proche: Marker3D = _depart_heros
 	var distance: float = INF
 	for repere: Marker3D in _retours_au_bord.get_children():
-		var ecart: float = repere.global_position.distance_to(_dernier_sol)
+		if loin_de != Vector3.INF and repere.global_position.distance_to(loin_de) < ECART_AU_RETOUR:
+			continue
+		var ecart: float = repere.global_position.distance_to(sol)
 		if ecart < distance:
 			distance = ecart
 			plus_proche = repere
-	heros.teleporter.call_deferred(plus_proche.global_position, -plus_proche.global_basis.z)
+	return plus_proche
 
 
 # On ressort de la mine : Brumefer nous posera devant son entrée.

@@ -34,8 +34,9 @@ extends Node
 ## pour laisser passer le choc. Un limiteur sur le bus principal empêche toute
 ## saturation (−1 dB).
 ##
-## La musique dépend de la zone (MUSIQUES) et change en fondu. Un boss impose
-## sa musique tant qu'il est debout. Beaucoup de sons partent tout seuls : ce
+## La musique dépend de la zone (MUSIQUES) et change en fondu. Une zone qui a une
+## fonction `musique()` choisit elle-même la sienne (Brumefer, éteinte ou
+## rallumée). Un boss impose sa musique tant qu'il est debout. Beaucoup de sons partent tout seuls : ce
 ## script écoute les annonces d'`Evenements`.
 ##
 ## TOUT EST LU AU LANCEMENT. Les bruitages, les boucles et les musiques sont
@@ -63,6 +64,8 @@ const MUSIQUES: Dictionary = {
 	"AreneTest": "combat",
 	"DonjonVille": "donjon",
 	"Chateau": "donjon",
+	"Brumefer": "brumefer_eteinte",
+	"Mine": "mine_exploration",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
 ## Les musiques faites avec Suno remplacent celles du calcul dès que leur
@@ -74,10 +77,15 @@ const MUSIQUES_SUNO: Dictionary = {
 ## celle du combat, puis revient quand la salle est nettoyée.
 const MUSIQUE_DE_SALLE: String = "chateau_combat"
 const MUSIQUE_DE_SALLE_SANS_SUNO: String = "combat"
+## La musique de combat propre à un donjon (le nom du premier nœud de la zone).
+const MUSIQUES_DE_SALLE: Dictionary = {
+	"Mine": "mine_combat",
+}
 ## La musique propre à un boss (son nom affiché), si son fichier existe dans
 ## assets/musique/ (.ogg ou .mp3). Sinon, c'est MUSIQUE_DE_BOSS.
 const MUSIQUES_DE_BOSS: Dictionary = {
 	"Chevalier du Néant": "boss_chevalier",
+	"Contremaître": "boss_contremaitre",
 }
 ## Les petites différences d'une fois sur l'autre.
 const VARIATION_DE_HAUTEUR: float = 0.04
@@ -251,7 +259,8 @@ func combat_de_salle(commence: bool) -> void:
 	if not commence:
 		jouer_musique(_musique_de_la_zone)
 		return
-	jouer_musique(MUSIQUE_DE_SALLE if musique_existe(MUSIQUE_DE_SALLE) else MUSIQUE_DE_SALLE_SANS_SUNO)
+	var la_sienne: String = MUSIQUES_DE_SALLE.get(_zone, MUSIQUE_DE_SALLE)
+	jouer_musique(la_sienne if musique_existe(la_sienne) else MUSIQUE_DE_SALLE_SANS_SUNO)
 
 
 ## Vrai si la musique `nom` existe (en .ogg ou en .mp3).
@@ -384,11 +393,13 @@ func _baisser_la_musique() -> void:
 # --- Les lieux et les ambiances -----------------------------------------------
 
 # Où est le héros : en ville, dehors, dans une cour, une grande salle ou une
-# crypte. Pour le château, on regarde sa position (voir le plan dans
+# crypte (la mine sonne pareil). Pour le château, on regarde sa position (voir le plan dans
 # ARCHITECTURE.md, section 16).
 func _lieu_du_heros() -> StringName:
 	if _zone == "VilleAccueil":
 		return &"ville"
+	if _zone == "Mine":
+		return &"crypte"                       # sous la terre, tout résonne
 	if _zone != "Chateau":
 		return &"dehors"
 	var heros: Node3D = get_tree().get_first_node_in_group(&"heros") as Node3D
@@ -463,6 +474,9 @@ func _on_zone_changee(zone: Node3D) -> void:
 	_zone = String(zone.name)
 	_temps_avant_lieu = 0.0
 	_musique_de_la_zone = MUSIQUES.get(_zone, "")
+	# Une zone qui change de visage (Brumefer) choisit elle-même sa musique.
+	if zone.has_method(&"musique"):
+		_musique_de_la_zone = zone.call(&"musique")
 	var suno: String = MUSIQUES_SUNO.get(_musique_de_la_zone, "")
 	if suno != "" and musique_existe(suno):
 		_musique_de_la_zone = suno

@@ -95,7 +95,11 @@ func _controler() -> void:
 	_verifier("le portail de Brumefer mène à l'entrée de la mine",
 			_zone() == &"Mine" and _heros.global_position.distance_to(Vector3.ZERO) < 1.5)
 
-	# 2. Toute la mine.
+	# 2. Toute la mine, sans ses combats (ils ont leur contrôle : `controle_mine`).
+	for salle: SalleMine in (Partie.zone_actuelle as Mine).salles():
+		salle.queue_free()
+	for dormeur: Node in get_tree().get_nodes_in_group(&"ennemis"):
+		dormeur.queue_free()
 	await _marcher_jusqu_a("Mine : entrée → fonderie", Mine.FONDERIE)
 
 	# 3. Les chutes.
