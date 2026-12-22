@@ -302,7 +302,7 @@ func saut_ecrasant() -> void:
 func _quand_mort(coup: Coup) -> void:
 	super(coup)
 	# Ses projectiles disparaissent avec lui.
-	for onde: BouleNeant in _ondes:
+	for onde: Variant in _ondes:
 		if is_instance_valid(onde):
 			onde.queue_free()
 	_ondes.clear()
@@ -351,7 +351,8 @@ func _quand_la_lame_frotte(point: Vector3) -> void:
 
 
 func _tirer_une_salve() -> void:
-	_ondes = _ondes.filter(func(onde: BouleNeant) -> bool: return is_instance_valid(onde))
+	# Sans type pour `onde` : Godot refuse de donner un type à un objet déjà effacé.
+	_ondes = _ondes.filter(func(onde: Variant) -> bool: return is_instance_valid(onde))
 	for angle: float in ONDES_ANGLES:
 		var direction: Vector3 = direction_regard().rotated(Vector3.UP, deg_to_rad(angle))
 		var onde: BouleNeant = SCENE_ONDE.instantiate()
