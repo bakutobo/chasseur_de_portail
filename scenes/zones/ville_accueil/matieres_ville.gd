@@ -115,11 +115,13 @@ static func habiller(decor: Node) -> void:
 
 
 ## Habille le modèle d'un petit objet qu'on peut pousser : ses images suivent
-## l'objet, au lieu de rester collées au monde.
+## l'objet, au lieu de rester collées au monde. Le maillage reste habillé pour
+## toute la partie : quand on revient en ville, ses matières sont déjà les nôtres
+## (elles n'ont pas de nom), on n'y touche plus. Sinon les objets seraient blancs.
 static func habiller_un_objet(maillage: Mesh) -> void:
 	for i: int in maillage.get_surface_count():
 		var ancienne: Material = maillage.surface_get_material(i)
-		if ancienne != null:
+		if ancienne != null and ancienne.resource_name != "":
 			maillage.surface_set_material(i, matiere(ancienne, true))
 
 

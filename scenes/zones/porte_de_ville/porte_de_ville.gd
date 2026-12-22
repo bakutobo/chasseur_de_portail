@@ -59,7 +59,8 @@ func _etiquette(texte: String, taille_du_texte: int, hauteur: float) -> Label3D:
 	etiquette.text = texte
 	etiquette.font_size = taille_du_texte
 	etiquette.pixel_size = 0.006
-	etiquette.outline_size = 10
+	etiquette.outline_size = 20   # large : le nom se lit aussi sur le ciel clair
+	etiquette.outline_modulate = Color(0.05, 0.04, 0.03, 0.95)
 	etiquette.modulate = COULEUR_DU_NOM
 	etiquette.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	etiquette.position.y = hauteur

@@ -214,8 +214,10 @@ func _laisser_un_portail_calme() -> void:
 	# doit pas repartir au château avant même d'être arrivé.
 	var zone_de_detection: Area3D = sortie.get_node("Detection") as Area3D
 	zone_de_detection.monitoring = false
-	get_tree().create_timer(DELAI_AVANT_LE_PORTAIL_CALME).timeout.connect(
-			func() -> void: zone_de_detection.set_deferred(&"monitoring", true))
+	# Un Tween s'arrête avec le portail, si le héros quitte la ville avant.
+	var eveil: Tween = sortie.create_tween()
+	eveil.tween_interval(DELAI_AVANT_LE_PORTAIL_CALME)
+	eveil.tween_callback(zone_de_detection.set_deferred.bind(&"monitoring", true))
 	sortie.position = _portail.position
 	var visuel: Portail = sortie.get_node("Visuel") as Portail
 	visuel.rayon = _portail.rayon

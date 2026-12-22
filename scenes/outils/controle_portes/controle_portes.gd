@@ -21,6 +21,7 @@ const IMAGES_MAX: int = 60 * 60
 const VOYAGES: Array[Array] = [
 	["VilleAccueil", "Brumefer", Vector3(0, 0, 50)],
 	["Brumefer", "VilleAccueil", Vector3(0, 0, 25)],
+	["VilleAccueil", "Brumefer", Vector3(0, 0, 50)],   # le bourg, vu une deuxième fois
 ]
 ## Les images : [nom, ville, place de la caméra, point regardé, fenêtre ouverte].
 const VUES: Array[Array] = [
@@ -58,14 +59,16 @@ func _voyager(depart: String, arrivee: String, point_d_arrivee: Vector3) -> void
 	var rappel: Label3D = porte.get("_rappel")
 	await _patienter(60)
 	_verifier("%s : pas de phrase à l'arrivée" % depart, not rappel.visible)
+	_verifier("%s : aucun objet sans sa matière (il serait blanc)" % depart, _objets_blancs() == 0,
+			"%d objets blancs" % _objets_blancs())
 	_verifier("%s : le héros peut bouger" % depart, not _heros.est_en_cinematique)
 
 	# Demi-tour : la porte est dans son dos.
-	Input.action_press(&"avancer")
+	Input.action_press(&"bouger_avant")
 	await _attendre(func() -> bool:
 		_heros.regarder_vers(porte.global_position + Vector3.UP * 1.5, 1.0)
 		return rappel.visible, 60 * 10)
-	Input.action_release(&"avancer")
+	Input.action_release(&"bouger_avant")
 	_verifier("%s : la phrase s'affiche à %.1f m de la porte" % [depart,
 			_heros.global_position.distance_to(porte.global_position)], rappel.visible)
 
@@ -131,6 +134,18 @@ func _fenetre() -> ChoixDeVille:
 		if noeud is ChoixDeVille and not noeud.is_queued_for_deletion():
 			return noeud as ChoixDeVille
 	return null
+
+
+# Les petits objets qu'on peut pousser, dessinés sans aucune matière.
+func _objets_blancs() -> int:
+	var blancs: int = 0
+	for objet: Node in get_tree().get_nodes_in_group(&"objets_physiques"):
+		var maillage: Mesh = (objet.get_node("Dessin") as MeshInstance3D).mesh
+		for i: int in maillage.get_surface_count():
+			if maillage.surface_get_material(i) == null:
+				blancs += 1
+				break
+	return blancs
 
 
 func _voiles() -> int:

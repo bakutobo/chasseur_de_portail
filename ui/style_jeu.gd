@@ -56,11 +56,20 @@ static func habiller_texte(texte: Label, taille: int, couleur: Color = TEXTE) ->
 ## Habille un bouton : fond brun, bord de laiton, plus clair quand il est choisi.
 static func habiller_bouton(bouton: Button, taille: int) -> void:
 	bouton.add_theme_font_size_override("font_size", taille)
-	bouton.add_theme_stylebox_override("normal", boite(Color(0.16, 0.13, 0.1), 2, LAITON, 2))
-	bouton.add_theme_stylebox_override("hover", boite(Color(0.26, 0.2, 0.12), 2, LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("focus", boite(Color(0.26, 0.2, 0.12), 3, LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("pressed", boite(Color(0.36, 0.27, 0.14), 2, LAITON_CLAIR, 2))
-	bouton.add_theme_stylebox_override("disabled", boite(Color(0.1, 0.09, 0.08), 1, Color(0.3, 0.27, 0.22), 2))
+	var allures: Dictionary = {
+		"normal": boite(Color(0.16, 0.13, 0.1), 2, LAITON, 2),
+		"hover": boite(Color(0.26, 0.2, 0.12), 2, LAITON_CLAIR, 2),
+		"focus": boite(Color(0.26, 0.2, 0.12), 3, LAITON_CLAIR, 2),
+		"pressed": boite(Color(0.36, 0.27, 0.14), 2, LAITON_CLAIR, 2),
+		"disabled": boite(Color(0.1, 0.09, 0.08), 1, Color(0.3, 0.27, 0.22), 2),
+	}
+	for nom: String in allures:
+		var allure: StyleBoxFlat = allures[nom]
+		allure.content_margin_left = 16   # le texte ne touche pas le bord
+		allure.content_margin_right = 16
+		allure.content_margin_top = 7
+		allure.content_margin_bottom = 7
+		bouton.add_theme_stylebox_override(nom, allure)
 	bouton.add_theme_color_override("font_color", TEXTE)
 	bouton.add_theme_color_override("font_disabled_color", TEXTE_GRISE)
 
