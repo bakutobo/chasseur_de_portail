@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scenes/heros/arc_heros.gd" id="92_arc"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/epee.glb" id="6_katana"]
 [ext_resource type="PackedScene" path="res://assets/modeles/chevalier/bouclier.glb" id="7_bouclier"]
+[ext_resource type="PackedScene" path="res://assets/modeles/objets/fiole.glb" id="9_fiole"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_corps"]
 radius = 0.4
@@ -54,6 +55,10 @@ external_skeleton = NodePath("../../HerosGlb/Rig/GeneralSkeleton")
 
 [node name="Poings" type="Node3D" parent="Modele/Visuel/Armes/MainGauche"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+
+[node name="Fiole" parent="Modele/Visuel/Armes/MainGauche" instance=ExtResource("9_fiole")]
+transform = Transform3D(0, -1, 0, 0, 0, 1, -1, 0, 0, -0.012, 0.092, 0.036)
+visible = false
 
 [node name="Dos" type="BoneAttachment3D" parent="Modele/Visuel/Armes"]
 bone_name = "UpperChest"

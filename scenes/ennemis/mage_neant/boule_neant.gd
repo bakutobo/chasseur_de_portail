@@ -49,7 +49,10 @@ var _age: float = 0.0
 
 @onready var _boule: MeshInstance3D = $Boule
 @onready var _lumiere: OmniLight3D = $Lumiere
-@onready var _eclats: Node3D = $Eclats
+## Les ondes de lame du boss sont aussi des boules, mais plates : elles n'ont ni
+## éclats ni traînée.
+@onready var _eclats: Node3D = get_node_or_null(^"Eclats")
+@onready var _trainee: CPUParticles3D = get_node_or_null(^"Trainee")
 
 
 func _ready() -> void:
@@ -71,6 +74,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	# Pour la vue seulement : les éclats tournent, le halo bat comme un coeur.
+	if _eclats == null:
+		return
 	_age += delta
 	_eclats.rotate(_direction, TAU * TOURS_PAR_SECONDE * delta)
 	_boule.scale = Vector3.ONE * (1.0 + sin(_age * 18.0) * 0.1)
@@ -96,13 +101,22 @@ func _eclater() -> void:
 	gerbe.initial_velocity_max = 6.0
 	gerbe.scale_amount_min = 0.3
 	gerbe.scale_amount_max = 0.7
-	gerbe.mesh = $Trainee.mesh
+	gerbe.mesh = _trainee.mesh if _trainee != null else _une_etincelle()
 	gerbe.material_override = _boule.get_surface_override_material(0)
 	get_parent().add_child(gerbe)
 	gerbe.global_position = global_position
 	gerbe.emitting = true
 	get_tree().create_timer(DUREE_DES_ETINCELLES + 0.2).timeout.connect(gerbe.queue_free)
 	queue_free()
+
+
+func _une_etincelle() -> Mesh:
+	var etincelle := SphereMesh.new()
+	etincelle.radius = 0.12
+	etincelle.height = 0.24
+	etincelle.radial_segments = 8
+	etincelle.rings = 4
+	return etincelle
 
 
 ## Lance la boule vers `direction`. À appeler une fois la boule posée au départ.

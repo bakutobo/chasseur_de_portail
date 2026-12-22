@@ -14,6 +14,7 @@ class_name Heros
 ##
 ## Les chiffres viennent du cahier des charges de la V33 : marche 7, sprint 12,
 ## esquive de 0,28 s avec 0,33 s d'intouchable et 0,75 s de recharge.
+## Depuis, l'esquive a été rallongée pour suivre la vraie longueur des gestes.
 ##
 ## Quand un ennemi est ciblé (voir le nœud enfant `Ciblage`, `ciblage.gd`), la
 ## caméra ne suit plus la souris : elle se place toute seule pour garder le
@@ -32,7 +33,6 @@ const COULEUR_POTION: Color = Color(0.55, 1.0, 0.6)
 ## Ce sont des vitesses humaines : une course tranquille, un sprint, une roulade.
 const VITESSE_MARCHE: float = 4.8
 const VITESSE_SPRINT: float = 7.4
-const VITESSE_ESQUIVE: float = 6.5
 
 ## Vitesse de changement de vitesse (plus grand = démarre et freine plus sec).
 const ACCELERATION_SOL: float = 30.0
@@ -46,10 +46,32 @@ const GRAVITE: float = 20.0
 const DELAI_BORD: float = 0.1
 const DELAI_ANTICIPATION: float = 0.12
 
-## Esquive (en secondes).
-const DUREE_ESQUIVE: float = 0.6
+## Esquive (en secondes). La distance est dans `animation_heros.gd` : le héros
+## avance exactement comme son geste.
+const DUREE_ESQUIVE: float = 0.7
 const DUREE_INTOUCHABLE: float = 0.45
-const RECHARGE_ESQUIVE: float = 0.9
+const RECHARGE_ESQUIVE: float = 0.95
+## Le pas d'esquive (sur le côté ou en arrière, face à l'ennemi ciblé) est plus
+## court et plus vif que la roulade.
+const DUREE_PAS_D_ESQUIVE: float = 0.42
+const DUREE_INTOUCHABLE_DU_PAS: float = 0.35
+const RECHARGE_PAS_D_ESQUIVE: float = 0.65
+## Les gestes ont été faits pour 3,6 m et 2,2 m : on allonge un peu.
+const ALLONGE_ROULADE: float = 1.08
+const ALLONGE_PAS: float = 1.15
+## Face à l'ennemi ciblé, on roule si on va plutôt vers lui (0,5 = à moins de 60°).
+const ROULADE_VERS_L_AVANT: float = 0.5
+
+## Potion (en secondes depuis le début du geste) : la vie remonte à la première
+## gorgée. Avant ce moment, une esquive ou un coup reçu arrête le geste, et la
+## potion est gardée. Après la dernière gorgée, le héros peut refrapper.
+const DUREE_POTION: float = 2.3
+const POTION_MOMENT_DU_SOIN: float = 1.0
+const POTION_PEUT_FRAPPER: float = 1.5
+## Il marche lentement pendant qu'il boit.
+const VITESSE_EN_BUVANT: float = 0.4
+## Une potion demandée pendant un coup ou une esquive est bue juste après.
+const DELAI_MEMOIRE_POTION: float = 0.6
 ## Sur le clavier, Maj sert aux deux : un appui court esquive, un appui
 ## maintenu plus longtemps que ça fait sprinter.
 const DELAI_SPRINT: float = 0.18
@@ -73,6 +95,8 @@ const PENTE_CAMERA_CIBLAGE: float = deg_to_rad(8.0)
 ## Le modèle tourne vers sa direction. Les gestes (courir, frapper, esquiver...)
 ## sont dans les animations : voir `animation_heros.gd`.
 const VITESSE_ROTATION_MODELE: float = 9.0
+## Pendant une esquive, il se place bien plus vite.
+const VITESSE_ROTATION_ESQUIVE: float = 24.0
 
 ## Quand le héros prend un coup (cahier des charges : intouchable 0,8 s).
 const DUREE_INTOUCHABLE_BLESSE: float = 0.8
@@ -173,6 +197,11 @@ var _temps_de_cadrage: float = 0.0
 var _angles_vers_la_cible: Vector2 = Vector2.ZERO
 var _direction_esquive: Vector3 = Vector3.ZERO
 var _temps_esquive: float = 0.0
+var _geste_esquive: StringName = &""
+var _duree_esquive: float = 0.0
+# Où on en est de la potion (moins que 0 : il ne boit pas).
+var _temps_potion: float = -1.0
+var _temps_depuis_demande_potion: float = 999.0
 var _temps_intouchable: float = 0.0
 var _temps_recharge: float = 0.0
 var _temps_depuis_sol: float = 0.0
@@ -255,9 +284,7 @@ func _input(evenement: InputEvent) -> void:
 
 	# C (ou bas de la croix) : boire une potion, achetée chez l'armurier.
 	if evenement.is_action_pressed("boire_potion") and not est_en_cinematique:
-		if Partie.boire_une_potion():
-			Sons.jouer("potion")
-			OndeAuSol.lancer(get_parent(), global_position, COULEUR_POTION, 2.4, 0.7)
+		_temps_depuis_demande_potion = 0.0
 
 
 func _process(delta: float) -> void:
@@ -294,7 +321,8 @@ func _physics_process(delta: float) -> void:
 	_tourner_camera_manette(delta)
 	_suivre_la_cible(delta)
 	var est_sonne: bool = _temps_sonne > 0.0
-	_combat.peut_attaquer = not est_en_esquive and not est_mort and not est_sonne
+	_combat.peut_attaquer = not est_en_esquive and not est_mort and not est_sonne \
+			and (_temps_potion < 0.0 or _temps_potion >= POTION_PEUT_FRAPPER)
 
 	# Tombé ou sonné, le héros ne lit plus aucune commande.
 	var direction: Vector3 = Vector3.ZERO if (est_mort or est_sonne) else _lire_direction()
@@ -305,13 +333,16 @@ func _physics_process(delta: float) -> void:
 		_esquive_demandee = false
 		_essayer_esquiver(direction)
 
+	_s_occuper_de_la_potion(delta)
+
 	if _temps_traction > 0.0:
 		_temps_traction -= delta
 		velocity.x = _vitesse_traction.x
 		velocity.z = _vitesse_traction.z
 	elif est_en_esquive:
-		velocity.x = _direction_esquive.x * VITESSE_ESQUIVE * multiplicateur_esquive
-		velocity.z = _direction_esquive.z * VITESSE_ESQUIVE * multiplicateur_esquive
+		var vitesse_esquive: float = _vitesse_de_l_esquive(delta)
+		velocity.x = _direction_esquive.x * vitesse_esquive
+		velocity.z = _direction_esquive.z * vitesse_esquive
 	else:
 		_deplacer_au_sol(direction, delta)
 
@@ -377,6 +408,7 @@ func pouvoirs() -> PouvoirsHeros:
 
 ## Le héros mange un fruit de pouvoir.
 func manger_un_fruit(nom: String) -> void:
+	_arreter_la_potion()
 	_pouvoirs.manger(nom)
 	_combat.annuler_attaque()
 	_animation.jouer_manger()
@@ -384,6 +416,7 @@ func manger_un_fruit(nom: String) -> void:
 
 ## Le geste de la main quand il lance un pouvoir.
 func jouer_le_geste_du_sort() -> void:
+	_arreter_la_potion()
 	_combat.annuler_attaque()
 	_animation.jouer_sort()
 
@@ -407,6 +440,7 @@ func teleporter(position_d_arrivee: Vector3, regard: Vector3) -> void:
 ## de Ronce, accrochée à une bête trop lourde pour bouger). Rien ne le touche
 ## pendant le trajet.
 func etre_tire_vers(point: Vector3, duree: float) -> void:
+	_arreter_la_potion()
 	var trajet: Vector3 = point - global_position
 	trajet.y = 0.0
 	_vitesse_traction = trajet / duree
@@ -498,6 +532,7 @@ func recevoir_coup(coup: Coup) -> bool:
 	_temps_intouchable = DUREE_INTOUCHABLE_BLESSE
 	_temps_blesse = DUREE_INTOUCHABLE_BLESSE
 	_combat.annuler_attaque()
+	_arreter_la_potion()
 	if coup.degats >= DEGATS_COUP_LOURD or coup.est_imparable:
 		# Un coup lourd : il fait face à celui qui frappe et part à la renverse.
 		# C'est le geste qui le fait reculer, pas une glissade.
@@ -536,6 +571,7 @@ func soigner(quantite: int) -> void:
 
 ## Arrête tout mouvement (changement de zone, cinématique...).
 func immobiliser() -> void:
+	_arreter_la_potion()
 	velocity = Vector3.ZERO
 	_recul = Vector3.ZERO
 	_combat.annuler_attaque()
@@ -550,6 +586,7 @@ func immobiliser() -> void:
 # --- Chute et renaissance --------------------------------------------------
 
 func _tomber() -> void:
+	_arreter_la_potion()
 	est_mort = true
 	est_intouchable = true
 	_combat.annuler_attaque()
@@ -581,10 +618,13 @@ func _lire_direction() -> Vector3:
 
 
 func _deplacer_au_sol(direction: Vector3, delta: float) -> void:
-	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() and not _arc.vise
+	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() \
+			and not _arc.vise and not est_en_train_de_boire()
 	var vitesse: float = VITESSE_SPRINT if est_en_sprint else VITESSE_MARCHE
 	# Le héros ralentit pendant un coup (45 %) et pendant la garde (30 %).
 	vitesse *= multiplicateur_vitesse * _combat.facteur_vitesse()
+	if est_en_train_de_boire():
+		vitesse *= VITESSE_EN_BUVANT
 
 	var acceleration: float = ACCELERATION_SOL if is_on_floor() else ACCELERATION_AIR
 	# Le recul d'un coup reçu s'ajoute, puis s'éteint peu à peu.
@@ -614,6 +654,7 @@ func _appliquer_gravite_et_saut(delta: float) -> void:
 	var a_demande: bool = _temps_depuis_demande_saut <= DELAI_ANTICIPATION
 	if peut_sauter and a_demande and not est_en_esquive and not est_mort:
 		velocity.y = VITESSE_SAUT
+		_arreter_la_potion()
 		_temps_depuis_sol = DELAI_BORD + 1.0  # Pas de double saut.
 		_temps_depuis_demande_saut = 999.0
 
@@ -631,16 +672,94 @@ func _essayer_esquiver(direction: Vector3) -> void:
 	_direction_esquive = direction if not direction.is_zero_approx() else direction_regard()
 	_direction_esquive.y = 0.0
 	_direction_esquive = _direction_esquive.normalized()
+	_geste_esquive = _choisir_l_esquive()
+	var est_une_roulade: bool = _geste_esquive == AnimationHeros.ROULADE
 	est_en_esquive = true
 	est_intouchable = true
+	_arreter_la_potion()
 	_combat.annuler_attaque()  # L'esquive annule le coup en cours.
-	_temps_esquive = DUREE_ESQUIVE
-	_temps_intouchable = maxf(_temps_intouchable, DUREE_INTOUCHABLE)
-	_temps_esquive_parfaite_possible = DUREE_INTOUCHABLE
-	_temps_recharge = RECHARGE_ESQUIVE
-	_animation.jouer_esquive(DUREE_ESQUIVE)
+	_duree_esquive = DUREE_ESQUIVE if est_une_roulade else DUREE_PAS_D_ESQUIVE
+	_temps_esquive = _duree_esquive
+	var duree_intouchable: float = DUREE_INTOUCHABLE if est_une_roulade else DUREE_INTOUCHABLE_DU_PAS
+	_temps_intouchable = maxf(_temps_intouchable, duree_intouchable)
+	_temps_esquive_parfaite_possible = duree_intouchable
+	_temps_recharge = RECHARGE_ESQUIVE if est_une_roulade else RECHARGE_PAS_D_ESQUIVE
+	_animation.jouer_esquive(_geste_esquive, _duree_esquive)
 	Sons.jouer("esquive")
 	esquive_commencee.emit()
+
+
+# Sans cible, ou vers la cible : une roulade. Sinon, un pas sur le côté ou en
+# arrière, sans quitter l'ennemi des yeux.
+func _choisir_l_esquive() -> StringName:
+	if _ciblage.cible == null:
+		return AnimationHeros.ROULADE
+	var vers_cible: Vector3 = _ciblage.point_vise() - global_position
+	vers_cible.y = 0.0
+	if vers_cible.is_zero_approx():
+		return AnimationHeros.ROULADE
+	vers_cible = vers_cible.normalized()
+	var vers_l_avant: float = _direction_esquive.dot(vers_cible)
+	if vers_l_avant > ROULADE_VERS_L_AVANT:
+		return AnimationHeros.ROULADE
+	var vers_la_droite: float = _direction_esquive.dot(vers_cible.cross(Vector3.UP))
+	if absf(vers_la_droite) < -vers_l_avant:
+		return AnimationHeros.PAS_ARRIERE
+	return AnimationHeros.PAS_DROITE if vers_la_droite > 0.0 else AnimationHeros.PAS_GAUCHE
+
+
+# Le héros avance comme son geste : vite au milieu, presque plus à la fin.
+func _vitesse_de_l_esquive(delta: float) -> float:
+	var fait: float = _duree_esquive - _temps_esquive
+	var allonge: float = ALLONGE_ROULADE if _geste_esquive == AnimationHeros.ROULADE else ALLONGE_PAS
+	return AnimationHeros.avance_de_l_esquive(_geste_esquive, fait - delta, fait) / delta \
+			* allonge * multiplicateur_esquive
+
+
+# --- Potion ----------------------------------------------------------------
+
+## Vrai du moment où il sort la fiole jusqu'à la dernière gorgée.
+func est_en_train_de_boire() -> bool:
+	return _temps_potion >= 0.0 and _temps_potion < POTION_PEUT_FRAPPER
+
+
+## Vrai tant qu'il tient la fiole : sa main gauche est prise.
+func a_la_fiole_en_main() -> bool:
+	return _temps_potion >= 0.0 and _temps_potion < AnimationHeros.POTION_FIOLE_RANGEE
+
+
+func _s_occuper_de_la_potion(delta: float) -> void:
+	_temps_depuis_demande_potion += delta
+	if _temps_potion < 0.0:
+		var est_libre: bool = peut_agir() and is_on_floor() and not _combat.est_en_attaque \
+				and not _combat.leve_le_bouclier and not _arc.vise
+		if _temps_depuis_demande_potion <= DELAI_MEMOIRE_POTION and est_libre \
+				and Partie.peut_boire_une_potion():
+			_temps_depuis_demande_potion = 999.0
+			_temps_potion = 0.0
+			_animation.jouer_potion()
+		return
+	# Lever le bouclier ou refrapper coupe la fin du geste.
+	if _combat.leve_le_bouclier or _combat.est_en_attaque:
+		_arreter_la_potion()
+		return
+	var avant: float = _temps_potion
+	_temps_potion += delta
+	if avant < POTION_MOMENT_DU_SOIN and _temps_potion >= POTION_MOMENT_DU_SOIN \
+			and Partie.boire_une_potion():
+		Sons.jouer("potion")
+		OndeAuSol.lancer(get_parent(), global_position, COULEUR_POTION, 2.4, 0.7)
+	if _temps_potion >= DUREE_POTION:
+		_temps_potion = -1.0
+
+
+# Il s'arrête de boire. Avant la première gorgée, la potion n'est pas perdue.
+func _arreter_la_potion() -> void:
+	_temps_depuis_demande_potion = 999.0
+	if _temps_potion < 0.0:
+		return
+	_temps_potion = -1.0
+	_animation.arreter_la_potion()
 
 
 func _mettre_a_jour_chronos(delta: float) -> void:
@@ -682,13 +801,16 @@ func _avancee_du_geste() -> Vector3:
 # --- Modèle et caméra ------------------------------------------------------
 
 func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
-	var regard: Vector3 = _direction_esquive if est_en_esquive else direction
+	var regard: Vector3 = direction
+	if est_en_esquive:
+		# Un pas d'esquive garde l'ennemi en face ; une roulade part droit devant.
+		regard = _direction_esquive if _geste_esquive == AnimationHeros.ROULADE else Vector3.ZERO
 	# À l'arrêt, le héros fait face à l'ennemi qu'il cible.
 	if regard.is_zero_approx() and _ciblage.cible != null and not est_mort and _temps_sonne <= 0.0:
 		regard = _ciblage.point_vise() - global_position
 		regard.y = 0.0
 	# S'il vise à l'arc, il fait face à ce qu'il vise, même en marchant.
-	var vitesse_rotation: float = VITESSE_ROTATION_MODELE
+	var vitesse_rotation: float = VITESSE_ROTATION_ESQUIVE if est_en_esquive else VITESSE_ROTATION_MODELE
 	if _arc.vise:
 		regard = _arc.direction_de_visee()
 		vitesse_rotation = VITESSE_ROTATION_ARC

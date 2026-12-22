@@ -247,6 +247,7 @@ func _arc_en_main() -> bool:
 
 func _peut_tirer() -> bool:
 	return _arc_en_main() and _heros.peut_agir() and not _heros.est_en_cinematique \
+			and not _heros.est_en_train_de_boire() \
 			and not _combat.leve_le_bouclier and (Partie.fleches > 0 or etat == Etat.RELACHE)
 
 
@@ -450,9 +451,11 @@ func _on_creature_touchee(ennemi: Ennemi, os: String, point: Vector3, direction:
 
 # --- La pose et les modèles --------------------------------------------------
 
-# L'arc va du dos à la main, ou l'inverse. Il laisse la place au bouclier.
+# L'arc va du dos à la main, ou l'inverse. Il laisse la place au bouclier, et à
+# la fiole : le héros boit de la main gauche.
 func _sortir_ou_ranger(delta: float) -> void:
-	var le_veut: bool = _arc_en_main() and not _combat.leve_le_bouclier and not _heros.est_mort
+	var le_veut: bool = _arc_en_main() and not _combat.leve_le_bouclier and not _heros.est_mort \
+			and not _heros.a_la_fiole_en_main()
 	if le_veut and _geste.sortie == 0.0:
 		Sons.jouer("arc_sortir")
 	_geste.sortie = move_toward(_geste.sortie, 1.0 if le_veut else 0.0,

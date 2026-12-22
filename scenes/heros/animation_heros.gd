@@ -30,8 +30,40 @@ enum Etat { DEPLACEMENT, GESTE, RETOUR, KO }
 ## le second sous le nom « ual2 » (on écrit `ual2/Sword_Block`).
 const PACK_1: PackedScene = preload("res://assets/animations/quaternius/ual1_standard.glb")
 const PACK_2: PackedScene = preload("res://assets/animations/quaternius/ual2_standard.glb")
+const PACK_CHEVALIER: PackedScene = preload("res://assets/animations/chevalier/gestes_chevalier.glb")
 const NOM_PACK_1: StringName = &""
 const NOM_PACK_2: StringName = &"ual2"
+## Les gestes faits pour ce jeu (on écrit `chevalier/Roulade`).
+const NOM_PACK_CHEVALIER: StringName = &"chevalier"
+
+## LES ESQUIVES. Vers l'avant, c'est une roulade. Quand le héros cible un
+## ennemi, c'est un pas rapide sur le côté ou en arrière, sans le quitter des yeux.
+const ROULADE: StringName = &"chevalier/Roulade"
+const PAS_GAUCHE: StringName = &"chevalier/Pas_Gauche"
+const PAS_DROITE: StringName = &"chevalier/Pas_Droite"
+const PAS_ARRIERE: StringName = &"chevalier/Pas_Arriere"
+const VITESSE_ROULADE: float = 1.2
+## De combien le héros a avancé, en mètres, tous les 0,05 s du geste. Le héros
+## suit cette courbe (et pas une vitesse fixe), sinon ses pieds glisseraient.
+const PAS_DE_TEMPS_DE_L_AVANCE: float = 0.05
+const AVANCE_ROULADE: Array[float] = [
+	0.0, 0.108, 0.302, 0.573, 0.895, 1.211, 1.534, 1.868, 2.188, 2.474, 2.752, 3.01,
+	3.213, 3.341, 3.443, 3.515, 3.551, 3.576, 3.594, 3.6, 3.6, 3.6,
+]
+const AVANCE_PAS: Array[float] = [
+	0.0, 0.1, 0.497, 0.989, 1.486, 1.829, 2.028, 2.133, 2.193, 2.2, 2.2, 2.2, 2.2,
+]
+
+## LA POTION se boit debout ou en marchant : seuls le dos, la tête et le bras
+## gauche suivent le geste. Les moments, en secondes depuis le début du geste :
+const POTION: StringName = &"chevalier/Potion"
+const OS_DE_LA_POTION: Array[String] = ["Spine", "Chest", "UpperChest", "Neck", "Head", "Left"]
+const OS_DES_JAMBES: Array[String] = ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes"]
+const POTION_FIOLE_SORTIE: float = 0.34
+const POTION_BOUCHON_SAUTE: float = 0.6
+const POTION_FIOLE_VIDE: float = 1.4
+const POTION_FIOLE_RANGEE: float = 1.96
+const POTION_FONDU: float = 0.15
 
 ## Les gestes qui tournent en boucle.
 const EN_BOUCLE: Array[StringName] = [
@@ -140,6 +172,9 @@ var geste_de_l_arc: GesteDeLArc = null
 ## Vrai quand il recule en visant à l'arc : la marche se joue à l'envers.
 var marche_a_reculons: bool = false
 var _encaisse: EncaisserCoup = null
+# Le geste de la potion, et où on en est (moins que 0 : il ne boit pas).
+var _geste_potion: GesteDuHaut = null
+var _temps_potion: float = -1.0
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
 var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
 var _epee_en_main: bool = false
@@ -162,6 +197,10 @@ var _deplacement_local: Vector3 = Vector3.ZERO
 
 @onready var _epee: Node3D = get_node(chemin_epee_en_main)
 @onready var _epee_rangee: Node3D = get_node(chemin_epee_au_fourreau)
+## La fiole de potion dans la main gauche, avec son bouchon et son liquide.
+@onready var _fiole: Node3D = get_node(^"../Visuel/Armes/MainGauche/Fiole")
+@onready var _bouchon: Node3D = _fiole.find_child("Bouchon")
+@onready var _liquide: Node3D = _fiole.find_child("Liquide")
 ## Le bouclier, lui aussi en deux exemplaires : dans le dos, ou au bras quand
 ## le joueur tient la garde (clic droit).
 @onready var _bouclier_au_bras: Node3D = get_node(^"../Visuel/Armes/AvantBrasGauche/BouclierAuBras")
@@ -183,8 +222,10 @@ func _ready() -> void:
 	_joueur.root_motion_track = PISTE_RACINE
 	_ajouter_un_pack(PACK_1, NOM_PACK_1)
 	_ajouter_un_pack(PACK_2, NOM_PACK_2)
+	_ajouter_un_pack(PACK_CHEVALIER, NOM_PACK_CHEVALIER)
 	_preparer_les_gestes()
 	_preparer_le_bras_arme()
+	_preparer_la_potion()
 	_preparer_le_fourreau()
 	geste_de_l_arc = GesteDeLArc.new()
 	geste_de_l_arc.name = "GesteDeLArc"
@@ -217,6 +258,7 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 	var delta: float = get_physics_process_delta_time()
 	_est_arme = est_arme
 	_avancer_le_fourreau(delta)
+	_avancer_la_potion(delta)
 	_elan.avancer(delta)
 	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
@@ -295,12 +337,49 @@ func jouer_attaque(coup: CoupArme, longueur_du_pas: float = 0.0) -> void:
 		_elan.commencer(coup, longueur_du_pas)
 
 
-func jouer_esquive(duree: float) -> void:
-	_lancer_geste(&"Roll", 1.7, duree)
+## Le héros esquive : `geste` est `ROULADE` ou un des trois pas.
+func jouer_esquive(geste: StringName, duree: float) -> void:
+	arreter_la_potion()
+	if geste != ROULADE:
+		_temps_depuis_le_combat = 0.0  # Face à un ennemi, il finit en garde.
+	_lancer_geste(geste, _vitesse_de_l_esquive(geste), duree)
+
+
+## De combien de mètres l'esquive fait avancer le héros entre deux moments,
+## en secondes depuis son début.
+static func avance_de_l_esquive(geste: StringName, debut: float, fin: float) -> float:
+	var vitesse: float = _vitesse_de_l_esquive(geste)
+	var courbe: Array[float] = AVANCE_ROULADE if geste == ROULADE else AVANCE_PAS
+	return _lire_l_avance(courbe, fin * vitesse) - _lire_l_avance(courbe, debut * vitesse)
+
+
+static func _vitesse_de_l_esquive(geste: StringName) -> float:
+	return VITESSE_ROULADE if geste == ROULADE else 1.0
+
+
+static func _lire_l_avance(courbe: Array[float], temps: float) -> float:
+	var place: float = clampf(temps / PAS_DE_TEMPS_DE_L_AVANCE, 0.0, courbe.size() - 1.0)
+	var avant: int = floori(place)
+	return lerpf(courbe[avant], courbe[mini(avant + 1, courbe.size() - 1)], place - avant)
+
+
+## Il sort une fiole et la boit. Le héros dit quand la vie remonte (`heros.gd`).
+func jouer_potion() -> void:
+	_temps_potion = 0.0
+	_bouchon.visible = true
+	_liquide.visible = true
+	_liquide.scale.y = 1.0
+
+
+## Il lâche tout de suite la fiole (esquive, coup reçu...).
+func arreter_la_potion() -> void:
+	_temps_potion = -1.0
+	_fiole.visible = false
 
 
 ## Le héros prend un coup. `a_la_tete` : un coup plus sec, la tête part en arrière.
 func jouer_touche(a_la_tete: bool = false) -> void:
+	arreter_la_potion()
 	_temps_depuis_le_combat = 0.0
 	_lancer_geste(&"Hit_Head" if a_la_tete else &"Hit_Chest", 1.0, 0.3)
 
@@ -309,6 +388,7 @@ func jouer_touche(a_la_tete: bool = false) -> void:
 ## C'est le geste lui-même qui le fait reculer (voir « L'AVANCÉE » en haut
 ## du fichier). La chute dure 0,8 s ; le héros se relève ensuite tout seul.
 func jouer_projete() -> void:
+	arreter_la_potion()
 	_temps_depuis_le_combat = 0.0
 	_lancer_geste(&"ual2/Hit_Knockback_RM", 1.0, 0.8, &"ual2/LayToIdle")
 
@@ -331,6 +411,7 @@ func jouer_sort() -> void:
 
 func jouer_ko() -> void:
 	etat = Etat.KO
+	arreter_la_potion()
 	_finir_le_fourreau()
 	_joueur.play(&"Death01", FONDU_GESTE)
 	_joueur.speed_scale = 1.0
@@ -345,6 +426,7 @@ func jouer_releve() -> void:
 ## jambes ballants. Il reste ainsi jusqu'à `reprendre()`.
 func jouer_emporte() -> void:
 	etat = Etat.KO
+	arreter_la_potion()
 	_finir_le_fourreau()
 	_joueur.play(&"Jump", 0.25)
 	_joueur.speed_scale = 0.5
@@ -354,6 +436,7 @@ func jouer_emporte() -> void:
 ## Il reste ainsi jusqu'à `reprendre()` ou `jouer_emporte()`.
 func jouer_resiste() -> void:
 	etat = Etat.KO
+	arreter_la_potion()
 	_finir_le_fourreau()
 	_joueur.get_animation(&"Push").loop_mode = Animation.LOOP_LINEAR
 	_joueur.play(&"Push", 0.2)
@@ -371,6 +454,7 @@ func reprendre() -> void:
 func jouer_immobile() -> void:
 	if _joueur == null:
 		return
+	arreter_la_potion()
 	etat = Etat.DEPLACEMENT
 	_deplacement_local = Vector3.ZERO
 	_joueur.play(&"Idle", FONDU_DEPLACEMENT)
@@ -380,6 +464,7 @@ func jouer_immobile() -> void:
 func jouer_repos() -> void:
 	if _joueur == null or etat == Etat.KO:
 		return
+	arreter_la_potion()
 	etat = Etat.DEPLACEMENT
 	_deplacement_local = Vector3.ZERO
 
@@ -427,6 +512,43 @@ func _choisir_le_deplacement(vitesse_sol: float, est_au_sol: bool, est_en_sprint
 	_joueur.speed_scale = clampf(vitesse_du_geste, 0.6, 1.7)
 	if marche_a_reculons and nom == &"Walk":
 		_joueur.speed_scale *= -1.0
+
+
+# --- La potion -------------------------------------------------------------
+
+func _avancer_la_potion(delta: float) -> void:
+	var boit: bool = _temps_potion >= 0.0
+	_geste_potion.influence = move_toward(_geste_potion.influence, 1.0 if boit else 0.0, delta / POTION_FONDU)
+	if not boit:
+		return
+	var avant: float = _temps_potion
+	_temps_potion += delta
+	_geste_potion.temps = _temps_potion
+	_fiole.visible = _temps_potion >= POTION_FIOLE_SORTIE and _temps_potion < POTION_FIOLE_RANGEE
+	if avant < POTION_BOUCHON_SAUTE and _temps_potion >= POTION_BOUCHON_SAUTE:
+		_faire_sauter_le_bouchon()
+	# Le niveau baisse pendant qu'il boit.
+	var bu: float = smoothstep(Heros.POTION_MOMENT_DU_SOIN, POTION_FIOLE_VIDE, _temps_potion)
+	_liquide.scale.y = maxf(0.02, 1.0 - bu)
+	_liquide.visible = bu < 0.95
+	if _temps_potion >= Heros.DUREE_POTION - POTION_FONDU:
+		arreter_la_potion()
+
+
+# Le bouchon quitte la fiole, retombe, et disparaît.
+func _faire_sauter_le_bouchon() -> void:
+	_bouchon.visible = false
+	var chute: Node3D = _bouchon.duplicate()
+	chute.visible = true
+	(owner as Node3D).get_parent().add_child(chute)
+	chute.global_transform = _bouchon.global_transform
+	var depart: Vector3 = chute.global_position
+	var elan: Vector3 = _modele.global_basis.z * 0.9 + _modele.global_basis.x * 0.5 + Vector3.UP * 1.6
+	var vol: Tween = chute.create_tween()
+	vol.tween_method(func(t: float) -> void:
+			chute.global_position = depart + elan * t + Vector3.DOWN * 4.9 * t * t
+			chute.rotate_object_local(Vector3.RIGHT, 0.3), 0.0, 0.72, 0.72)
+	vol.tween_callback(chute.queue_free)
 
 
 # --- Le fourreau -----------------------------------------------------------
@@ -534,6 +656,15 @@ func _preparer_le_bras_arme() -> void:
 	_bras_bouclier.influence = 0.0
 	squelette.add_child(_bras_bouclier)
 	_bras_bouclier.apprendre_la_pose(_joueur.get_animation(GESTE_DU_BOUCLIER), OS_DU_BRAS_BOUCLIER)
+
+
+func _preparer_la_potion() -> void:
+	_geste_potion = GesteDuHaut.new()
+	_geste_potion.name = "GesteDeLaPotion"
+	_geste_potion.influence = 0.0
+	_squelette.add_child(_geste_potion)
+	_geste_potion.apprendre(_joueur.get_animation(POTION), OS_DE_LA_POTION, OS_DES_JAMBES)
+	_fiole.visible = false
 
 
 # À faire en dernier : le tissu suit le corps une fois toutes les corrections faites.
