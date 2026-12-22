@@ -9,8 +9,8 @@
 // Le vent fait deux choses : toute la couronne se balance lentement (plus
 // fort en haut), et chaque carte frémit vite, de quelques centimètres.
 // Les normales viennent de Blender (du cœur de la couronne vers l'extérieur) :
-// on ne les retourne pas sur l'envers des cartes, pour que la couronne soit
-// éclairée comme un seul volume.
+// sur l'envers des cartes, Godot les retourne tout seul, et on les remet à
+// l'endroit, pour que la couronne soit éclairée comme un seul volume.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
@@ -58,6 +58,7 @@ void fragment() {
 	ALPHA = feuille.a * (1.0 + max(lod, 0.0) * 0.35) * de_face;
 	ALPHA_SCISSOR_THRESHOLD = seuil;
 	ALBEDO = feuille.rgb * mix(teinte_sombre, teinte_claire, nuance);
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.2;
 	BACKLIGHT = transparence;
