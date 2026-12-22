@@ -66,7 +66,13 @@ const COMBO_PART_DE_VISEE: float = 0.7
 const CHARGE_LONGUEUR: float = 11.0
 const CHARGE_DEMI_LARGEUR: float = 1.9
 const CHARGE_ANNONCE: float = 0.75
-const CHARGE_VITESSE: float = 24.0
+## Un seul bond : il est déjà loin quand on le voit partir. Il freine en
+## arrivant (plus la courbe est forte, plus il part vite et finit doucement).
+const CHARGE_DUREE: float = 0.24
+const CHARGE_COURBE: float = 1.7
+const HAUTEUR_DE_LA_TRAINEE: float = 1.5
+const SECOUSSE_DU_BOND: float = 0.45
+const POUSSIERE_DU_BOND: int = 14
 const CHARGE_DEGATS: float = 1.4
 ## De la charge au freinage, presque pas de fondu : les deux gestes s'enchaînent.
 const FONDU_DU_FREINAGE: float = 0.05
@@ -124,7 +130,9 @@ func _ready() -> void:
 	# pagne pendent pour de vrai (voir `tissu_souple.gd`). Dans cet ordre, après
 	# toutes les autres corrections du squelette.
 	if not _garde_de_lame.lames().is_empty():
-		LameEtMurs.installer(_squelette, _garde_de_lame, self).mur_touche.connect(_quand_la_lame_frotte)
+		var lame: LameEtMurs = LameEtMurs.installer(_squelette, _garde_de_lame, self)
+		lame.mur_touche.connect(_quand_la_lame_frotte)
+		PointeQuiRacle.installer(lame, self, COULEUR_ETINCELLES_DE_PIERRE)
 	for piece: Array in TISSUS:
 		var tissu := TissuSouple.new()
 		tissu.name = "Tissu" + (piece[0] as String)
@@ -200,12 +208,18 @@ func charge() -> void:
 		return
 
 	_rejouer(&"charge", FONDU_DU_FREINAGE)
+	Sons.jouer("impact_lourd", global_position)
 	Sons.jouer("epee", global_position, VOLUME_DU_SOUFFLE)
-	_elan = direction_regard() * CHARGE_VITESSE
+	Rythme.secouer(SECOUSSE_DU_BOND)
+	Apparitions._poussiere(get_parent(), global_position, 2.4, POUSSIERE_DU_BOND)
+	var trainee: TraineeDeCharge = TraineeDeCharge.lancer(get_parent(),
+			global_position + Vector3.UP * HAUTEUR_DE_LA_TRAINEE, COULEUR_NEANT)
 	var a_touche: bool = false
 	var temps: float = 0.0
 	# À chaque image de la charge, il regarde si le héros est sur son passage.
-	while temps < CHARGE_LONGUEUR / CHARGE_VITESSE:
+	while temps < CHARGE_DUREE:
+		var pas: float = get_physics_process_delta_time()
+		_elan = direction_regard() * CHARGE_LONGUEUR * (_part_du_bond(temps + pas) - _part_du_bond(temps)) / pas
 		if not a_touche:
 			var touches: Array[Node3D] = ZonesTouche.cercle(get_world_3d(),
 					global_position + direction_regard(), CHARGE_DEMI_LARGEUR, ZonesTouche.MASQUE_HEROS)
@@ -213,11 +227,20 @@ func charge() -> void:
 				a_touche = true
 				_donner_coup(touches, CHARGE_DEGATS)
 		if not await _image_suivante():
+			trainee.finir()
 			return
-		temps += get_physics_process_delta_time()
+		trainee.suivre(global_position + Vector3.UP * HAUTEUR_DE_LA_TRAINEE)
+		temps += pas
+	trainee.finir()
+	Apparitions._poussiere(get_parent(), global_position + direction_regard(), 1.6, POUSSIERE_DU_BOND)
 	_elan = Vector3.ZERO
 	_rejouer(&"charge_fin", FONDU_DU_FREINAGE)
 	await _attendre(CHARGE_RETOUR)
+
+
+# La part du chemin déjà faite `temps` secondes après le départ du bond (0 à 1).
+func _part_du_bond(temps: float) -> float:
+	return 1.0 - pow(1.0 - clampf(temps / CHARGE_DUREE, 0.0, 1.0), CHARGE_COURBE)
 
 
 # --- Phase 2 ---------------------------------------------------------------

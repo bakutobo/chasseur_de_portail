@@ -23,6 +23,8 @@ puis laisser Godot réimporter.
   d'autant, pour qu'ils ne glissent pas.
 - `se_lever` dure 2,33 s et il est debout à 1,33 s : ce sont `DUREE_SE_LEVER`
   et `MOMENT_DEBOUT` dans `entree_du_boss.gd`.
+- `charge` dure 0,24 s, comme le bond dans le jeu (`CHARGE_DUREE` dans
+  `chevalier_neant.gd`) : si on change l'un, changer l'autre.
 - `allure_0` à `allure_5` : ses marches et sa course, de 0,85 à 3,3 m/s à la
   taille du modèle (`ALLURES_A_ELLES` dans `deplacement_anime.gd`). Dans le jeu il est 1,8 fois plus grand.
 - Le corps en capsules (`CAPS` dans `moteurb.py`) est recopié de
