@@ -70,7 +70,8 @@ const BOUT_OUBLIE: float = 0.05
 ## Une créature porte une arme si des points de sa main vont plus loin que ça
 ## (en mètres, à la taille du modèle) : un gant n'est pas une arme.
 const DISTANCE_DE_LA_MAIN: float = 0.2
-const LONGUEUR_MINIMALE_D_ARME: float = 0.35
+## (0.25 : une dague courte compte ; les griffes et les gants restent plus courts.)
+const LONGUEUR_MINIMALE_D_ARME: float = 0.25
 const POINTS_MINIMUM_D_ARME: int = 20
 
 ## La part des points du maillage qu'on met DANS la capsule (0.5 = la médiane).
