@@ -207,7 +207,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `scripts/combat/arme.gd`, `coup_arme.gd` | Les fiches de réglages d'une arme et de ses 3 coups |
 | `scripts/combat/armes.gd` | **Tous les chiffres des 4 armes.** C'est ici qu'on équilibre. |
 | `scripts/combat/zones_touche.gd` | Les trois formes de zone |
-| `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois |
+| `scripts/animation/garde_de_lame.gd` | Sort la lame du corps de celui qui la tient, en tournant le poignet. Coincée entre deux parties du corps (la roulade), elle les écoute toutes à la fois. Elle repart de la correction de l'image d'avant : le poignet ne claque pas |
 | `scripts/combat/lame.gd` | La lame d'une arme : ce qu'elle traverse pendant la frappe |
 | `scenes/heros/combat_heros.gd` | Combos, contre, coups spéciaux du héros |
 | `autoload/sons.gd` | Bruitages et musique : `Sons.jouer("epee")`, musique selon la zone |
