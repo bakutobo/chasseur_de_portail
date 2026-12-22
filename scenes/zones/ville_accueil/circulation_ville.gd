@@ -73,8 +73,10 @@ func _physics_process(_delta: float) -> void:
 # Godot range la nouvelle carte à l'image de physique suivante : avant, elle
 # est encore vide. On attend donc deux images avant de s'en servir.
 func _quand_la_carte_est_calculee() -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	for i: int in 2:
+		if not is_inside_tree():
+			return   # le héros est déjà reparti vers une autre ville
+		await get_tree().physics_frame
 	carte_prete = true
 
 
