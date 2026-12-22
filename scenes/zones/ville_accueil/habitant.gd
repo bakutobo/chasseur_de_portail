@@ -95,6 +95,7 @@ func _ready() -> void:
 	corps.rotation.y = PI
 	add_child(corps)
 	_preparer_les_gestes(corps)
+	_preparer_ce_qu_il_porte(corps)
 	_marche = MarcheDHabitant.installer(self, facon_de_vivre == FaconDeVivre.PROMENADE and chemin != null)
 	# Il tourne vraiment la tête vers le héros quand il est proche (`regard.gd`).
 	Regard.installer(self, corps.find_children("*", "Skeleton3D", true, false)[0], null, DISTANCE_DE_CURIOSITE)
@@ -230,6 +231,24 @@ func _preparer_les_gestes(corps: Node3D) -> void:
 	corps.add_child(_joueur)
 	_joueur.add_animation_library(&"", _gestes)
 	_joueur.root_motion_track = ^"%GeneralSkeleton:Root"
+
+
+# La fourche, le panier, le bâton... sont dans le modèle, dans un maillage à
+# part nommé « Objet ». Le bras qui le porte reste dans la pose du porteur,
+# rangée dans le modèle (voir `tenir_objet.gd`). À la forge, c'est le geste du
+# marteau qui commande les bras et apporte son propre marteau : on cache donc
+# celui du modèle.
+func _preparer_ce_qu_il_porte(corps: Node3D) -> void:
+	var squelette: Skeleton3D = corps.find_children("*", "Skeleton3D", true, false)[0]
+	if facon_de_vivre == FaconDeVivre.FORGE:
+		for objet: Node3D in corps.find_children("Objet*", "MeshInstance3D", true, false):
+			objet.visible = false
+	else:
+		var bras := TenirObjet.new()
+		bras.name = "TenirObjet"
+		squelette.add_child(bras)
+	# Sa barbe et sa corde se balancent (le moine).
+	Pendants.installer(squelette)
 
 
 func _preparer_le_chemin() -> void:
