@@ -91,6 +91,9 @@ const VITESSE_EN_VISANT: float = 0.42
 const VITESSE_POUR_VISER: float = 5.0
 const VITESSE_POUR_BAISSER: float = 3.0
 const VITESSE_MAIN_DROITE: float = 7.0
+const VITESSE_MAIN_DROITE_QUI_REDESCEND: float = 3.5
+## Deux tirs de suite : le temps que met la main pour quitter la joue.
+const DUREE_CHANGER_DE_GESTE: float = 0.22
 const VITESSE_DES_JAMBES: float = 7.0
 const VITESSE_D_OUVERTURE: float = 5.0
 ## La main prend la flèche au carquois à ce moment du geste d'encocher.
@@ -254,6 +257,8 @@ func _commencer() -> void:
 
 
 func _changer_d_etat(nouvel_etat: Etat) -> void:
+	if nouvel_etat == Etat.ENCOCHE and _geste.main_droite > 0.0:
+		_geste.repartir_de_la_main()
 	etat = nouvel_etat
 	_temps = 0.0
 
@@ -457,7 +462,8 @@ func _sortir_ou_ranger(delta: float) -> void:
 func _animer(delta: float) -> void:
 	_geste.visee = move_toward(_geste.visee, 1.0 if vise else 0.0,
 			delta * (VITESSE_POUR_VISER if vise else VITESSE_POUR_BAISSER))
-	_geste.main_droite = move_toward(_geste.main_droite, 1.0 if vise else 0.0, delta * VITESSE_MAIN_DROITE)
+	_geste.main_droite = move_toward(_geste.main_droite, 1.0 if vise else 0.0,
+			delta * (VITESSE_MAIN_DROITE if vise else VITESSE_MAIN_DROITE_QUI_REDESCEND))
 	match etat:
 		Etat.ENCOCHE:
 			_geste.lacher = 0.0
@@ -470,6 +476,9 @@ func _animer(delta: float) -> void:
 	# On tire vite au début, puis de plus en plus dur, comme un vrai arc.
 	_geste.tension = sin(tension * PI * 0.5) if etat == Etat.BANDE \
 			else (1.0 if etat == Etat.RELACHE else 0.0)
+	if etat != Etat.REPOS:
+		_geste.tension_de_la_main = _geste.tension
+	_geste.ancienne_main = move_toward(_geste.ancienne_main, 0.0, delta / DUREE_CHANGER_DE_GESTE)
 	# Le buste s'ouvre en même temps que la corde recule.
 	_geste.ouverture = move_toward(_geste.ouverture, _geste.tension, VITESSE_D_OUVERTURE * delta)
 	if vise:

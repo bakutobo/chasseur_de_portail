@@ -35,6 +35,12 @@ var main_droite: float = 0.0
 var a_la_corde: float = 0.0
 ## Juste après le tir, la main droite part en arrière.
 var lacher: float = 0.0
+## Où la main droite a tiré la corde. Après le tir, la corde revient d'un coup,
+## mais la main reste près de la joue, puis redescend.
+var tension_de_la_main: float = 0.0
+## Quand il enchaîne deux tirs, la main part d'où elle était : 1 = encore à
+## l'ancienne place, 0 = elle suit le nouveau geste (voir `repartir_de_la_main`).
+var ancienne_main: float = 0.0
 ## Le choc du tir dans le corps et dans l'arc : monte d'un coup, puis s'éteint.
 var secousse: float = 0.0
 ## Le bras gauche fatigue : 0 = solide, 1 = il tremble à fond.
@@ -132,6 +138,20 @@ const REGARD_VERS_LE_CARQUOIS: Vector2 = Vector2(-0.40, 0.28)
 ## Entre le carquois et la corde, la main passe par ce point (depuis le bassin).
 const DETOUR: Vector3 = Vector3(-0.42, 0.62, 0.22)
 
+## La cuirasse, pour que la main droite passe à côté et jamais dedans : un tube
+## ovale, vu depuis l'os du haut du dos. Son milieu recule en montant.
+const CUIRASSE: Vector2 = Vector2(0.20, 0.17)
+const CUIRASSE_EN_BAS: Vector2 = Vector2(1.10, 0.11)    # hauteur, milieu
+const CUIRASSE_EN_HAUT: Vector2 = Vector2(1.47, -0.08)
+const EPAISSEUR_DE_LA_MAIN: float = 0.10
+## Les endroits de la main qu'on surveille, depuis le poignet vers les doigts.
+const POINTS_DE_LA_MAIN: Array[float] = [-0.08, 0.0, 0.08, 0.15]
+
+## Quand la main droite quitte la joue pour pendre le long du corps (ou en part),
+## elle passe un peu devant et le coude reste bas.
+const MAIN_PASSE_DEVANT: Vector3 = Vector3(-0.08, 0.0, 0.16)
+const COUDE_QUI_REDESCEND: Vector3 = Vector3(-0.7, -0.7, -0.3)
+
 ## Les doigts repliés, en degrés, phalange par phalange.
 const DOIGTS_SUR_L_ARC: Array[float] = [62.0, 70.0, 45.0]
 const DOIGTS_SUR_LA_CORDE: Dictionary = {
@@ -165,6 +185,14 @@ var _cou: int = -1
 var _tete: int = -1
 var _jambes: Array[Jambe] = []
 var _temps: float = 0.0
+# Les os du bras droit : comme on les voit, et comme ils étaient avant le changement.
+var _bras_montre: Array[Quaternion] = []
+var _bras_garde: Array[Quaternion] = []
+# Pareil pour l'arc baissé et pour le coup d'œil au carquois.
+var _baisse_montre: float = 0.0
+var _baisse_garde: float = 0.0
+var _coup_d_oeil_montre: float = 0.0
+var _coup_d_oeil_garde: float = 0.0
 # L'arc vu depuis la main gauche : il y est fixé.
 var _arc_dans_la_main: Transform3D = Transform3D.IDENTITY
 
@@ -318,7 +346,9 @@ func _poser_le_dos(squelette: Skeleton3D) -> void:
 	var cou: Basis = Basis(Vector3.RIGHT, penche) * Basis(Vector3.UP, poitrine * 0.55)
 	var tete: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir * 0.85) * Basis(Vector3.UP, poitrine * 0.05)
 	# Un coup d'œil vers le carquois quand la main y prend la flèche.
-	var coup_d_oeil: float = main_droite * (1.0 - smoothstep(0.0, 0.45, a_la_corde))
+	var coup_d_oeil: float = lerpf(main_droite * (1.0 - smoothstep(0.0, 0.45, a_la_corde)),
+			_coup_d_oeil_garde, smoothstep(0.0, 1.0, ancienne_main))
+	_coup_d_oeil_montre = coup_d_oeil
 	tete = Basis(Vector3.UP, REGARD_VERS_LE_CARQUOIS.x * coup_d_oeil) \
 			* Basis(Vector3.RIGHT, REGARD_VERS_LE_CARQUOIS.y * coup_d_oeil) * tete
 	_orienter(squelette, _cou, avant[3].slerp(cou, visee))
@@ -340,7 +370,9 @@ func _poser_le_bras_gauche(squelette: Skeleton3D) -> void:
 	# L'arc levé vers la cible.
 	if visee > 0.0:
 		var part: float = smoothstep(0.0, 1.0, visee)
-		var baisse: float = 1.0 - smoothstep(0.0, TENSION_ARC_LEVE, maxf(tension, lacher))
+		var baisse: float = lerpf(1.0 - smoothstep(0.0, TENSION_ARC_LEVE, maxf(tension, lacher)),
+				_baisse_garde, smoothstep(0.0, 1.0, ancienne_main))
+		_baisse_montre = baisse
 		# L'arc baissé pour encocher, incliné, et qui bascule après le tir.
 		var tir: Basis = Basis(Vector3.RIGHT, -hauteur_de_tir + ARC_BAISSE * baisse + ARC_QUI_BASCULE * secousse) \
 				* Basis(Vector3.BACK, ARC_INCLINE)
@@ -375,7 +407,8 @@ func _poser_le_bras_droit(squelette: Skeleton3D) -> void:
 	var arc: Transform3D = _arc_en_main(squelette)
 	# Après le tir, la main ouverte file en arrière, le long de la mâchoire.
 	var recul: Vector3 = MAIN_APRES_LE_TIR * ease(lacher, 0.4)
-	var a_la_joue: Vector3 = arc * (POIGNET_DROIT + recul + Vector3(0.0, 0.0, distance_de_la_corde())) \
+	var a_la_joue: Vector3 = arc * (POIGNET_DROIT + recul + Vector3(0.0, 0.0,
+			lerpf(CORDE_AU_REPOS, CORDE_BANDEE, tension_de_la_main))) \
 			+ _tremblement(2.0) * 0.6
 	var main_corde: Basis = _orientation_de_la_main(_droit,
 			arc.basis * Vector3(-0.12, 0.0, -1.0), arc.basis * Vector3(-1.0, 0.0, 0.1))
@@ -386,8 +419,84 @@ func _poser_le_bras_droit(squelette: Skeleton3D) -> void:
 	var coude: Vector3 = Vector3(-0.7, 0.0, -0.7).lerp(
 			Vector3(-1.0, 0.15, -0.2).lerp(Vector3(-0.5, 0.35, -0.6), ouverture), t)
 	var force: float = smoothstep(0.0, 1.0, main_droite)
-	_plier_le_bras(squelette, _droit, place, main_carquois.slerp(main_corde, t), coude, force)
+	var main: Basis = main_carquois.slerp(main_corde, t)
+	if force < 1.0:
+		# Entre le geste normal et celui de l'arc, c'est la main qu'on fait
+		# glisser, pas les os un par un : le coude ne part pas dans le dos.
+		var normale: Transform3D = squelette.get_bone_global_pose(_droit.main)
+		var coude_normal: Vector3 = squelette.get_bone_global_pose(_droit.bas).origin \
+				- squelette.get_bone_global_pose(_droit.haut).origin
+		var milieu: float = 4.0 * force * (1.0 - force)
+		place = normale.origin.lerp(place, force) + MAIN_PASSE_DEVANT * milieu
+		main = normale.basis.orthonormalized().slerp(main, force)
+		coude = coude_normal.normalized().lerp(coude, force).lerp(COUDE_QUI_REDESCEND, 0.6 * milieu)
+	_plier_le_bras(squelette, _droit, place, main, coude, smoothstep(0.0, 0.35, main_droite))
+	_garder_l_ancienne_main(squelette)
+	_ecarter_la_main_du_corps(squelette, _droit, smoothstep(0.0, 0.35, main_droite))
 	_fermer_les_doigts(squelette, _droit, lerpf(1.0, DOIGTS_OUVERTS, lacher), force)
+
+
+## À appeler quand la main droite change de geste : elle glisse depuis sa place
+## du moment au lieu d'y sauter. L'arc et la tête font pareil.
+func repartir_de_la_main() -> void:
+	if _bras_montre.is_empty():
+		return
+	_bras_garde = _bras_montre.duplicate()
+	_baisse_garde = _baisse_montre
+	_coup_d_oeil_garde = _coup_d_oeil_montre
+	ancienne_main = 1.0
+
+
+func _garder_l_ancienne_main(squelette: Skeleton3D) -> void:
+	var os: Array[int] = [_droit.haut, _droit.bas, _droit.main]
+	_bras_montre.resize(os.size())
+	for i: int in os.size():
+		if ancienne_main > 0.0:
+			squelette.set_bone_pose_rotation(os[i], squelette.get_bone_pose_rotation(os[i]).slerp(
+					_bras_garde[i], smoothstep(0.0, 1.0, ancienne_main)))
+		_bras_montre[i] = squelette.get_bone_pose_rotation(os[i])
+
+
+# Si la main est entrée dans la cuirasse, on la ramène à sa surface, et le bras
+# se replie pour la suivre.
+func _ecarter_la_main_du_corps(squelette: Skeleton3D, bras: Bras, force: float) -> void:
+	var haut_du_dos: int = _dos[2]
+	var vers_le_corps: Transform3D = squelette.get_bone_global_rest(haut_du_dos) \
+			* squelette.get_bone_global_pose(haut_du_dos).affine_inverse()
+	var main: Transform3D = squelette.get_bone_global_pose(bras.main)
+	var poignet: Vector3 = vers_le_corps * main.origin
+	var doigts: Vector3 = (vers_le_corps.basis * main.basis.y).normalized()
+	var pousse := Vector3.ZERO
+	for _essai: int in 4:
+		var pire := Vector3.ZERO
+		for distance: float in POINTS_DE_LA_MAIN:
+			var sortie_du_corps: Vector3 = _sortir_de_la_cuirasse(poignet + pousse + doigts * distance)
+			if sortie_du_corps.length() > pire.length():
+				pire = sortie_du_corps
+		if pire.length() < 0.002:
+			break
+		pousse += pire
+	if pousse == Vector3.ZERO:
+		return
+	var coude: Vector3 = squelette.get_bone_global_pose(bras.bas).origin \
+			- squelette.get_bone_global_pose(bras.haut).origin
+	_plier_le_bras(squelette, bras, main.origin + vers_le_corps.basis.inverse() * pousse * force,
+			main.basis.orthonormalized(), coude, 1.0)
+
+
+# Le chemin le plus court pour sortir `point` de la cuirasse (zéro s'il est dehors).
+func _sortir_de_la_cuirasse(point: Vector3) -> Vector3:
+	var hauteur: float = inverse_lerp(CUIRASSE_EN_BAS.x, CUIRASSE_EN_HAUT.x, point.y)
+	# Au-dessus des épaules et sous la ceinture, plus rien à éviter.
+	var presence: float = smoothstep(-0.35, -0.1, hauteur) * (1.0 - smoothstep(0.95, 1.15, hauteur))
+	var rayons: Vector2 = CUIRASSE + Vector2.ONE * EPAISSEUR_DE_LA_MAIN
+	var milieu: float = lerpf(CUIRASSE_EN_BAS.y, CUIRASSE_EN_HAUT.y, hauteur)
+	var a_plat := Vector2(point.x, point.z - milieu)
+	var part: float = (a_plat / rayons).length()
+	if part >= 1.0 or part < 0.01 or presence <= 0.0:
+		return Vector3.ZERO
+	var dehors: Vector2 = a_plat * (1.0 / part - 1.0) * presence
+	return Vector3(dehors.x, 0.0, dehors.y)
 
 
 # Pose un bras : le poignet à `place`, la main orientée comme `main`, le coude
