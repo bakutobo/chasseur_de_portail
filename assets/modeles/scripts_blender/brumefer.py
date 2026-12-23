@@ -1089,6 +1089,26 @@ def mur_de_terrasse(z, y0, y1):
         muret((min(a, b), y1, z - 0.25), (max(a, b), y1, z - 0.25), 1.05, 0.5)
 
 
+def le_seuil_et_le_dessous(z0, z1, y0, y1):
+    """Ce qui bouche les jours d'un escalier : sous les joints des marches, une
+    masse de pierre ; en haut, de grandes dalles entre la dernière marche et le
+    sol de la terrasse, qui s'arrête un peu avant le mur."""
+    etat = random.getstate()    # Un hasard à part : le reste de la ville ne bouge pas.
+    d, sens = DEMI_ESCALIER, 1 if z1 > z0 else -1
+    hexa([(-d, y0 - 1.2, z0), (d, y0 - 1.2, z0), (d, y1 - 1.2, z1), (-d, y1 - 1.2, z1),
+          (-d, y0 - 0.32, z0), (d, y0 - 0.32, z0), (d, y1 - 0.32, z1), (-d, y1 - 0.32, z1)], "Marche", abri=1.0, teinte=0.2)
+    boite((0, y1 - 0.72, z1 + 0.33 * sens), (2 * d, 0.8, 0.8), "Marche", abri=1.0, teinte=0.2)
+    x = -d
+    while x < d - 0.01:
+        l = random.uniform(1.2, 2.1)
+        if d - (x + l) < 0.7:
+            l = d - x
+        boite((x + l / 2, y1 - 0.27 + random.uniform(-0.006, 0.006), z1 + 0.33 * sens), (l - 0.012, 0.6, 0.76), "Marche",
+              biseau=0.028, jeu=0.006, abri=0.75 * (1 - lisse01(2.0, 4.6, abs(x + l / 2))), fil=(1, 0, 0))
+        x += l
+    random.setstate(etat)
+
+
 def escalier(z0, z1, y0, y1):
     """La grande volée de la rue : des blocs taillés, usés au milieu, enneigés
     sur les côtés. Dessous, une rampe invisible : c'est elle qu'on monte."""
@@ -1111,13 +1131,25 @@ def escalier(z0, z1, y0, y1):
             graine = random.uniform(0, 100)
 
             def talus(u, v, s=s, graine=graine):
-                t = v
-                z = z0 + (z1 - z0) * t
-                y = y0 + (y1 - y0) * t
-                large = 1.1 + 0.8 * bruit(z * 0.4, graine, 0, 2)
-                h = (0.42 + 0.25 * bruit(z * 0.9, graine, 4, 2)) * (1 - u) ** 1.6 + 0.14 * (1 - u) - 0.1 * (u > 0.9)
+                # Contre la joue, un tas lisse ; plus loin, la neige épouse les
+                # marches. Une surface toute droite les coupait en pointes.
+                rang = min(n - 1, int(v * n + 1e-6))
+                dans = min(1.0, max(0.0, v * n - rang))
+                marche = y0 + (y1 - y0) * (rang + 0.5) / n
+                z = z0 + (z1 - z0) * v
+                large = 1.35 + 0.8 * bruit(z * 0.25, graine, 0, 2)
+                h = (0.42 + 0.25 * bruit(z * 0.9, graine, 4, 2)) * (1 - u) ** 2.4 + 0.14 * (1 - u) ** 2
+                h *= lisse01(0.0, 0.05, v) * lisse01(1.0, 0.95, v)
+                epais = 0.07 + 0.05 * bruit(z * 0.8, graine, u * 2.0, 2) - 0.3 * lisse01(0.5, 1.0, u)
+                # Elle monte juste avant l'arête suivante, mais seulement là où
+                # elle est assez épaisse pour la recouvrir : pas de coin qui dépasse.
+                if rang < n - 1:
+                    marche += (y1 - y0) / n * lisse01(0.7, 0.96, dans) * lisse01(-0.03, 0.02, epais)
+                colle = lisse01(0.0, 0.28, u)
+                y = (y0 + (y1 - y0) * v + 0.05) * (1 - colle) + marche * colle + epais
                 return (s * (DEMI_ESCALIER + 0.05 - u * large), y + h, z)
-            grille(talus, 6, 40, "Neige")
+            grille(talus, 20, n * 8, "Neige")
+        le_seuil_et_le_dessous(z0, z1, y0, y1)
     solide_hexa([(-DEMI_ESCALIER, y0 - 0.5, z0), (DEMI_ESCALIER, y0 - 0.5, z0), (DEMI_ESCALIER, y0 - 0.5, z1),
                  (-DEMI_ESCALIER, y0 - 0.5, z1), (-DEMI_ESCALIER, y0, z0), (DEMI_ESCALIER, y0, z0),
                  (DEMI_ESCALIER, y1, z1), (-DEMI_ESCALIER, y1, z1)])

@@ -657,6 +657,9 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
 - **Le décor** vient de `assets/modeles/scripts_blender/brumefer.py`, qui écrit
   `assets/modeles/decor/brumefer/brumefer.glb`. Pour changer un bâtiment, on
   change le script et on le relance : on ne retouche pas le `.glb` à la main.
+  `chercher_les_trous.py`, à côté, marche partout où le héros peut aller dans un
+  décor et donne les endroits où l'on verrait le vide sous ses pieds : à lancer
+  après chaque changement de décor.
 - **Les matières** : `matieres_brumefer.gd` habille chaque morceau d'après le
   nom de sa matière, avec les textures du château et de la ville (CC0, déjà
   dans le projet). La neige, les vitres et les montagnes sont calculées.
