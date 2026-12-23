@@ -85,6 +85,10 @@ var zone_actuelle: Node3D = null
 # Le nœud de la scène principale dans lequel on accroche la zone.
 # Le « _ » au début du nom veut dire : privé, les autres scripts n'y touchent pas.
 var _conteneur_zone: Node3D = null
+# Les zones lues en arrière-plan (`precharger`), et le numéro du dernier
+# changement de zone demandé.
+var _prechargements: Array[String] = []
+var _derniere_demande: int = 0
 
 
 func _ready() -> void:
@@ -142,12 +146,30 @@ func changer_zone(chemin_scene: String) -> void:
 func precharger(chemin_scene: String) -> void:
 	if ResourceLoader.load_threaded_get_status(chemin_scene) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(chemin_scene)
+		if not _prechargements.has(chemin_scene):
+			_prechargements.append(chemin_scene)
+
+
+# Vrai tant qu'une zone se lit encore en arrière-plan.
+func _une_zone_se_lit() -> bool:
+	return _prechargements.any(func(chemin: String) -> bool:
+		return ResourceLoader.load_threaded_get_status(chemin) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
 func _changer_zone_maintenant(chemin_scene: String) -> void:
 	if _conteneur_zone == null:
 		push_error("Partie.demarrer() doit être appelée avant de changer de zone.")
 		return
+
+	# Jamais deux lectures à la fois : le bourg lit le château en arrière-plan, et
+	# lire Brumefer au même moment peut figer Godot (les deux partagent des
+	# scripts, chacune attend l'autre). On laisse finir la première.
+	_derniere_demande += 1
+	var demande: int = _derniere_demande
+	while _une_zone_se_lit():
+		await get_tree().process_frame
+	if demande != _derniere_demande or not is_instance_valid(_conteneur_zone):
+		return   # Entre-temps, on a demandé une autre zone, ou quitté la partie.
 
 	var scene: PackedScene = null
 	if ResourceLoader.load_threaded_get_status(chemin_scene) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
