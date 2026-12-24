@@ -13,7 +13,7 @@ class_name AutelsDesFruits
 const SCENE_FRUIT: PackedScene = preload("res://scenes/objets/fruit/fruit.tscn")
 const SOCLE: PackedScene = preload("res://assets/modeles/objets/socle_fruit.glb")
 ## L'ordre des autels, de gauche à droite.
-const ORDRE: Array[String] = ["seuil", "echo", "braise", "ronce", "serment"]
+const ORDRE: Array[String] = ["seuil", "echo", "braise", "ronce", "serment", "givre"]
 const RAYON: float = 3.4
 ## L'arc que forment les autels, en degrés.
 const OUVERTURE: float = 150.0

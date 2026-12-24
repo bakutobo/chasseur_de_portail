@@ -10,12 +10,13 @@ class_name PouvoirsHeros
 ##   - un ULTIME (touche V, manette gâchette droite), quand la jauge est pleine.
 ##     La jauge se remplit en frappant et en parant.
 ##
-## Les cinq fruits (inventés pour ce jeu) :
+## Les six fruits (inventés pour ce jeu) :
 ##   - Fruit du Seuil (bleu) : Pas de faille, Passage, Ancre, Effondrement ;
 ##   - Fruit d'Écho (or) : Réplique, Résonance, Double, Glas ;
 ##   - Fruit de Ronce (cramoisi) : Saignée, Cercle de ronces, Fouet, Forêt de sang ;
 ##   - Fruit de Braise (orange brûlé) : Embrasement, Lame ardente, Ruée, Brasier ;
-##   - Fruit du Serment (argent pâle) : Riposte, Rempart, Charge, Jugement.
+##   - Fruit du Serment (argent pâle) : Riposte, Rempart, Charge, Jugement ;
+##   - Fruit de Givre (bleu glacier) : Engelure, Lance de glace, Muraille, Grand Froid.
 ## Ce que fait chacun est expliqué en haut de son script, dans `pouvoirs/`.
 ##
 ## Ce script-ci ne fait que le commun : lire les touches, compter les
@@ -44,6 +45,9 @@ const FRUITS: Dictionary = {
 	"serment": {"nom": "Fruit du Serment", "couleur": Color("c9d6e6"),
 			"passif": "Riposte", "pouvoir": "Rempart", "competence": "Charge",
 			"ultime": "Jugement", "recharge": 15.0, "recharge_competence": 8.0},
+	"givre": {"nom": "Fruit de Givre", "couleur": Color("7fe3e6"),
+			"passif": "Engelure", "pouvoir": "Lance de glace", "competence": "Muraille",
+			"ultime": "Grand Froid", "recharge": 8.0, "recharge_competence": 9.0},
 }
 const SCRIPTS: Dictionary = {
 	"seuil": preload("res://scenes/heros/pouvoirs/fruit_seuil.gd"),
@@ -51,6 +55,7 @@ const SCRIPTS: Dictionary = {
 	"ronce": preload("res://scenes/heros/pouvoirs/fruit_ronce.gd"),
 	"braise": preload("res://scenes/heros/pouvoirs/fruit_braise.gd"),
 	"serment": preload("res://scenes/heros/pouvoirs/fruit_serment.gd"),
+	"givre": preload("res://scenes/heros/pouvoirs/fruit_givre.gd"),
 }
 
 ## Les emplacements de la barre de compétences (voir `ui/barre_competences/`).

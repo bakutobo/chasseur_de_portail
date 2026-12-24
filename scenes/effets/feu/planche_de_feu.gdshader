@@ -21,6 +21,8 @@ uniform float fumee = 1.0;
 // Une flamme qui ne sort pas du sol (sur une lame, sur un corps) : son pied
 // s'efface en douceur au lieu d'être coupé à plat (part de sa hauteur).
 uniform float pied_efface = 0.0;
+// Pour la brume : le bord de l'image s'efface en rond (0 : non, 1 : tout à fait).
+uniform float rond = 0.0;
 uniform vec3 couleur_fumee : source_color = vec3(0.075, 0.062, 0.055);
 // Le feu s'efface là où il touche le sol ou un corps (en mètres)...
 uniform float fondu = 0.3;
@@ -84,7 +86,8 @@ void fragment() {
 	float doux = clamp((VERTEX.z - derriere.z / derriere.w) / fondu, 0.0, 1.0);
 	doux *= smoothstep(camera_pres, camera_loin, -VERTEX.z);
 
-	float cache = lu.g * fumee * pied * doux * smoothstep(0.0, 0.5, vie);
+	float centre = 1.0 - smoothstep(0.18, 0.5, distance(UV, vec2(0.5)));
+	float cache = lu.g * mix(1.0, centre, rond) * fumee * pied * doux * smoothstep(0.0, 0.5, vie);
 	ALBEDO = teinte * lumiere * force * doux + couleur_fumee * cache;
 	ALPHA = clamp(cache + lumiere * 0.35 * doux, 0.0, 1.0);
 }

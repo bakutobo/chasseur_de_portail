@@ -223,7 +223,7 @@ Un coup, c'est une fiche qui voyage de celui qui frappe à celui qui est touché
 | `assets/sons/fabrication/fabriquer_sons.py` | Fabrique tous les sons et les musiques par le calcul (voir le LISEZMOI à côté) |
 | `ui/style_jeu.gd` | Les couleurs et les formes communes à toute l'interface (barres, cases, textes) |
 | `scenes/heros/pouvoirs_heros.gd` | Les pouvoirs du fruit mangé : touches R (pouvoir), A (compétence), V (ultime), jauge, maîtrise |
-| `scenes/heros/pouvoirs/` | Un script par fruit (`fruit_seuil.gd`, `fruit_echo.gd`, `fruit_ronce.gd`, `fruit_braise.gd`, `fruit_serment.gd`), tous `extends PouvoirFruit` |
+| `scenes/heros/pouvoirs/` | Un script par fruit (`fruit_seuil.gd`, `fruit_echo.gd`, `fruit_ronce.gd`, `fruit_braise.gd`, `fruit_serment.gd`, `fruit_givre.gd`), tous `extends PouvoirFruit` |
 | `scenes/objets/fruit/fruit.gd` | Un fruit de pouvoir, sur un autel ou sorti d'un coffre : le héros s'approche et le mange |
 | `scenes/zones/ville_accueil/autels_des_fruits/` | En ville, les autels des fruits déjà trouvés : on y change de fruit |
 | `scenes/heros/ciblage.gd` | Cibler un ennemi (touche Tab ou clic molette) : choix de la cible et marque au-dessus d'elle |
@@ -435,21 +435,27 @@ Le héros porte un seul fruit à la fois. Chaque fruit donne un passif, un pouvo
 | Ronce (cramoisi `#c4283f`) | Saignée : l'ennemi blessé perd des PV quelques secondes | Cercle de ronces | Fouet : la liane tire l'ennemi (ou le héros vers une grosse bête) | Forêt de sang : ligne de ronces géantes qui soulèvent |
 | Braise (orange `#e8622a`) | Embrasement : le 3e coup du combo enflamme ; l'ennemi qui meurt en brûlant passe le feu à ses voisins, une seule fois | Lame ardente : l'arme brûle 7 s, coups × 1,5. R encore une fois, épée en main : Percée, un dash la lame en avant qui traverse les ennemis (une par Lame ardente) | Ruée : fonce, laisse du feu au sol, s'arrête aux murs | Brasier : explosion qui repousse et enflamme |
 | Serment (argent pâle `#c9d6e6`) | Riposte : après une parade, le coup suivant × 2 | Rempart : coups reçus divisés par 2 quelques secondes | Charge : au bouclier, avec n'importe quelle arme ; pousse et étourdit | Jugement : des épées de lumière tombent sur les ennemis proches |
+| Givre (bleu glacier `#7fe3e6`) | Engelure : les coups ralentissent, le 3e du combo gèle, le suivant brise la glace × 2 | Lance de glace : traverse et gèle les ennemis, casse sur un mur ou une grosse bête | Muraille : un mur de glace de 5 m, 7 s. A encore une fois : Éclats, il explose vers l'avant (× 2 sur un ennemi gelé) | Grand Froid : tout gèle à 8 m autour, puis tout casse |
+
+Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`) : il les ralentit.
 
 ### Où trouver les fruits
 
-- **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand les cinq sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
+- **Un donjon, un fruit** : la règle voulue par Patron (24 décembre 2026). Un donjon qui a le sien le nomme sur son coffre (`Coffre.fruit_du_donjon`) et l'ajoute à `Partie.FRUITS_DES_AUTRES_DONJONS`, pour que le château ne le donne pas.
+- **Le coffre du Contremaître** (mine de Brumefer) : le Fruit de Givre, la première fois.
+- **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand ses cinq fruits sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
 - **La ville d'accueil** : un fruit sorti du coffre compte comme trouvé, même pas mangé. Il attend sur son autel ; l'autel d'un fruit pas trouvé, ou de celui que le héros porte, est vide.
-- La liste est dans `Partie.fruits_trouves`. Elle n'est pas écrite sur le disque : elle repart de zéro quand on relance le jeu.
-- **Tester** : `scenes/outils/essai_fruits/` vérifie tout (deux parties, voir le haut du script) ; `scenes/outils/film_fruits/` filme.
+- La liste est dans `Partie.fruits_trouves`. Elle est dans la sauvegarde.
+- **Tester** : `scenes/outils/essai_fruits/` vérifie tout (quatre parties, voir le haut du script) ; `scenes/outils/essai_salle_test/` (F6) ouvre la salle de test pour essayer tous les fruits à la main ; `scenes/outils/film_fruits/` filme.
 
 ### Pour aller plus loin
 
-- **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des cinq), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`.
+- **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des six), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`, sa place dans `AutelsDesFruits.ORDRE`, ses icônes dans `assets/textures/pouvoirs/`.
+- **Une suite à un pouvoir** (la Percée, les Éclats) : `Evenements.suite_du_pouvoir` ou `suite_de_la_competence` change le nom et l'image de la case, `("", "")` les remet.
 - **Les coups des pouvoirs** passent tous par `pouvoirs.frapper(...)` : ils ne remplissent pas la jauge et ne réveillent pas les passifs (pas d'écho d'écho).
 - **La maîtrise** : la compétence se débloque après `VICTOIRES_POUR_LA_COMPETENCE` ennemis vaincus avec le fruit, l'ultime après un boss. Pour tester, `MODE_TEST_TOUT_DEBLOQUE = true` débloque tout.
-- **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `etre_tiree_vers`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on ne tire pas et qui ne tombe pas.
-- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `feu/` (tout le feu de la Braise), `armes_de_lumiere/` (boucliers et épées du Serment), `onde_au_sol/` (anneau de lumière au sol).
+- **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `geler` et `degeler`, `etre_tiree_vers`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on ne tire pas et qui ne tombe pas.
+- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `feu/` (tout le feu de la Braise), `givre/` (toute la glace du Givre), `armes_de_lumiere/` (boucliers et épées du Serment), `onde_au_sol/` (anneau de lumière au sol).
 
 ## 14. Les effets de portail et d'impact
 

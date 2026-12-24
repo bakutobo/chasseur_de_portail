@@ -12,7 +12,7 @@ class_name Ennemi
 ##   - rester sonnée un moment (étourdissement) ;
 ##   - perdre l'équilibre si elle prend trop de coups de suite ;
 ##   - décoller puis retomber (uppercut) ;
-##   - les effets des pouvoirs du héros : être ralentie, saigner, chanceler,
+##   - les effets des pouvoirs du héros : être ralentie, geler, saigner, chanceler,
 ##     être tirée, tomber dans un portail et retomber du ciel.
 ##
 ## Pour frapper un ennemi, on lui envoie une fiche : `ennemi.recevoir_coup(coup)`.
@@ -47,6 +47,8 @@ const INTERVALLE_SAIGNEMENT: float = 0.5
 ## Tomber dans un portail (Effondrement) : on s'enfonce en tant de secondes.
 const DUREE_ENFONCEMENT: float = 0.35
 const PROFONDEUR_ENFONCEMENT: float = 2.5
+## Sortie de la glace (Fruit de Givre), elle reste sonnée un instant.
+const ETOURDISSEMENT_APRES_LE_GEL: float = 0.35
 
 @export var points_de_vie_max: int = 20
 ## Multiplie le recul. 1 = normal, 0.2 = presque inarrêtable, 0 = ne recule jamais (boss).
@@ -67,6 +69,10 @@ var est_mort: bool = false
 var est_etourdi: bool:
 	get:
 		return _temps_etourdi > 0.0
+## Vrai tant qu'elle est prise dans la glace : elle ne fait plus un geste.
+var est_gelee: bool:
+	get:
+		return _temps_gel > 0.0
 ## La vitesse que la créature veut avoir (marcher, charger...). Le recul s'y ajoute.
 var vitesse_voulue: Vector3 = Vector3.ZERO
 
@@ -77,6 +83,7 @@ var _temps_depuis_le_dernier_coup: float = 0.0
 var _gravite_actuelle: float = GRAVITE
 # Les effets des pouvoirs (voir « Effets des pouvoirs » plus bas).
 var _temps_ralenti: float = 0.0
+var _temps_gel: float = 0.0
 var _facteur_ralenti: float = 1.0
 var _saignement_restant: float = 0.0
 var _saignement_par_seconde: float = 0.0
@@ -101,7 +108,13 @@ func _physics_process(delta: float) -> void:
 		_desequilibre = maxf(0.0, _desequilibre - RETOUR_DE_L_EQUILIBRE * delta)
 	_temps_ralenti = maxf(0.0, _temps_ralenti - delta)
 	_faire_saigner(delta)
-	_agir(delta)
+	if est_gelee:
+		vitesse_voulue = Vector3.ZERO
+		_temps_gel -= delta
+		if _temps_gel <= 0.0:
+			degeler()
+	else:
+		_agir(delta)
 
 	# Le recul diminue un peu à chaque image, jusqu'à s'arrêter.
 	_recul *= exp(-FREINAGE_RECUL * delta)
@@ -162,6 +175,24 @@ func est_lourde() -> bool:
 func ralentir(facteur: float, duree: float) -> void:
 	_facteur_ralenti = facteur if _temps_ralenti <= 0.0 else minf(_facteur_ralenti, facteur)
 	_temps_ralenti = maxf(_temps_ralenti, duree)
+
+
+## Elle est prise dans la glace pendant `duree` secondes. Répond faux si c'est
+## impossible : une grosse bête ou un boss ne gèle pas.
+func geler(duree: float) -> bool:
+	if est_mort or est_absente or est_lourde() or not peut_etre_etourdi:
+		return false
+	_temps_gel = maxf(_temps_gel, duree)
+	_temps_etourdi = maxf(_temps_etourdi, duree + ETOURDISSEMENT_APRES_LE_GEL)
+	_quand_gelee(true)
+	return true
+
+
+## La glace casse, ou fond.
+func degeler() -> void:
+	_temps_gel = 0.0
+	_temps_etourdi = minf(_temps_etourdi, ETOURDISSEMENT_APRES_LE_GEL)
+	_quand_gelee(false)
 
 
 ## Elle perd `degats_par_seconde` PV chaque seconde, pendant `duree` secondes.
@@ -261,6 +292,11 @@ func _quand_blesse(_coup: Coup) -> void:
 	pass
 
 
+# Elle vient d'être prise dans la glace (`vrai`), ou elle en sort (`faux`).
+func _quand_gelee(_est_prise: bool) -> void:
+	pass
+
+
 # Ce qui se passe quand elle meurt.
 func _quand_mort(_coup: Coup) -> void:
 	pass
@@ -272,6 +308,7 @@ func _verifier_la_mort(coup: Coup) -> bool:
 	if points_de_vie == 0:
 		est_mort = true
 		_saignement_restant = 0.0
+		_temps_gel = 0.0
 		mort.emit()
 		_quand_mort(coup)
 		return true

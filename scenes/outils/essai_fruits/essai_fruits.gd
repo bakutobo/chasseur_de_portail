@@ -4,16 +4,18 @@ extends Node
 ##
 ##   1. salle de test : chaque pouvoir des Fruits de Braise et du Serment, sur
 ##      un rôdeur, un Colosse et le boss ; le changement de fruit et la mort du
-##      héros pendant un pouvoir ; les trois anciens fruits ;
+##      héros pendant un pouvoir ; les trois anciens fruits ; le Fruit de Givre ;
 ##   2. le coffre du château, ouvert six fois : la Braise d'abord (pas mangée),
-##      puis les quatre autres, puis seulement l'or ;
+##      puis les quatre autres, puis seulement l'or ; jamais le Givre, que seul
+##      le coffre de la mine donne ;
 ##   3. les autels de la ville : vides, puis remplis, et le changement de fruit.
 ##
 ## Chaque vérification écrit « [essai] ok » ou « [essai] RATÉ ». Des images de
 ## chaque pouvoir sont posées dans `captures/essai_fruits/` (sauf en --headless).
 ##
 ##     godot --audio-driver Dummy --resolution 960x540 --path . res://scenes/outils/essai_fruits/essai_fruits.tscn
-## Option, après `--` : `--partie=pouvoirs` (ou `coffre`), pour n'en faire qu'une.
+## Option, après `--` : `--partie=pouvoirs` (ou `givre`, `changements`, `coffre`),
+## pour n'en faire qu'une.
 
 const SALLE: String = "res://scenes/zones/salle_test/salle_test.tscn"
 const CHATEAU: String = "res://scenes/zones/chateau/chateau.tscn"
@@ -63,7 +65,7 @@ func _ready() -> void:
 	add_child(_camera)
 	if _partie != "coffre":
 		await _essayer_les_pouvoirs()
-	if _partie != "pouvoirs":
+	if _partie in ["", "coffre"]:
 		await _essayer_le_coffre_et_les_autels()
 	print("[essai] FINI : %d vérifications réussies, %d ratées" % [_reussies, _ratees])
 	get_tree().quit()
@@ -75,10 +77,14 @@ func _essayer_les_pouvoirs() -> void:
 	await _ouvrir_la_salle()
 	_heros.points_de_vie_max = 5000
 	_heros.points_de_vie = 5000
-	await _essayer_la_braise()
-	await _essayer_le_serment()
-	await _essayer_les_changements()
-	await _essayer_les_anciens()
+	if _partie in ["", "pouvoirs"]:
+		await _essayer_la_braise()
+		await _essayer_le_serment()
+		await _essayer_les_anciens()
+	if _partie in ["", "givre"]:
+		await _essayer_le_givre()
+	if _partie in ["", "changements"]:
+		await _essayer_les_changements()
 	_heros.points_de_vie_max = 100
 	_heros.points_de_vie = 100
 
@@ -305,9 +311,106 @@ func _essayer_le_serment() -> void:
 	_heros.combat().equiper(1)
 
 
+func _essayer_le_givre() -> void:
+	for chemin: String in [RODEUR, COLOSSE, BOSS]:
+		var quoi: String = chemin.get_file().get_basename()
+		var gele: bool = chemin == RODEUR   # Une grosse bête est seulement ralentie.
+		# Le passif : le 3e coup gèle, le suivant brise.
+		await _preparer("givre")
+		var ennemi: Ennemi = await _poser(chemin, 1.7)
+		ennemi.set_physics_process(false)   # Il ne recule pas : les coups portent.
+		_appuyer(&"attaquer")
+		await _attendre(0.5)
+		_verifier("Engelure : un coup refroidit %s" % quoi, Gel.sur(ennemi) != null and not ennemi.est_gelee)
+		await _preparer("givre")
+		ennemi = await _poser(chemin, 1.7)
+		ennemi.set_physics_process(false)
+		await _enchainer_trois_coups()
+		_verifier("Engelure : le 3e coup %s %s" % ["gèle" if gele else "ne gèle pas", quoi], ennemi.est_gelee == gele)
+		await _photo("givre_passif_" + quoi)
+		if gele:
+			var avant_le_bris: int = ennemi.points_de_vie
+			for _pas: int in 90:
+				_appuyer(&"attaquer")
+				await get_tree().physics_frame
+				if ennemi.points_de_vie < avant_le_bris:
+					break
+			await _attendre(0.1)
+			_verifier("le coup suivant brise la glace, double dégâts", not ennemi.est_gelee
+					and avant_le_bris - ennemi.points_de_vie >= 2, "%d PV" % (avant_le_bris - ennemi.points_de_vie))
+		# La Lance : elle traverse les petits et casse sur les gros.
+		await _preparer("givre")
+		ennemi = await _poser(chemin, 3.0)
+		var second: Ennemi = await _poser(RODEUR, 7.0)
+		_appuyer(&"pouvoir")
+		await _attendre(0.75)
+		_verifier("la Lance blesse %s" % quoi, ennemi.points_de_vie < PV_DE_L_ESSAI, "%d PV" % (PV_DE_L_ESSAI - ennemi.points_de_vie))
+		_verifier("la Lance %s %s" % ["gèle" if gele else "ne gèle pas", quoi], ennemi.est_gelee == gele)
+		_verifier("la Lance %s" % ("traverse et gèle le suivant" if gele else "casse sur %s" % quoi), second.est_gelee == gele)
+		await _photo("givre_lance_" + quoi)
+		if gele:
+			var ici: Vector3 = ennemi.global_position
+			await _attendre(0.8)
+			_verifier("gelé, il ne bouge plus", ici.distance_to(ennemi.global_position) < 0.1)
+			await _attendre(1.6)
+			_verifier("la glace fond toute seule", not ennemi.est_gelee)
+			await _attendre(3.5)
+			_verifier("il ne reste plus de froid sur lui", Gel.sur(ennemi) == null)
+		# La Muraille, puis les Éclats.
+		await _preparer("givre")
+		ennemi = await _poser(chemin, 5.5)
+		_heros.est_intouchable = false
+		_appuyer(&"competence")
+		await _attendre(0.4)
+		var murs: Array[Node] = _murs()
+		_verifier("la Muraille sort de terre (%s)" % quoi, murs.size() == 1)
+		var vie: int = _heros.points_de_vie
+		await _attendre(2.0)
+		_verifier("la Muraille arrête %s" % quoi, ennemi.global_position.z < PLACE.z - 2.4 or absf(ennemi.global_position.x) > 2.4,
+				"à %.1f m, héros -%d PV" % [PLACE.z - ennemi.global_position.z, vie - _heros.points_de_vie])
+		await _photo("givre_muraille_" + quoi)
+		var avant: int = ennemi.points_de_vie
+		_heros.teleporter(PLACE, Vector3.FORWARD)
+		_appuyer(&"competence")
+		await _attendre(0.15)
+		await _photo("givre_eclats_" + quoi)
+		await _attendre(0.4)
+		_verifier("les Éclats blessent %s" % quoi, ennemi.points_de_vie < avant, "%d PV" % (avant - ennemi.points_de_vie))
+		_verifier("le mur n'est plus là", _murs().is_empty())
+		_appuyer(&"competence")
+		await _attendre(0.4)
+		_verifier("la Muraille se recharge", _murs().is_empty())
+		# Le Grand Froid.
+		await _preparer("givre")
+		ennemi = await _poser(chemin, 4.0)
+		_heros.pouvoirs().remplir_la_jauge()
+		_appuyer(&"ultime")
+		await _attendre(1.2)
+		_verifier("le Grand Froid %s %s" % ["gèle" if gele else "ne gèle pas", quoi], ennemi.est_gelee == gele)
+		await _photo("givre_grand_froid_a_" + quoi)
+		await _attendre(2.0)
+		_verifier("puis tout casse et blesse %s" % quoi, ennemi.points_de_vie < PV_DE_L_ESSAI and not ennemi.est_gelee,
+				"%d PV" % (PV_DE_L_ESSAI - ennemi.points_de_vie))
+		await _photo("givre_grand_froid_b_" + quoi)
+	# Sans second appui, le mur fond tout seul ; et un changement de zone le range.
+	await _preparer("givre")
+	_appuyer(&"competence")
+	await _attendre(9.0)
+	_verifier("la Muraille fond toute seule", _murs().all(func(mur: Node) -> bool: return mur.get("_est_tombe")))
+	await _preparer("givre")
+	_appuyer(&"competence")
+	await _attendre(0.5)
+	await _ouvrir_la_salle()
+	_verifier("changer de zone range la Muraille", _murs().is_empty())
+	await _preparer("givre")
+	_appuyer(&"competence")
+	await _attendre(0.5)
+	_verifier("... et on peut en refaire une", _murs().size() == 1)
+
+
 # Changer de fruit, ou mourir, au milieu d'un pouvoir : rien ne doit rester.
 func _essayer_les_changements() -> void:
-	for cas: Array in [["braise", "seuil"], ["serment", "braise"]]:
+	for cas: Array in [["braise", "seuil"], ["serment", "braise"], ["givre", "echo"]]:
 		for touche: StringName in [&"pouvoir", &"competence", &"ultime"]:
 			for mort: bool in [false, true]:
 				await _preparer(cas[0])
@@ -329,6 +432,8 @@ func _essayer_les_changements() -> void:
 						is_equal_approx(combat.multiplicateur_degats, 1.0) and not combat.bouclier_impose
 						and is_equal_approx(_heros.multiplicateur_degats_recus, 1.0)
 						and is_equal_approx(combat.bonus_prochain_geste, 1.0) and _heros.est_mort == mort)
+				_verifier("... et aucun mur de glace ne reste", _murs().all(
+						func(mur: Node) -> bool: return mort or mur.get("_est_tombe")))
 				if mort:
 					await get_tree().create_timer(2.5, true, false, true).timeout
 					await _attendre(1.0)
@@ -413,7 +518,12 @@ func _essayer_le_coffre_et_les_autels() -> void:
 	await _aller(VILLE)
 	autels = Partie.zone_actuelle.get_node("AutelsDesFruits") as AutelsDesFruits
 	var tous: Array[Fruit] = _fruits_dans(autels)
-	_verifier("cinq autels remplis", tous.size() == 5)
+	_verifier("cinq autels remplis, le château n'a pas donné le Givre", tous.size() == 5 and not Partie.fruits_trouves.has("givre"))
+	await _essayer_le_coffre_de_la_mine()
+	await _aller(VILLE)
+	autels = Partie.zone_actuelle.get_node("AutelsDesFruits") as AutelsDesFruits
+	tous = _fruits_dans(autels)
+	_verifier("six autels remplis", tous.size() == 6)
 	await _photo_des_autels(autels, "autels_pleins")
 	for fruit: Fruit in tous:
 		if fruit.pouvoir == _heros.pouvoirs().fruit:
@@ -427,6 +537,26 @@ func _essayer_le_coffre_et_les_autels() -> void:
 				revenu = (autre.get_node("Support") as Node3D).visible
 		_verifier("autel : %s remplace %s, qui revient à sa place" % [fruit.pouvoir, ancien],
 				_heros.pouvoirs().fruit == fruit.pouvoir and revenu)
+
+
+# Le coffre du Contremaître donne le Givre, une seule fois.
+func _essayer_le_coffre_de_la_mine() -> void:
+	for fois: int in [1, 2]:
+		var coffre := Coffre.new()
+		coffre.fruit_du_donjon = EntreeDuContremaitre.FRUIT_DE_LA_MINE
+		Partie.zone_actuelle.add_child(coffre)
+		coffre.global_position = _heros.global_position + Vector3(0, 0, -6)
+		coffre.ouvrir()
+		_verifier("coffre de la mine : le Givre est retenu dès l'ouverture", Partie.fruits_trouves.count("givre") == 1)
+		await _attendre(1.6)
+		if fois == 1:
+			await _photo_du_coffre(coffre, "coffre_de_la_mine")
+		var sortis: Array[Fruit] = _fruits_dans(coffre)
+		if fois == 1:
+			_verifier("le Fruit de Givre sort du coffre", sortis.size() == 1 and sortis[0].pouvoir == "givre")
+		else:
+			_verifier("la deuxième fois, seulement l'or", sortis.is_empty())
+		coffre.queue_free()
 
 
 func _manger_a_l_autel(fruit: Fruit) -> void:
@@ -444,6 +574,11 @@ func _fruits_dans(parent: Node) -> Array[Fruit]:
 		if enfant is Fruit:
 			fruits.append(enfant)
 	return fruits
+
+
+# Les effets sont accrochés à côté du héros, pas dans la zone.
+func _murs() -> Array[Node]:
+	return _heros.get_parent().find_children("*", "MurDeGlace", true, false)
 
 
 # --- Les outils de l'essai --------------------------------------------------------

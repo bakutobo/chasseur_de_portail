@@ -52,6 +52,8 @@ const PLACE_DE_LA_LAMPE: Vector3 = Vector3(-1.8, 1.6, 0.5)
 const SORTIES: Array[Vector3] = [Vector3(0, 0, 10.5), Vector3(0, 0, 0), Vector3(0, 0, -9)]
 const PLACE_LIBRE: float = 4.5
 const COFFRE_A_COTE: Vector3 = Vector3(-2.8, 0, -0.8)
+## Le fruit que son coffre garde : la mine est dans la montagne froide.
+const FRUIT_DE_LA_MINE: String = "givre"
 const DELAI_DE_LA_SORTIE: float = 4.5
 
 ## La scène a déjà été vue depuis le lancement du jeu : on peut la passer.
@@ -259,6 +261,7 @@ func _on_boss_mort() -> void:
 	sortie.position = place
 	sortie.get_node("Detection").body_entered.connect(_mine._on_portail_du_retour_body_entered)
 	var coffre := Coffre.new()
+	coffre.fruit_du_donjon = FRUIT_DE_LA_MINE
 	add_child(coffre)
 	coffre.position = place + COFFRE_A_COTE
 	coffre.rotation.y = deg_to_rad(20.0)

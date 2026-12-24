@@ -19,7 +19,8 @@ class_name Fruit
 ##   - Écho : des anneaux de lumière dorée partent du sommet et descendent ;
 ##   - Ronce : ses veines cramoisies battent comme un cœur ;
 ##   - Braise : le feu respire dans ses fentes, des étincelles s'en échappent ;
-##   - Serment : la lumière de ses rainures monte et descend, très lentement.
+##   - Serment : la lumière de ses rainures monte et descend, très lentement ;
+##   - Givre : la vraie glace du jeu, un souffle froid coule dessous.
 ## Les modèles sont fabriqués par `assets/modeles/scripts_blender/fruits.py`.
 
 const DOSSIER_DES_MODELES: String = "res://assets/modeles/objets/fruit_%s.glb"
@@ -60,7 +61,7 @@ const GROUPE_A_PORTEE: StringName = &"fruits_a_portee"
 const TEXTE_MANGER: String = "[G] Manger"
 const DUREE_POUR_SURGIR: float = 0.9
 
-@export_enum("seuil", "echo", "ronce", "braise", "serment") var pouvoir: String = "seuil"
+@export_enum("seuil", "echo", "ronce", "braise", "serment", "givre") var pouvoir: String = "seuil"
 @export var repousse: bool = true
 @export var avec_touche: bool = false
 @export var sur_autel: bool = true
@@ -92,6 +93,8 @@ func _ready() -> void:
 	_trouver_les_lueurs(modele)
 	if pouvoir == "echo":
 		_fabriquer_les_anneaux(fiche["couleur"])
+	if pouvoir == "givre":
+		_geler_le_modele(modele)
 	if pouvoir == "braise":
 		_allumer_la_braise()
 	else:
@@ -141,6 +144,18 @@ func _process(_delta: float) -> void:
 			_regler_les_lueurs(0.8 + 0.35 * sin(temps * 1.3))
 		"echo":
 			_faire_descendre_les_anneaux(temps)
+
+
+# Sa peau devient la vraie glace du jeu : on voit le décor à travers.
+func _geler_le_modele(modele: Node3D) -> void:
+	for maillage: MeshInstance3D in modele.find_children("*", "MeshInstance3D", true, false):
+		for numero: int in maillage.mesh.get_surface_count():
+			var matiere: Material = maillage.mesh.surface_get_material(numero)
+			if matiere != null and matiere.resource_name == "PeauGivre":
+				maillage.set_surface_override_material(numero, Givre.matiere_de_glace_d_un_objet())
+	var souffle: GPUParticles3D = Givre.brume(7, 2.6, 0.42, 0.22)
+	(souffle.process_material as ParticleProcessMaterial).gravity = Vector3.DOWN * 0.25
+	_support.add_child(souffle)
 
 
 func _on_detection_body_entered(corps: Node3D) -> void:

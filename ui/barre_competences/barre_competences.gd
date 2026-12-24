@@ -16,7 +16,8 @@ class_name BarreCompetences
 ##   - `jauge_ultime_changee(valeur, maximum)` : la jauge de la case V ;
 ##   - `ancre_posee(oui ou non)` : la case A montre qu'une ancre attend ;
 ##   - `suite_du_pouvoir(nom, image)` : un deuxième R est possible, la case R
-##     montre lequel et respire, sans attendre la fin de la recharge.
+##     montre lequel et respire, sans attendre la fin de la recharge ;
+##   - `suite_de_la_competence(nom, image)` : pareil pour la case A.
 
 const TAILLE_GRANDE: float = 96.0
 const TAILLE_PETITE: float = 72.0
@@ -43,7 +44,8 @@ var _cases: Array[Dictionary] = []   # Les morceaux de chaque case (voir `_fabri
 var _titre: Label
 var _jauge_pleine: bool = false
 var _fruit: String = ""
-var _suite_prete: bool = false
+## Les cases dont une suite est prête (un deuxième appui) : { emplacement : vrai }.
+var _suites: Dictionary[int, bool] = {}
 
 
 func _ready() -> void:
@@ -54,15 +56,17 @@ func _ready() -> void:
 	Evenements.competence_utilisee.connect(_on_competence_utilisee)
 	Evenements.jauge_ultime_changee.connect(_on_jauge_ultime_changee)
 	Evenements.ancre_posee.connect(_on_ancre_posee)
-	Evenements.suite_du_pouvoir.connect(_on_suite_du_pouvoir)
+	Evenements.suite_du_pouvoir.connect(_on_suite.bind(PouvoirsHeros.CASE_POUVOIR))
+	Evenements.suite_de_la_competence.connect(_on_suite.bind(PouvoirsHeros.CASE_COMPETENCE))
 
 
 func _process(_delta: float) -> void:
 	var maintenant: float = Time.get_ticks_msec() / 1000.0
-	for case: Dictionary in _cases:
+	for numero: int in _cases.size():
+		var case: Dictionary = _cases[numero]
 		var reste: float = case["fin_recharge"] - maintenant
-		if _suite_prete and case == _cases[PouvoirsHeros.CASE_POUVOIR]:
-			reste = 0.0   # La recharge continue, mais R peut encore servir.
+		if _suites.has(numero):
+			reste = 0.0   # La recharge continue, mais la touche peut encore servir.
 		var voile: ColorRect = case["voile"]
 		voile.visible = reste > 0.0
 		(case["temps"] as Label).text = ("%.0f" % ceilf(reste)) if reste > 0.0 else ""
@@ -71,7 +75,8 @@ func _process(_delta: float) -> void:
 			voile.anchor_top = 1.0 - clampf(reste / case["duree_recharge"], 0.0, 1.0)
 	# L'ultime prêt, ou une suite à lancer : la case respire doucement.
 	_faire_respirer(PouvoirsHeros.CASE_ULTIME, _jauge_pleine, maintenant)
-	_faire_respirer(PouvoirsHeros.CASE_POUVOIR, _suite_prete, maintenant)
+	for emplacement: int in [PouvoirsHeros.CASE_POUVOIR, PouvoirsHeros.CASE_COMPETENCE]:
+		_faire_respirer(emplacement, _suites.has(emplacement), maintenant)
 
 
 func _faire_respirer(emplacement: int, est_prete: bool, maintenant: float) -> void:
@@ -86,7 +91,7 @@ func _faire_respirer(emplacement: int, est_prete: bool, maintenant: float) -> vo
 func _on_pouvoir_change(fruit: String) -> void:
 	var fiche: Dictionary = PouvoirsHeros.FRUITS[fruit]
 	_fruit = fruit
-	_suite_prete = false
+	_suites.clear()
 	_couleur = fiche["couleur"]
 	_titre.text = "%s  ·  %s" % [fiche["nom"], fiche["passif"]]
 	for numero: int in _cases.size():
@@ -110,12 +115,15 @@ func _icone_normale(numero: int) -> String:
 	return "%s%s_%s.png" % [DOSSIER_DES_ICONES, _fruit, CASES[numero]["nom"]]
 
 
-func _on_suite_du_pouvoir(nom: String, icone: String) -> void:
-	_suite_prete = nom != ""
-	var numero: int = PouvoirsHeros.CASE_POUVOIR
+func _on_suite(nom: String, icone: String, numero: int) -> void:
+	var est_prete: bool = nom != ""
+	if est_prete:
+		_suites[numero] = true
+	else:
+		_suites.erase(numero)
 	var case: Dictionary = _cases[numero]
-	_mettre_l_icone(case, icone if _suite_prete else _icone_normale(numero))
-	(case["nom"] as Label).text = nom if _suite_prete else PouvoirsHeros.FRUITS[_fruit]["pouvoir"]
+	_mettre_l_icone(case, icone if est_prete else _icone_normale(numero))
+	(case["nom"] as Label).text = nom if est_prete else PouvoirsHeros.FRUITS[_fruit][CASES[numero]["nom"]]
 
 
 func _mettre_l_icone(case: Dictionary, chemin: String) -> void:

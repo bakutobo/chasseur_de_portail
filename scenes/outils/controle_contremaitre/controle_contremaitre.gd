@@ -184,6 +184,8 @@ func _controler_le_combat(mine: Mine) -> void:
 			not _est_fermee(Mine.FONDERIE + EntreeDuContremaitre.PORTE)
 			and entree.get_children().any(func(n: Node) -> bool: return n is PortailZone)
 			and entree.get_children().any(func(n: Node) -> bool: return n is Coffre))
+	_verifier("son coffre garde le Fruit de Givre", entree.get_children().any(
+			func(n: Node) -> bool: return n is Coffre and (n as Coffre).fruit_du_donjon == "givre"))
 	_verifier("la mine est libérée, Brumefer se rallumera", Partie.donjons_liberes.has(Brumefer.DONJON_A_LIBERER))
 
 

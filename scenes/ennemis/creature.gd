@@ -625,6 +625,14 @@ func _etre_interrompue() -> void:
 	_sursauter(DUREE_INTERRUPTION)
 
 
+# Prise dans la glace : elle s'arrête au milieu de son geste, et l'attaque
+# qu'elle préparait est perdue. En sortant, elle est encore sonnée un instant.
+func _quand_gelee(est_prise: bool) -> void:
+	_changer_etat(Etat.ETOURDIE)
+	if est_prise:
+		_animation.pause()
+
+
 func _quand_mort(coup: Coup) -> void:
 	_changer_etat(Etat.MORTE)
 	if _corps_inerte != null:

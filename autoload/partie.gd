@@ -41,6 +41,9 @@ const FLECHES_MAX: int = 20
 const VILLE_QUI_REMPLIT_LE_CARQUOIS: String = "VilleAccueil"
 ## Le premier fruit que donne le coffre du donjon ; les suivants sont tirés au hasard.
 const PREMIER_FRUIT: String = "braise"
+## Les fruits qui appartiennent à un autre donjon : le coffre du château ne les
+## donne jamais. Chaque donjon a le sien (voir `Coffre.fruit_du_donjon`).
+const FRUITS_DES_AUTRES_DONJONS: Array[String] = ["givre"]
 ## Une élite lâche trois fois plus d'or.
 const OR_ELITE: int = 3
 ## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
@@ -317,7 +320,7 @@ func donner_l_or_du_donjon() -> int:
 func trouver_un_fruit() -> String:
 	var manquants: Array[String] = []
 	for nom: String in PouvoirsHeros.FRUITS:
-		if not fruits_trouves.has(nom):
+		if not fruits_trouves.has(nom) and not FRUITS_DES_AUTRES_DONJONS.has(nom):
 			manquants.append(nom)
 	if manquants.is_empty():
 		return ""
@@ -326,6 +329,15 @@ func trouver_un_fruit() -> String:
 		fruit = PREMIER_FRUIT
 	fruits_trouves.append(fruit)
 	return fruit
+
+
+## Le fruit propre à un donjon (« givre » pour la mine). Renvoie son nom la
+## première fois, puis "" : on ne le trouve qu'une fois.
+func trouver_ce_fruit(nom: String) -> String:
+	if fruits_trouves.has(nom):
+		return ""
+	fruits_trouves.append(nom)
+	return nom
 
 
 ## Ajoute de l'or (ou en retire, si `quantite` est négative).

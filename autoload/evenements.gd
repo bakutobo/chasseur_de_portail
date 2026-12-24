@@ -101,6 +101,11 @@ signal ancre_posee(est_posee: bool)
 @warning_ignore("unused_signal")
 signal suite_du_pouvoir(nom: String, icone: String)
 
+## Pareil pour la compétence (touche A) : la Muraille du Fruit de Givre peut
+## exploser. Des textes vides : plus de suite.
+@warning_ignore("unused_signal")
+signal suite_de_la_competence(nom: String, icone: String)
+
 ## Un boss entre en scène : la barre du boss s'affiche.
 @warning_ignore("unused_signal")
 signal boss_apparu(nom: String, titre: String, points_max: int)

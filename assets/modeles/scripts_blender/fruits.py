@@ -1,6 +1,6 @@
 # Les fruits de pouvoir, et le socle de pierre sur lequel ils poussent.
 #
-# Même méthode que le reste (voir atelier.py). Cinq fruits, inventés pour ce
+# Même méthode que le reste (voir atelier.py). Six fruits, inventés pour ce
 # jeu : chacun a sa forme et sa matière, pour qu'on le reconnaisse de loin.
 #   - fruit_seuil : une coque pâle de pierre grise rugueuse, fendue par deux
 #     failles verticales qui brillent en bleu ;
@@ -12,12 +12,15 @@
 #     le cœur de braise se voit dans les fentes (Godot le fait couver) ;
 #   - fruit_serment : une peau d'argent martelé et patiné, en six côtes, avec
 #     un filet de lumière pâle au fond des sillons et une couronne en bas,
-#     comme une grenade.
+#     comme une grenade ;
+#   - fruit_givre : un cœur de glace taillé à facettes, coiffé de cristaux.
+#     Godot remplace sa matière par la vraie glace du jeu (glace.gdshader).
 # Chacun a une petite tige.
 #
 # Pour refaire les fichiers :
 #   blender -b --python assets/modeles/scripts_blender/fruits.py -- assets/modeles/objets
 # Ajouter un 2e dossier après le premier pour avoir aussi des aperçus (images).
+# Pour n'en refaire qu'un : ajouter `seulement=fruit_givre` à la fin.
 #
 # Un fruit fait environ 25 cm. Son origine est au milieu du fruit. Le socle a
 # son origine au sol.
@@ -36,6 +39,8 @@ import atelier
 from atelier import boite, creer_materiaux, exporter, reunir, tube
 
 ARGUMENTS = sys.argv[sys.argv.index("--") + 1:]
+SEULEMENT = next((a.split("=")[1] for a in ARGUMENTS if a.startswith("seulement=")), None)
+ARGUMENTS = [a for a in ARGUMENTS if "=" not in a]
 DOSSIER_SORTIE = ARGUMENTS[0]
 DOSSIER_APERCUS = ARGUMENTS[1] if len(ARGUMENTS) > 1 else None
 PIECES = []
@@ -53,6 +58,7 @@ atelier.COULEURS.update({
     "EcorceBraise": ((0.022, 0.019, 0.018), 0.88, 0.0),
     "PeauSerment": ((0.420, 0.440, 0.470), 0.38, 0.92),
     "ArgentPatine": ((0.420, 0.440, 0.470), 0.38, 0.92),
+    "PeauGivre":  ((0.300, 0.560, 0.640), 0.12, 0.0),
     "ArgentNoirci": ((0.090, 0.092, 0.102), 0.55, 0.85),
 })
 atelier.LUEURS.update({
@@ -378,6 +384,66 @@ def fruit_serment():
     finir("fruit_serment")
 
 
+def a_facettes(points, nom, materiau="PeauGivre"):
+    """L'enveloppe d'un nuage de points : un bloc de glace à faces plates. Les
+    deux jeux d'UV sont ceux que lit la glace du jeu : le dessin, en mètres le
+    long de chaque face (agrandi : le fruit est petit), puis la hauteur."""
+    bm = bmesh.new()
+    for point in points:
+        bm.verts.new(point)
+    sortie = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    bmesh.ops.delete(bm, geom=[g for g in sortie["geom_interior"] if isinstance(g, bmesh.types.BMVert)], context='VERTS')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(4), verts=bm.verts[:], edges=bm.edges[:])
+    bmesh.ops.split_edges(bm, edges=bm.edges[:])
+    dessin, hauteur = bm.loops.layers.uv.new("UVMap"), bm.loops.layers.uv.new("Hauteur")
+    bas, haut = -RAYON * 1.1, RAYON * 1.9
+    for face in bm.faces:
+        cote = face.normal.cross(Vector((0, 0, 1)))
+        cote = cote.normalized() if cote.length > 0.01 else Vector((1, 0, 0))
+        dessus = face.normal.cross(cote)
+        for boucle in face.loops:
+            p = boucle.vert.co
+            boucle[dessin].uv = (p.dot(cote) * 5.0 + face.index * 0.13, p.dot(dessus) * 5.0)
+            boucle[hauteur].uv = (0.35 + 0.65 * (p.z - bas) / (haut - bas), 1.0)
+    maillage = bpy.data.meshes.new(nom)
+    bm.to_mesh(maillage)
+    bm.free()
+    objet = bpy.data.objects.new(nom, maillage)
+    bpy.context.scene.collection.objects.link(objet)
+    maillage.materials.append(atelier.MATERIAUX[materiau])
+    PIECES.append(objet)
+
+
+def fruit_givre():
+    # Le cœur : une boule taillée, un peu en larme.
+    coeur = []
+    for direction in points_repartis(34, 0.16):
+        rayon = RAYON * random.uniform(0.93, 1.05) * (1.0 - 0.10 * direction.z)
+        coeur.append(Vector((direction.x, direction.y, direction.z * 1.08)) * rayon)
+    a_facettes(coeur, "Coeur")
+    # La couronne de cristaux, serrée autour de la tige, et trois petits en bas.
+    for k in range(12):
+        en_bas = k >= 9
+        angle = TAU * (k * 0.382 if not en_bas else k / 3.0 + 0.1)
+        dehors = Vector((math.cos(angle), math.sin(angle), 0.0))
+        sens = (dehors * random.uniform(0.35, 0.95) + Vector((0, 0, -1.0 if en_bas else 1.0))).normalized()
+        pied = dehors * RAYON * random.uniform(0.25, 0.5) + Vector((0, 0, RAYON * (-0.7 if en_bas else 0.72)))
+        longueur = random.uniform(0.05, 0.075) if en_bas else random.uniform(0.075, 0.15)
+        large = longueur * random.uniform(0.13, 0.18)
+        cote = sens.orthogonal().normalized()
+        autre = sens.cross(cote)
+        points = [pied + sens * longueur + cote * large * 0.3]
+        for i in range(6):
+            tour = TAU * i / 6 + random.uniform(-0.2, 0.2)
+            rond = (cote * math.cos(tour) + autre * math.sin(tour)) * large * random.uniform(0.8, 1.2)
+            points.append(pied - sens * 0.02 + rond * 0.8)
+            points.append(pied + sens * longueur * random.uniform(0.55, 0.8) + rond)
+        a_facettes(points, "Cristal")
+    tige_noueuse(RAYON * 1.10)
+    finir("fruit_givre")
+
+
 def socle():
     """Un petit autel de pierre, avec une racine qui en sort pour porter le fruit."""
     b((0, 0, 0.09), (0.9, 0.9, 0.18), "PierreSombre", biseau=0.03)
@@ -399,6 +465,11 @@ def socle():
 
 
 def finir(nom):
+    if SEULEMENT not in (None, nom):
+        for piece in PIECES:
+            bpy.data.objects.remove(piece)
+        PIECES.clear()
+        return
     objet = reunir(list(PIECES), nom)
     exporter([objet], os.path.join(DOSSIER_SORTIE, nom + ".glb"))
     if DOSSIER_APERCUS and nom.startswith("fruit_"):
@@ -448,3 +519,5 @@ socle()
 random.seed(11)
 fruit_braise()
 fruit_serment()
+random.seed(23)
+fruit_givre()

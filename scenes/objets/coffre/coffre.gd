@@ -11,6 +11,8 @@ class_name Coffre
 ## Si `donne_un_fruit` est vrai (le coffre du château), un fruit de pouvoir en
 ## sort aussi et flotte au-dessus : « [G] Manger ». C'est `Partie` qui choisit
 ## lequel, et qui le retient. Quand on les a tous, il n'y a plus que l'or.
+## Un donjon qui a son propre fruit le nomme dans `fruit_du_donjon` (le Givre
+## pour la mine) : il n'en sort que la première fois.
 ##
 ## Il est fabriqué par le calcul (des planches de bois et des ferrures, avec
 ## les textures photographiées de la ville) : pas besoin de modèle.
@@ -41,6 +43,8 @@ const DELAI_DU_FRUIT: float = 0.55
 
 ## Un fruit de pouvoir sort du coffre avec l'or. À régler avant de l'ouvrir.
 var donne_un_fruit: bool = false
+## Le fruit propre à ce donjon (une clé de `PouvoirsHeros.FRUITS`), ou "".
+var fruit_du_donjon: String = ""
 
 var _heros_proche: bool = false
 var _est_ouvert: bool = false
@@ -92,7 +96,11 @@ func ouvrir() -> void:
 	lueur.tween_property(_lueur, "light_energy", 2.2, 0.35)
 	lueur.tween_property(_lueur, "light_energy", 0.6, 1.6)
 	Sons.jouer("achat", global_position)
-	var fruit: String = Partie.trouver_un_fruit() if donne_un_fruit else ""
+	var fruit: String = ""
+	if fruit_du_donjon != "":
+		fruit = Partie.trouver_ce_fruit(fruit_du_donjon)
+	elif donne_un_fruit:
+		fruit = Partie.trouver_un_fruit()
 	_montrer_le_bilan(total, creatures, 0.0 if fruit == "" else HAUTEUR_DU_BILAN_AVEC_FRUIT)
 	if fruit != "":
 		get_tree().create_timer(DELAI_DU_FRUIT, false).timeout.connect(_sortir_le_fruit.bind(fruit))
