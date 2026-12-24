@@ -46,7 +46,8 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_rappel = _etiquette(34, COULEUR_RAPPEL)
-	_rappel.text = "[G] Parler à %s" % nom_affiche
+	# « à le forgeron » se dit « au forgeron ».
+	_rappel.text = ("[G] Parler à %s" % nom_affiche).replace(" à le ", " au ").replace(" à les ", " aux ")
 	_rappel.position = Vector3.UP * HAUTEUR_RAPPEL
 	_rappel.visible = false
 	_bulle = _etiquette(34, COULEUR_BULLE)
