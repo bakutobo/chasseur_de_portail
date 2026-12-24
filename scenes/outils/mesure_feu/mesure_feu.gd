@@ -38,6 +38,8 @@ func _ready() -> void:
 		_heros.pouvoirs().remplir_la_jauge()
 		await _plan("brasier_%d" % (tour + 1), &"ultime", 2.5)
 	await _plan("lame", &"pouvoir", 2.5)
+	await _plan("percee", &"pouvoir", 2.5)
+	_heros.teleporter(CENTRE, Vector3.FORWARD)
 	await _plan("ruee", &"competence", 2.5)
 	get_tree().quit()
 

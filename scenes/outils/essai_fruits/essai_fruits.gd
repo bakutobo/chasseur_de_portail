@@ -81,6 +81,57 @@ func _essayer_les_pouvoirs() -> void:
 	_heros.points_de_vie = 100
 
 
+# R une deuxième fois pendant que la lame brûle : la Percée.
+func _essayer_la_percee() -> void:
+	for chemin: String in [RODEUR, COLOSSE, BOSS]:
+		var quoi: String = chemin.get_file().get_basename()
+		await _preparer("braise")
+		_heros.combat().equiper(1)
+		var premier: Ennemi = await _poser(chemin, 3.0)
+		premier.set_physics_process(false)
+		var second: Ennemi = null
+		if chemin == RODEUR:
+			second = await _poser(chemin, 5.0)
+			second.set_physics_process(false)
+		_appuyer(&"pouvoir")
+		await _attendre(0.9)
+		var depart: Vector3 = _heros.global_position
+		var avant: int = premier.points_de_vie
+		_appuyer(&"pouvoir")
+		await _attendre(0.32)
+		await _photo("braise_percee_" + quoi)
+		await _attendre(0.5)
+		var trajet: float = depart.distance_to(_heros.global_position)
+		_verifier("Percée blesse et enflamme %s" % quoi, premier.points_de_vie < avant and Brulure.sur(premier) != null,
+				"%d PV" % (avant - premier.points_de_vie))
+		if second != null:
+			_verifier("la Percée traverse les deux ennemis", trajet > 5.5 and Brulure.sur(second) != null, "%.1f m" % trajet)
+			var ici: Vector3 = _heros.global_position
+			_appuyer(&"pouvoir")
+			await _attendre(0.5)
+			_verifier("une seule Percée par Lame ardente", ici.distance_to(_heros.global_position) < 1.2)
+		else:
+			_verifier("la Percée s'arrête devant %s" % quoi, trajet < 3.0, "%.1f m" % trajet)
+	# Sans l'épée en main, R ne fait rien de plus.
+	await _preparer("braise")
+	_heros.combat().equiper(0)
+	_appuyer(&"pouvoir")
+	await _attendre(0.9)
+	var place: Vector3 = _heros.global_position
+	_appuyer(&"pouvoir")
+	await _attendre(0.5)
+	_verifier("pas de Percée sans l'épée", place.distance_to(_heros.global_position) < 0.3)
+	_heros.combat().equiper(1)
+	# Le mur du fond l'arrête.
+	await _preparer("braise")
+	_heros.teleporter(Vector3(5.0, 0.1, 17.5), Vector3.BACK)
+	_appuyer(&"pouvoir")
+	await _attendre(0.9)
+	_appuyer(&"pouvoir")
+	await _attendre(0.7)
+	_verifier("un mur arrête la Percée", _heros.global_position.z < 20.0, "z = %.1f" % _heros.global_position.z)
+
+
 func _essayer_la_braise() -> void:
 	for chemin: String in [RODEUR, COLOSSE, BOSS]:
 		var quoi: String = chemin.get_file().get_basename()
@@ -140,6 +191,7 @@ func _essayer_la_braise() -> void:
 	_heros.combat().equiper(1)
 	await _attendre(6.0)
 	_verifier("Lame ardente : finie après 7 s", is_equal_approx(_heros.combat().multiplicateur_degats, 1.0))
+	await _essayer_la_percee()
 	# Le feu saute à la mort, une seule fois.
 	await _preparer("braise")
 	var premier: Ennemi = await _poser(RODEUR, 3.0)

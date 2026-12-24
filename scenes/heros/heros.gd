@@ -330,14 +330,16 @@ func _physics_process(delta: float) -> void:
 	_suivre_la_cible(delta)
 	var est_sonne: bool = _temps_sonne > 0.0
 	_combat.peut_attaquer = not est_en_esquive and not est_mort and not est_sonne \
-			and (_temps_potion < 0.0 or _temps_potion >= POTION_PEUT_FRAPPER)
+			and (_temps_potion < 0.0 or _temps_potion >= POTION_PEUT_FRAPPER) \
+			and not _animation.est_en_percee()
 
 	# Tombé ou sonné, le héros ne lit plus aucune commande.
 	var direction: Vector3 = Vector3.ZERO if (est_mort or est_sonne) else _lire_direction()
 
 	if _esquive_demandee and (est_mort or est_sonne):
 		_esquive_demandee = false
-	if _esquive_demandee:
+	# Une esquive demandée pendant une percée part dès que l'élan est fini.
+	if _esquive_demandee and not _animation.est_en_percee():
 		_esquive_demandee = false
 		_essayer_esquiver(direction)
 
@@ -427,6 +429,16 @@ func jouer_le_geste_du_sort() -> void:
 	_arreter_la_potion()
 	_combat.annuler_attaque()
 	_animation.jouer_sort()
+
+
+## Le héros arme une percée, tourné vers `direction` : il plie les jambes sur
+## place, puis tend l'épée droit devant pendant `duree_elan` secondes. L'élan
+## lui-même est lancé ensuite, avec `etre_tire_vers` (voir `fruit_braise.gd`).
+func armer_une_percee(direction: Vector3, duree_elan: float) -> void:
+	etre_tire_vers(global_position, AnimationHeros.DUREE_POUR_ARMER_LA_PERCEE)
+	_angle_modele = atan2(-direction.x, -direction.z)
+	_modele.rotation.y = _angle_modele
+	_animation.jouer_percee(duree_elan)
 
 
 ## Pose le héros ailleurs d'un seul coup (Pas du seuil), tourné vers `regard`.
@@ -830,8 +842,8 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 	if _arc.vise:
 		regard = _arc.direction_de_visee()
 		vitesse_rotation = VITESSE_ROTATION_ARC
-	# Pendant un coup, le héros garde la direction de sa frappe.
-	if not regard.is_zero_approx() and not _combat.est_en_attaque:
+	# Pendant un coup ou une percée, le héros garde la direction de sa frappe.
+	if not regard.is_zero_approx() and not _combat.est_en_attaque and not _animation.est_en_percee():
 		var angle_voulu: float = atan2(-regard.x, -regard.z)
 		_angle_modele = lerp_angle(_angle_modele, angle_voulu, minf(1.0, vitesse_rotation * delta))
 		_modele.rotation.y = _angle_modele

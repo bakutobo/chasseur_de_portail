@@ -54,6 +54,22 @@ const AVANCE_PAS: Array[float] = [
 	0.0, 0.1, 0.497, 0.989, 1.486, 1.829, 2.028, 2.133, 2.193, 2.2, 2.2, 2.2, 2.2,
 ]
 
+## LA PERCÉE (Fruit de Braise, voir `fruit_braise.gd`). Le geste du pack est une
+## fente suivie d'un grand coup vers l'arrière. On ne joue pas ses trois parties
+## à la même vitesse : il arme vite, reste en fente la lame tendue droit devant
+## pendant tout l'élan, puis laisse partir la fin du geste.
+const PERCEE: StringName = &"ual2/Sword_Dash_RM"
+const DUREE_POUR_ARMER_LA_PERCEE: float = 0.16
+## Les moments du geste, en secondes : le début, la lame tendue, la fin de la tenue.
+const PERCEE_DEBUT: float = 0.05
+const PERCEE_LAME_TENDUE: float = 0.31
+const PERCEE_FIN_DE_LA_TENUE: float = 0.34
+const VITESSE_FIN_DE_PERCEE: float = 1.6
+## Après l'élan, il ne peut pas couper la fin du geste avant ce temps.
+const PERCEE_REPRISE: float = 0.22
+const DIRECTION_LAME_TENDUE: Vector3 = Vector3(0.0, -0.05, 1.0)
+const VITESSE_LAME_TENDUE: float = 14.0
+
 ## LA POTION se boit debout ou en marchant : seuls le dos, la tête et le bras
 ## gauche suivent le geste. Les moments, en secondes depuis le début du geste :
 const POTION: StringName = &"chevalier/Potion"
@@ -175,6 +191,11 @@ var _encaisse: EncaisserCoup = null
 # Le geste de la potion, et où on en est (moins que 0 : il ne boit pas).
 var _geste_potion: GesteDuHaut = null
 var _temps_potion: float = -1.0
+# La percée : le temps depuis son début (moins que 0 : il n'en fait pas), la
+# durée de son élan, et ce qui tient la lame droit devant.
+var _temps_percee: float = -1.0
+var _duree_elan_percee: float = 0.0
+var _lame_tendue: TenueDeLame = null
 var _fourreau: float = 0.0           # 0 = épée rangée, 1 = épée sortie.
 var _fourreau_voulu: float = 0.0  # Pour remarquer le moment où le héros change d'avis.
 var _epee_en_main: bool = false
@@ -262,6 +283,7 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 	_elan.avancer(delta)
 	_temps_depuis_le_combat += delta
 	_deplacement_local += _joueur.get_root_motion_position()
+	_avancer_la_percee(delta)
 
 	# Bouclier levé : le bras gauche le tient devant lui, et il reste en garde.
 	var tient_le_bouclier: bool = bouclier_leve and etat != Etat.KO
@@ -343,6 +365,42 @@ func jouer_esquive(geste: StringName, duree: float) -> void:
 	if geste != ROULADE:
 		_temps_depuis_le_combat = 0.0  # Face à un ennemi, il finit en garde.
 	_lancer_geste(geste, _vitesse_de_l_esquive(geste), duree)
+
+
+## Le héros fonce, l'épée tendue devant lui, pendant `duree_elan` secondes
+## (après `DUREE_POUR_ARMER_LA_PERCEE`). C'est le fruit qui le fait avancer.
+func jouer_percee(duree_elan: float) -> void:
+	_temps_depuis_le_combat = 0.0
+	_finir_le_fourreau()
+	_lancer_geste(PERCEE, (PERCEE_LAME_TENDUE - PERCEE_DEBUT) / DUREE_POUR_ARMER_LA_PERCEE,
+			DUREE_POUR_ARMER_LA_PERCEE + duree_elan + PERCEE_REPRISE, &"", 0.06)
+	_joueur.seek(PERCEE_DEBUT)
+	_temps_percee = 0.0
+	_duree_elan_percee = duree_elan
+
+
+## Vrai du début de la percée à la fin de son élan : il garde sa direction.
+func est_en_percee() -> bool:
+	return _temps_percee >= 0.0
+
+
+func _avancer_la_percee(delta: float) -> void:
+	# Un autre geste l'a coupée (il est tombé, une cinématique...).
+	if _temps_percee >= 0.0 and _joueur.current_animation != PERCEE:
+		_temps_percee = -1.0
+	if _joueur.current_animation == PERCEE:
+		_deplacement_local = Vector3.ZERO  # Le fruit s'occupe de l'avancée.
+	var tend_la_lame: bool = false
+	if _temps_percee >= 0.0:
+		_temps_percee += delta
+		tend_la_lame = _temps_percee > DUREE_POUR_ARMER_LA_PERCEE * 0.6
+		if _temps_percee >= DUREE_POUR_ARMER_LA_PERCEE + _duree_elan_percee:
+			_temps_percee = -1.0
+			_joueur.speed_scale = VITESSE_FIN_DE_PERCEE
+		elif _temps_percee >= DUREE_POUR_ARMER_LA_PERCEE:
+			_joueur.speed_scale = (PERCEE_FIN_DE_LA_TENUE - PERCEE_LAME_TENDUE) / _duree_elan_percee
+	_lame_tendue.influence = move_toward(_lame_tendue.influence,
+			1.0 if tend_la_lame else 0.0, VITESSE_LAME_TENDUE * delta)
 
 
 ## De combien de mètres l'esquive fait avancer le héros entre deux moments,
@@ -694,6 +752,14 @@ func _preparer_le_fourreau() -> void:
 	_lame_basse.direction = DIRECTION_LAME_BASSE
 	_lame_basse.influence = 0.0
 	_squelette.add_child(_lame_basse)
+
+	_lame_tendue = TenueDeLame.new()
+	_lame_tendue.name = "LameTendue"
+	_lame_tendue.os_de_la_main = main
+	_lame_tendue.lame_dans_la_main = lame
+	_lame_tendue.direction = DIRECTION_LAME_TENDUE
+	_lame_tendue.influence = 0.0
+	_squelette.add_child(_lame_tendue)
 
 	# La cible que la main doit atteindre, et un repère pour le coude.
 	_cible_de_la_main = Marker3D.new()

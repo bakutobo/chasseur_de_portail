@@ -53,6 +53,13 @@ func lancer_pouvoir() -> void:
 	pass
 
 
+## Un deuxième appui sur R, avant la fin de la recharge : la suite du pouvoir,
+## s'il en a une. Répond vrai si elle est partie. La barre est prévenue avec
+## `Evenements.suite_du_pouvoir` (voir la percée du Fruit de Braise).
+func enchainer_le_pouvoir() -> bool:
+	return false
+
+
 func lancer_competence() -> bool:
 	return false
 

@@ -170,7 +170,10 @@ func ultime_debloque() -> bool:
 
 ## La touche R : le pouvoir, s'il y en a un et s'il est prêt.
 func utiliser() -> void:
-	if _effet == null or _recharge > 0.0 or not _heros.peut_agir():
+	if _effet == null or not _heros.peut_agir():
+		return
+	# Certains pouvoirs ont une suite : un deuxième R pendant qu'ils durent.
+	if _effet.enchainer_le_pouvoir() or _recharge > 0.0:
 		return
 	_effet.lancer_pouvoir()
 	_recharge = FRUITS[fruit]["recharge"]

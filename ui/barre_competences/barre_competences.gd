@@ -14,7 +14,9 @@ class_name BarreCompetences
 ##   - `competence_utilisee(case, recharge)` : un voile sombre recouvre la case
 ##     et se retire pendant la recharge, avec les secondes qui restent ;
 ##   - `jauge_ultime_changee(valeur, maximum)` : la jauge de la case V ;
-##   - `ancre_posee(oui ou non)` : la case A montre qu'une ancre attend.
+##   - `ancre_posee(oui ou non)` : la case A montre qu'une ancre attend ;
+##   - `suite_du_pouvoir(nom, image)` : un deuxième R est possible, la case R
+##     montre lequel et respire, sans attendre la fin de la recharge.
 
 const TAILLE_GRANDE: float = 96.0
 const TAILLE_PETITE: float = 72.0
@@ -40,6 +42,8 @@ var _couleur: Color = Color.WHITE
 var _cases: Array[Dictionary] = []   # Les morceaux de chaque case (voir `_fabriquer_case`).
 var _titre: Label
 var _jauge_pleine: bool = false
+var _fruit: String = ""
+var _suite_prete: bool = false
 
 
 func _ready() -> void:
@@ -50,21 +54,29 @@ func _ready() -> void:
 	Evenements.competence_utilisee.connect(_on_competence_utilisee)
 	Evenements.jauge_ultime_changee.connect(_on_jauge_ultime_changee)
 	Evenements.ancre_posee.connect(_on_ancre_posee)
+	Evenements.suite_du_pouvoir.connect(_on_suite_du_pouvoir)
 
 
 func _process(_delta: float) -> void:
 	var maintenant: float = Time.get_ticks_msec() / 1000.0
 	for case: Dictionary in _cases:
 		var reste: float = case["fin_recharge"] - maintenant
+		if _suite_prete and case == _cases[PouvoirsHeros.CASE_POUVOIR]:
+			reste = 0.0   # La recharge continue, mais R peut encore servir.
 		var voile: ColorRect = case["voile"]
 		voile.visible = reste > 0.0
 		(case["temps"] as Label).text = ("%.0f" % ceilf(reste)) if reste > 0.0 else ""
 		if reste > 0.0:
 			# Le voile couvre la case, puis se retire par le haut.
 			voile.anchor_top = 1.0 - clampf(reste / case["duree_recharge"], 0.0, 1.0)
-	# L'ultime prêt : sa case respire doucement.
-	var bord: StyleBoxFlat = _cases[PouvoirsHeros.CASE_ULTIME]["style"]
-	if _jauge_pleine:
+	# L'ultime prêt, ou une suite à lancer : la case respire doucement.
+	_faire_respirer(PouvoirsHeros.CASE_ULTIME, _jauge_pleine, maintenant)
+	_faire_respirer(PouvoirsHeros.CASE_POUVOIR, _suite_prete, maintenant)
+
+
+func _faire_respirer(emplacement: int, est_prete: bool, maintenant: float) -> void:
+	var bord: StyleBoxFlat = _cases[emplacement]["style"]
+	if est_prete:
 		var souffle: float = 0.5 + 0.5 * sin(maintenant * VITESSE_RESPIRATION * PI)
 		bord.border_color = _couleur.lerp(Color.WHITE, souffle * 0.6)
 	else:
@@ -73,13 +85,15 @@ func _process(_delta: float) -> void:
 
 func _on_pouvoir_change(fruit: String) -> void:
 	var fiche: Dictionary = PouvoirsHeros.FRUITS[fruit]
+	_fruit = fruit
+	_suite_prete = false
 	_couleur = fiche["couleur"]
 	_titre.text = "%s  ·  %s" % [fiche["nom"], fiche["passif"]]
 	for numero: int in _cases.size():
 		var case: Dictionary = _cases[numero]
 		(case["style"] as StyleBoxFlat).border_color = _couleur.darkened(0.25)
 		(case["pastille"] as StyleBoxFlat).bg_color = _couleur
-		_mettre_l_icone(case, "%s%s_%s.png" % [DOSSIER_DES_ICONES, fruit, CASES[numero]["nom"]])
+		_mettre_l_icone(case, _icone_normale(numero))
 		(case["nom"] as Label).text = fiche[CASES[numero]["nom"]]
 		case["fin_recharge"] = 0.0
 	visible = true
@@ -90,6 +104,18 @@ func _on_pouvoir_change(fruit: String) -> void:
 		panneau.scale = Vector2.ONE * 1.35
 		create_tween().tween_property(panneau, "scale", Vector2.ONE, 0.35) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _icone_normale(numero: int) -> String:
+	return "%s%s_%s.png" % [DOSSIER_DES_ICONES, _fruit, CASES[numero]["nom"]]
+
+
+func _on_suite_du_pouvoir(nom: String, icone: String) -> void:
+	_suite_prete = nom != ""
+	var numero: int = PouvoirsHeros.CASE_POUVOIR
+	var case: Dictionary = _cases[numero]
+	_mettre_l_icone(case, icone if _suite_prete else _icone_normale(numero))
+	(case["nom"] as Label).text = nom if _suite_prete else PouvoirsHeros.FRUITS[_fruit]["pouvoir"]
 
 
 func _mettre_l_icone(case: Dictionary, chemin: String) -> void:

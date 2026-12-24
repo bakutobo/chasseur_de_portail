@@ -96,6 +96,11 @@ signal jauge_ultime_changee(valeur: float, maximum: float)
 @warning_ignore("unused_signal")
 signal ancre_posee(est_posee: bool)
 
+## Le pouvoir (touche R) a une suite prête : `nom` et le chemin de son image.
+## Un nom vide : il n'y en a plus, la case redevient normale.
+@warning_ignore("unused_signal")
+signal suite_du_pouvoir(nom: String, icone: String)
+
 ## Un boss entre en scène : la barre du boss s'affiche.
 @warning_ignore("unused_signal")
 signal boss_apparu(nom: String, titre: String, points_max: int)
