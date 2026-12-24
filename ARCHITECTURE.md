@@ -776,3 +776,23 @@ galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
   qui tombe, la scène d'entrée, puis à sa mort le portail et le coffre.
   `lancer(heros, true)` le lance sans la scène.
   `scenes/outils/controle_contremaitre/` vérifie tout, de l'entrée au coffre.
+
+## 22. Vertombre, la ville de la forêt (maquette grise)
+
+La zone `scenes/zones/vertombre/` est pour l'instant une **maquette en blocs
+gris** : on y règle les tailles et les chemins avant le vrai décor. On n'y entend
+pas encore de musique, et on n'y arrive pas depuis la porte des villes (il reste
+`Sauvegarde.VILLES` et `ChoixDeVille.FICHES` à compléter).
+
+- **Les lieux** : la porte au sud, la rue entre les racines, le Grand Chêne au
+  centre, des plateformes à 9 m reliées par des ponts, le ravin, puis la clairière
+  et la Roncière (le donjon) au nord. Tout est posé par `vertombre.gd`.
+- **Les deux visages** : étouffée, les ronces ferment la rue, le pont de racines
+  et le vieux quartier, il faut passer par les hauteurs. Délivrée (le donjon
+  `Ronciere` est dans `Partie.donjons_liberes`), on va tout droit.
+- **Tomber dans le ravin** ne tue pas : on est remis au bord.
+- **Les blocs** : `scripts/blocs_gris.gd` sait maintenant faire des prismes, des
+  tubes (troncs, racines, ronces), des boules, des anneaux et des passerelles.
+- **Les outils** : `scenes/outils/essai_vertombre` (y jouer directement, option
+  `-- --delivree`), `controle_vertombre` (le vrai héros fait les trajets, pousse
+  les ronces et les garde-corps, tombe dans le ravin) et `film_vertombre`.

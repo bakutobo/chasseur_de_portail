@@ -29,6 +29,9 @@ const EPAISSEUR_MUR: float = 1.0
 const HAUTEUR_GARDE_CORPS: float = 1.2
 const EPAISSEUR_GARDE_CORPS: float = 0.3
 const HAUTEUR_D_UNE_MARCHE: float = 0.2
+## Les formes rondes : le nombre de côtés d'un tube, et sa longueur entre deux coupes.
+const COTES_D_UN_TUBE: int = 9
+const PAS_D_UN_TUBE: float = 1.6
 
 # Un seul maillage par taille de bloc, et une seule matière par couleur, gardés
 # pour toute la partie : revenir dans une zone n'en refabrique pas.
@@ -182,6 +185,123 @@ func couloir(nom: String, depart: Vector3, arrivee: Vector3, largeur: float, hau
 				Basis(cote, Vector3.UP, cote.cross(Vector3.UP)), couleur)
 
 
+## Une dalle (ou un pilier) à plat, dont on donne le contour vu de dessus :
+## des points (x, z). Le contour doit être bombé, sans creux.
+func prisme(nom: String, contour: PackedVector2Array, bas: float, haut: float, couleur: Color = GRIS_SOL) -> void:
+	var outil := SurfaceTool.new()
+	outil.begin(Mesh.PRIMITIVE_TRIANGLES)
+	outil.set_smooth_group(-1)
+	var dessus: PackedVector3Array = []
+	var dessous: PackedVector3Array = []
+	for point: Vector2 in contour:
+		dessus.append(Vector3(point.x, haut, point.y))
+		dessous.append(Vector3(point.x, bas, point.y))
+	var milieu := Vector3.ZERO
+	for point: Vector3 in dessus:
+		milieu += point / dessus.size()
+	for i: int in contour.size():
+		var j: int = (i + 1) % contour.size()
+		_face(outil, [milieu, dessus[i], dessus[j]], milieu + Vector3.DOWN)
+		_face(outil, [dessous[i], dessous[j], dessus[j], dessus[i]], milieu + Vector3.DOWN * (haut - bas) * 0.5)
+	for i: int in range(1, contour.size() - 1):
+		_face(outil, [dessous[0], dessous[i], dessous[i + 1]], milieu)
+	outil.generate_normals()
+	var forme := ConvexPolygonShape3D.new()
+	forme.points = dessus + dessous
+	_poser(nom, outil.commit(), forme, Transform3D.IDENTITY, couleur, 0.0)
+
+
+## Un tube courbe qui change d'épaisseur : un tronc, une racine, une branche,
+## une ronce. Il passe par tous les `points`, avec un rayon pour chacun.
+func tube(nom: String, points: Array, rayons: Array, couleur: Color = GRIS_BOIS, est_solide: bool = true) -> void:
+	var coupes: Array[PackedVector3Array] = []
+	var cote := Vector3.ZERO
+	for i: int in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var avant: Vector3 = points[i - 1] if i > 0 else a * 2.0 - b
+		var apres: Vector3 = points[i + 2] if i + 2 < points.size() else b * 2.0 - a
+		var nombre: int = maxi(1, ceili(a.distance_to(b) / maxf(PAS_D_UN_TUBE, float(rayons[i]) * 0.6)))
+		for k: int in nombre + (1 if i == points.size() - 2 else 0):
+			var t: float = float(k) / nombre
+			var ici: Vector3 = a.cubic_interpolate(b, avant, apres, t)
+			var sens: Vector3 = (a.cubic_interpolate(b, avant, apres, t + 0.02) - a.cubic_interpolate(b, avant, apres, t - 0.02)).normalized()
+			if cote == Vector3.ZERO:
+				cote = sens.cross(Vector3.RIGHT if absf(sens.x) < 0.8 else Vector3.UP)
+			cote = (cote - sens * cote.dot(sens)).normalized()
+			var coupe: PackedVector3Array = []
+			for c: int in COTES_D_UN_TUBE:
+				coupe.append(ici + cote.rotated(sens, TAU * c / COTES_D_UN_TUBE) * lerpf(rayons[i], rayons[i + 1], t))
+			coupes.append(coupe)
+	var outil := SurfaceTool.new()
+	outil.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var formes: Array[Shape3D] = []
+	for i: int in coupes.size() - 1:
+		for c: int in COTES_D_UN_TUBE:
+			var d: int = (c + 1) % COTES_D_UN_TUBE
+			for point: Vector3 in [coupes[i][c], coupes[i + 1][c], coupes[i + 1][d], coupes[i][c], coupes[i + 1][d], coupes[i][d]]:
+				outil.add_vertex(point)
+		if est_solide:
+			var forme := ConvexPolygonShape3D.new()
+			forme.points = coupes[i] + coupes[i + 1]
+			formes.append(forme)
+	outil.index()
+	outil.generate_normals()
+	_poser_plusieurs_formes(nom, outil.commit(), formes, couleur)
+
+
+## Une masse ronde (un feuillage), sans rien de solide.
+func boule(nom: String, centre: Vector3, taille: Vector3, couleur: Color) -> void:
+	if not _maillages.has("boule"):
+		var ronde := SphereMesh.new()
+		ronde.radius = 0.5
+		ronde.height = 1.0
+		ronde.radial_segments = 14
+		ronde.rings = 7
+		_maillages["boule"] = ronde
+	_poser(nom, _maillages["boule"], null, Transform3D(Basis.from_scale(taille), centre), couleur, 0.0)
+
+
+## Une plateforme en anneau autour d'un tronc, avec son garde-corps au bord.
+## `ouvertures` : [un point du bord, la largeur du passage] pour chaque accès.
+func anneau(nom: String, centre: Vector3, dedans: float, dehors: float, ouvertures: Array = [],
+		couleur: Color = GRIS_BOIS) -> void:
+	const PARTS: int = 32
+	const BOUTS: int = 4
+	for i: int in PARTS:
+		var a := Vector2.from_angle(TAU * i / PARTS)
+		var b := Vector2.from_angle(TAU * (i + 1) / PARTS)
+		var c := Vector2(centre.x, centre.z)
+		prisme(nom, PackedVector2Array([c + a * dedans, c + a * dehors, c + b * dehors, c + b * dedans]),
+				centre.y - EPAISSEUR_RAMPE, centre.y, couleur)
+		var debut := Vector3(a.x, 0, a.y) * (dehors - 0.2) + centre
+		var fin := Vector3(b.x, 0, b.y) * (dehors - 0.2) + centre
+		for k: int in BOUTS:
+			var p: Vector3 = debut.lerp(fin, float(k) / BOUTS)
+			var q: Vector3 = debut.lerp(fin, float(k + 1) / BOUTS)
+			if not ouvertures.any(func(o: Array) -> bool:
+					return Vector2(o[0].x - (p.x + q.x) / 2.0, o[0].z - (p.z + q.z) / 2.0).length() < float(o[1]) / 2.0 + 0.2):
+				garde_corps(nom + "_GardeCorps", p, q, GRIS_CLAIR)
+
+
+## Un pont de bois suspendu : il pend un peu au milieu (`creux`, en mètres).
+## Ses deux bouts sont à plat, pour qu'on n'y bute pas en arrivant.
+func passerelle(nom: String, depart: Vector3, arrivee: Vector3, largeur: float, creux: float) -> void:
+	const PARTS: int = 10
+	const BOUT_A_PLAT: float = 0.9
+	var a_plat: Vector3 = ((arrivee - depart) * Vector3(1, 0, 1)).normalized() * BOUT_A_PLAT
+	var cote: Vector3 = _le_long(depart, arrivee).x * (largeur / 2.0 - 0.1)
+	var points: PackedVector3Array = [depart]
+	for i: int in PARTS + 1:
+		var t: float = float(i) / PARTS
+		points.append((depart + a_plat).lerp(arrivee - a_plat, t) + Vector3.DOWN * creux * 4.0 * t * (1.0 - t))
+	points.append(arrivee)
+	for i: int in points.size() - 1:
+		rampe(nom, points[i], points[i + 1], largeur, GRIS_BOIS)
+		for sens: float in [-1.0, 1.0]:
+			garde_corps(nom + "_GardeCorps", points[i] + cote * sens, points[i + 1] + cote * sens, GRIS_CLAIR)
+
+
 ## Une lampe sans décor.
 func lampe(point: Vector3, couleur: Color, force: float, portee: float, ombres: bool = false) -> void:
 	var lumiere := OmniLight3D.new()
@@ -274,3 +394,28 @@ func _poser(nom: String, maillage: Mesh, forme: Shape3D, place: Transform3D, cou
 	support.name = "%s_%03d" % [nom, _numero]
 	support.transform = place
 	_parent.add_child(support)
+
+
+# Une pièce dont le corps solide a plusieurs morceaux (une forme solide doit
+# être bombée : un tube courbe se découpe donc en tronçons).
+func _poser_plusieurs_formes(nom: String, maillage: Mesh, formes: Array[Shape3D], couleur: Color) -> void:
+	if formes.is_empty():
+		_poser(nom, maillage, null, Transform3D.IDENTITY, couleur, 0.0)
+		return
+	_poser(nom, maillage, formes[0], Transform3D.IDENTITY, couleur, 0.0)
+	var corps: Node = _parent.get_child(_parent.get_child_count() - 1)
+	for forme: Shape3D in formes.slice(1):
+		var collision := CollisionShape3D.new()
+		collision.shape = forme
+		corps.add_child(collision)
+
+
+# Une face plate à trois ou quatre coins, tournée du côté opposé à `dedans`.
+func _face(outil: SurfaceTool, coins: Array, dedans: Vector3) -> void:
+	var vers_dehors: Vector3 = (coins[1] - coins[0]).cross(coins[2] - coins[0])
+	# Godot montre la face dont les coins tournent dans le sens des aiguilles.
+	if vers_dehors.dot(coins[0] - dedans) > 0.0:
+		coins.reverse()
+	for i: int in range(1, coins.size() - 1):
+		for point: Vector3 in [coins[0], coins[i], coins[i + 1]]:
+			outil.add_vertex(point)
