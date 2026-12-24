@@ -714,6 +714,13 @@ La zone `scenes/zones/mine/` : cinq lieux l'un sous l'autre (entrée, puits,
 galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
 `BossSol` est au milieu du sol, rien ne s'y bat encore.
 
+- **La fonderie** est une salle qui change pendant le combat. Ses quatre piliers
+  (`PilierFonderie`, `mine.piliers()`) arrêtent la chaîne du boss et cassent si sa
+  masse les touche : `est_touche_par(point)`, puis `casser(depuis)`, qui annonce
+  `casse`. Les morceaux viennent de `pilier_casse.glb`, fait aussi par `mine.py`.
+  Les deux coulées (`CouleeMetal`, `mine.coulees()`) débordent des murs avec
+  `couler()` et se figent avec `refroidir()`. Le milieu de la salle reste sûr.
+
 - **Le décor** vient de `assets/modeles/scripts_blender/mine.py`
   (`assets/modeles/decor/mine/mine.glb`). `matieres_mine.gd` l'habille avec les
   textures CC0 déjà dans le projet, `ambiance_mine.gd` n'allume que le lieu où
@@ -738,3 +745,13 @@ galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
   piloté fait les quatre combats), `controle_ennemis_mine` (les règles des deux
   créatures) et `mesure_mine` (images par seconde, comparées au château).
   `scenes/outils/images_mine/` prend les images du décor et des créatures.
+  `scenes/outils/controle_fonderie/` vérifie les piliers et les coulées.
+- **Le Contremaître** (`scenes/ennemis/contremaitre/`), son boss, est un `Boss`. Il
+  reçoit les piliers et les coulées de sa salle par `prendre_la_salle`. À chaque
+  image d'un coup, il regarde si la tête de sa masse rencontre un pilier : si oui
+  le pilier casse, il perd un peu de vie et reste sonné. De loin il lance sa
+  chaîne (`ChaineLancee` la dessine), qu'un pilier arrête.
+- **Son combat** est dans `EntreeDuContremaitre` (posé par `Mine`) : la barrière
+  qui tombe, la scène d'entrée, puis à sa mort le portail et le coffre.
+  `lancer(heros, true)` le lance sans la scène.
+  `scenes/outils/controle_contremaitre/` vérifie tout, de l'entrée au coffre.

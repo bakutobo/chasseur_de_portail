@@ -100,6 +100,7 @@ func _controler() -> void:
 		salle.queue_free()
 	for dormeur: Node in get_tree().get_nodes_in_group(&"ennemis"):
 		dormeur.queue_free()
+	(Partie.zone_actuelle as Mine).entree_du_boss().queue_free()
 	await _marcher_jusqu_a("Mine : entrée → fonderie", Mine.FONDERIE)
 
 	# 3. Les chutes.

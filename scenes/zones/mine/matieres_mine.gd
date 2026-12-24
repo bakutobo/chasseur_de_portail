@@ -28,6 +28,9 @@ const FICHES: Dictionary = {
 	"PierreMur": {"photo": CHATEAU + "pierre_mur", "taille": 2.6, "teinte": Vector3(0.62, 0.6, 0.6), "gris": 0.5, "relief": 1.4},
 	"PierreTaille": {"photo": VILLE + "pierre", "taille": 1.7, "teinte": Vector3(0.52, 0.52, 0.54), "gris": 0.6},
 	"Roche": {"photo": CHATEAU + "pierre_brute", "taille": 4.2, "teinte": Vector3(2.5, 2.42, 2.4), "gris": 0.45, "relief": 1.7},
+	# L'intérieur d'un mur de pierre, quand il casse.
+	"CoeurDePierre": {"photo": CHATEAU + "pierre_brute", "taille": 1.8, "teinte": Vector3(7.0, 6.8, 6.6), "gris": 0.7,
+			"relief": 1.8},
 	"Planche": {"photo": VILLE + "bois", "taille": 1.3, "teinte": Vector3(1.0, 0.86, 0.72), "gris": 0.2, "suit_les_uv": true,
 			"relief": 1.3, "ecart_des_pieces": 0.4},
 	"Bois": {"photo": VILLE + "bois", "taille": 1.3, "teinte": Vector3(0.85, 0.74, 0.64), "gris": 0.2, "suit_les_uv": true,
@@ -57,13 +60,31 @@ static func matiere(nom: String) -> Material:
 ## Remplace les matières de tous les modèles sous `noeud`.
 static func habiller(noeud: Node) -> void:
 	for maillage: MeshInstance3D in noeud.find_children("*", "MeshInstance3D", true, false):
-		if maillage.mesh == null:
+		if maillage.mesh != null:
+			habiller_un(maillage)
+
+
+## Pareil, pour un seul maillage. `est_mobile` : il va bouger (une pierre qui
+## tombe), alors sa photo est collée à lui et pas au monde, sinon elle glisserait.
+static func habiller_un(maillage: MeshInstance3D, est_mobile: bool = false) -> void:
+	for surface: int in maillage.mesh.get_surface_count():
+		var actuelle: Material = maillage.mesh.surface_get_material(surface)
+		if actuelle == null:
 			continue
-		for surface: int in maillage.mesh.get_surface_count():
-			var actuelle: Material = maillage.mesh.surface_get_material(surface)
-			var nouvelle: Material = matiere(actuelle.resource_name) if actuelle != null else null
-			if nouvelle != null:
-				maillage.set_surface_override_material(surface, nouvelle)
+		var nouvelle: Material = matiere(actuelle.resource_name)
+		if est_mobile and nouvelle is ShaderMaterial:
+			nouvelle = _matiere_mobile(actuelle.resource_name)
+		if nouvelle != null:
+			maillage.set_surface_override_material(surface, nouvelle)
+
+
+static func _matiere_mobile(nom: String) -> Material:
+	var cle: String = nom + "_mobile"
+	if not _cache.has(cle):
+		var copie: ShaderMaterial = matiere(nom).duplicate() as ShaderMaterial
+		copie.set_shader_parameter("suit_les_uv", true)
+		_cache[cle] = copie
+	return _cache[cle]
 
 
 static func _fabriquer(nom: String) -> Material:

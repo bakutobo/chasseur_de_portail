@@ -16,6 +16,8 @@
 #     Veine_Cristal_03, Fonderie_Brasero_02...
 # et Collisions-colonly : les volumes solides, invisibles. Ce sont EXACTEMENT
 # ceux de la maquette grise (`BlocsGris`), plus les objets posés.
+# et Pilier1_Fonderie à Pilier4_Fonderie, que le boss peut casser. Il en sort
+# aussi pilier_casse.glb, le même pilier en morceaux.
 # Rangé par lieu, le décor peut être montré lieu par lieu (voir
 # `ambiance_mine.gd`) : depuis l'entrée, on ne dessine pas la fonderie.
 #
@@ -33,6 +35,7 @@ import random
 import types
 
 import bpy
+import bmesh
 from mathutils import Matrix, Vector, noise
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -51,6 +54,7 @@ tas, pioche, pelle, rails, wagonnet = B.tas, B.pioche, B.pelle, B.rails, B.wagon
 # --- Le plan : les mesures de la maquette (voir mine.gd) -----------------------
 PUITS, VIDE, Z_PUITS, FOND_DU_PUITS = 16.0, 11.5, -46.0, -34.0
 FONDERIE = Vector((24, -27, -182))
+PILIERS = ((-1, -1), (-1, 1), (1, -1), (1, 1))     # x, z : le coin de chaque pilier.
 EPAISSEUR_RAMPE, EPAISSEUR_MUR = 0.5, 1.0
 
 LIEU = "Entree"
@@ -1165,25 +1169,16 @@ def la_fonderie():
                     boite(((x0 + x1) / 2, 1.5, -d - 0.12), (x1 - x0, 3.3, 0.35), "Brique", petite=False, teinte=0.5)
                     boite(((x0 + x1) / 2, 3.25, -d - 0.02), (x1 - x0, 0.3, 0.6), "PierreTaille", biseau=0.05, petite=False)
                     boite(((x0 + x1) / 2, 0.14, -d - 0.02), (x1 - x0, 0.3, 0.46), "PierreTaille", biseau=0.04, petite=False)
-        # Les quatre piliers : maçonnés, cerclés de fer.
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                with cadre(sx * 8, 0, sz * 8):
-                    solide((-1.1, 0, -1.1), (1.1, 13, 1.1))
-                    boite((0, 6.5, 0), (2.0, 13.4, 2.0), "PierreMur", biseau=0.12, petite=False, teinte=0.5)
-                    boite((0, 0.35, 0), (2.5, 0.75, 2.5), "PierreTaille", biseau=0.08, petite=False)
-                    boite((0, 0.9, 0), (2.24, 0.4, 2.24), "PierreTaille", biseau=0.08, petite=False)
-                    for h in (2.6, 5.4, 8.6):
-                        boite((0, h, 0), (2.12, 0.26, 2.12), "Rouille", biseau=0.03, petite=False)
-                        for t in (-1, 1):
-                            for k in (-1, 1):
-                                boite((t * 0.7, h, k * 1.08), (0.13, 0.13, 0.1), "Fer")
-                                boite((k * 1.08, h, t * 0.7), (0.1, 0.13, 0.13), "Fer")
-                    boite((0, 11.4, 0), (2.5, 0.5, 2.5), "PierreTaille", biseau=0.08, petite=False)
-                    with cadre(0, 0, 0, ry=0 if sz < 0 else 180):
-                        lampe_murale(0, 3.4, 1.02, 0)
-                    # Une chaîne d'attache, au pied : on y pendait les gueuses.
-                    chaine((-sx * 1.16, 2.5, 0), (-sx * 1.18, 1.0, 0.1), 0.045)
+        # Les quatre piliers : maçonnés, cerclés de fer. Le boss peut les casser :
+        # chacun est un objet à part (Pilier1_Fonderie...), et c'est Godot qui le
+        # rend solide (voir `pilier_fonderie.gd`).
+        for i, (sx, sz) in enumerate(PILIERS):
+            with cadre(sx * 8, 0, sz * 8), rangement("Pilier%d_Fonderie" % (i + 1)):
+                un_pilier()
+                with cadre(0, 0, 0, ry=0 if sz < 0 else 180):
+                    lampe_murale(0, 3.4, 1.02, 0)
+                # Une chaîne d'attache, au pied : on y pendait les gueuses.
+                chaine((-sx * 1.16, 2.5, 0), (-sx * 1.18, 1.0, 0.1), 0.045)
         # Les poutres du plafond et le pont roulant, avec sa cuve pendue.
         for z in (-8, 8):
             boite((0, 11.9, z), (30, 0.8, 0.8), "BoisSombre", biseau=0.05, petite=False)
@@ -1236,6 +1231,89 @@ def la_fonderie():
         with cadre(0, 0, d - 0.1):
             etai(0, 0, 6.4, 5.3, 0.5, fer=True)
         gravats((-14.5, -14), (14.5, 14.5), 0.0, 120)
+
+
+def un_pilier():
+    boite((0, 6.5, 0), (2.0, 13.4, 2.0), "PierreMur", biseau=0.12, petite=False, teinte=0.5)
+    le_pied_du_pilier()
+    for h in (2.6, 5.4, 8.6):
+        un_cerclage(h)
+    boite((0, 11.4, 0), (2.5, 0.5, 2.5), "PierreTaille", biseau=0.08, petite=False)
+
+
+def le_pied_du_pilier():
+    boite((0, 0.35, 0), (2.5, 0.75, 2.5), "PierreTaille", biseau=0.08, petite=False)
+    boite((0, 0.9, 0), (2.24, 0.4, 2.24), "PierreTaille", biseau=0.08, petite=False)
+
+
+def un_cerclage(h):
+    boite((0, h, 0), (2.12, 0.26, 2.12), "Rouille", biseau=0.03, petite=False)
+    for t in (-1, 1):
+        for k in (-1, 1):
+            boite((t * 0.7, h, k * 1.08), (0.13, 0.13, 0.1), "Fer")
+            boite((k * 1.08, h, t * 0.7), (0.1, 0.13, 0.13), "Fer")
+
+
+# --- Le pilier cassé --------------------------------------------------------------
+
+BAS_DE_LA_CASSE, HAUT_DE_LA_CASSE = 1.5, 9.3     # Entre les deux, tout tombe.
+
+
+def eclater(mini, maxi, germes):
+    """Découpe une boîte en éclats : à chaque germe, ce qui est plus près de lui
+    que des autres (cellules de Voronoï). Rend une liste de (points, faces)."""
+    eclats = []
+    for g in germes:
+        b = bmesh.new()
+        bmesh.ops.create_cube(b, size=1.0)
+        for v in b.verts:
+            v.co = Vector([(mini[k] + maxi[k]) / 2 + v.co[k] * (maxi[k] - mini[k]) for k in range(3)])
+        for autre in germes:
+            if autre is g or not b.verts:
+                continue
+            bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=(g + autre) / 2,
+                                   plane_no=autre - g, clear_outer=True)
+            bord = [a for a in b.edges if a.is_boundary]
+            if bord:
+                bmesh.ops.contextual_create(b, geom=bord)
+        if len(b.verts) > 3:
+            b.verts.index_update()
+            eclats.append(([v.co.copy() for v in b.verts], [[v.index for v in f.verts] for f in b.faces]))
+        b.free()
+    return eclats
+
+
+def le_pilier_casse():
+    """Un fichier à part, `pilier_casse.glb`, avec l'origine au pied du pilier :
+    la Souche et le Moignon restent en place, les Bloc_xx et les Cercle_x tombent."""
+    random.seed(77)
+    germes = [Vector((random.uniform(-0.95, 0.95), 0.55 + i * 0.43 + random.uniform(-0.35, 0.35), random.uniform(-0.95, 0.95)))
+              for i in range(24)]
+    bas, haut = (-1.0, -0.2, -1.0), (1.0, 11.0, 1.0)
+    blocs = 0
+    for points, faces in eclater(bas, haut, germes):
+        y = sum(p.y for p in points) / len(points)
+        nom = "Souche" if y < BAS_DE_LA_CASSE else "Moignon" if y > HAUT_DE_LA_CASSE else "Bloc_%02d" % blocs
+        blocs += nom.startswith("Bloc")
+        centre = sum(points, Vector()) / len(points)
+        for face in faces:
+            # Le parement garde ses pierres ; l'intérieur est brut.
+            coins = [points[i] for i in face]
+            dehors = any(all(abs(p[k] - m[k]) < 1e-3 for p in coins) for k in (0, 2) for m in (bas, haut))
+            n = (coins[1] - coins[0]).cross(coins[2] - coins[0])
+            if n.dot(sum(coins, Vector()) / len(coins) - centre) < 0:
+                coins.reverse()
+            with rangement(nom):
+                piece(coins, [tuple(range(len(coins)))], "PierreMur" if dehors else "CoeurDePierre", fermee=False, teinte=0.5)
+    with rangement("Souche"):
+        le_pied_du_pilier()
+    with rangement("Moignon"):
+        boite((0, 12.0, 0), (2.0, 2.4, 2.0), "PierreMur", biseau=0.12, petite=False, teinte=0.5)
+        boite((0, 11.4, 0), (2.5, 0.5, 2.5), "PierreTaille", biseau=0.08, petite=False)
+    for i, h in enumerate((2.6, 5.4, 8.6)):
+        with rangement("Cercle_%d" % i):
+            un_cerclage(h)
+    print("[mine] pilier cassé : %d blocs" % blocs)
 
 
 def cuve(x, y, z, pleine, posee=False):
@@ -1349,6 +1427,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.view.use_translate_new_dataname = False
 random.seed(1871)
 B.MATIERES["Dalle"] = (0.13, 0.13, 0.14)
+B.MATIERES["CoeurDePierre"] = (0.2, 0.2, 0.2)
 B.MAT = {}
 for nom_, couleur_ in B.MATIERES.items():
     B.MAT[nom_] = bpy.data.materials.new(nom_)
@@ -1362,17 +1441,33 @@ la_galerie()
 la_veine()
 la_fonderie()
 
-total = 0
-for nom_ in sorted(B.MORCEAUX):
-    _, triangles = B.assembler(nom_, B.MORCEAUX[nom_])
-    total += triangles if nom_ != "Collisions-colonly" else 0
-    print("[mine] %-22s %7d triangles, %5d pièces" % (nom_, triangles, len(B.MORCEAUX[nom_])))
-VERS_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-for nom_, m_ in B.REPERES:
-    vide_ = bpy.data.objects.new(nom_, None)
-    bpy.context.scene.collection.objects.link(vide_)
-    vide_.matrix_world = VERS_BLENDER @ m_ @ VERS_BLENDER.inverted()
-print("[mine] TOTAL %d triangles, %d repères" % (total, len(B.REPERES)))
-os.makedirs(DOSSIER_SORTIE, exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(DOSSIER_SORTIE, "mine.glb"), export_format='GLB', export_animations=False,
-                          export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+
+
+def exporter(fichier):
+    """Assemble toutes les pièces et les repères en attente dans `fichier`."""
+    total, objets = 0, []
+    for nom in sorted(B.MORCEAUX):
+        objet, triangles = B.assembler(nom, B.MORCEAUX[nom])
+        objets.append(objet)
+        total += triangles if nom != "Collisions-colonly" else 0
+        print("[mine] %-22s %7d triangles, %5d pièces" % (nom, triangles, len(B.MORCEAUX[nom])))
+    vers_blender = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    for nom, m in B.REPERES:
+        vide = bpy.data.objects.new(nom, None)
+        bpy.context.scene.collection.objects.link(vide)
+        vide.matrix_world = vers_blender @ m @ vers_blender.inverted()
+        objets.append(vide)
+    print("[mine] %s : %d triangles, %d repères" % (fichier, total, len(B.REPERES)))
+    os.makedirs(DOSSIER_SORTIE, exist_ok=True)
+    bpy.context.view_layer.update()
+    bpy.ops.export_scene.gltf(filepath=os.path.join(DOSSIER_SORTIE, fichier), export_format='GLB', export_animations=False,
+                              export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    for objet in objets:
+        bpy.data.objects.remove(objet)
+    B.MORCEAUX.clear()
+    B.REPERES.clear()
+
+
+exporter("mine.glb")
+le_pilier_casse()
+exporter("pilier_casse.glb")

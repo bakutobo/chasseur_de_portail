@@ -91,6 +91,18 @@ static func lieu_de(p: Vector3) -> Lieu:
 	return Lieu.VEINE if p.z > -166.8 else Lieu.FONDERIE
 
 
+## La lumière la plus proche de `p`, à moins de deux mètres (la lampe d'un pilier).
+func lampe_pres_de(p: Vector3) -> Light3D:
+	var trouvee: Light3D = null
+	var distance: float = 2.0
+	for lampe: Node in find_children("*", "OmniLight3D", true, false):
+		var ecart: float = (lampe as Node3D).global_position.distance_to(p)
+		if ecart < distance:
+			distance = ecart
+			trouvee = lampe as Light3D
+	return trouvee
+
+
 ## Montre le lieu de `p` et ce qu'on peut en voir ; cache le reste.
 func montrer_autour(p: Vector3) -> void:
 	var lieu: Lieu = lieu_de(p)

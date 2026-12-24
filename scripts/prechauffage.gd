@@ -29,9 +29,13 @@ static func ecouter() -> void:
 
 
 static func prechauffer(zone: Node) -> void:
-	await zone.get_tree().process_frame
+	var arbre: SceneTree = zone.get_tree()
+	await arbre.process_frame
+	# On a pu repartir ailleurs entre-temps.
+	if not is_instance_valid(zone) or not zone.is_inside_tree():
+		return
 	var camera: Camera3D = zone.get_viewport().get_camera_3d()
-	if camera == null or not is_instance_valid(zone):
+	if camera == null:
 		return
 	var devant: Vector3 = camera.global_position - camera.global_basis.z * 3.0
 	var essais: Array[Node3D] = []
@@ -48,7 +52,7 @@ static func prechauffer(zone: Node) -> void:
 	# L'onde au sol (créatures du château, boss) : un tout petit anneau.
 	OndeAuSol.lancer(zone, devant, Color(1, 1, 1, 0.02), 0.05, 0.1)
 	for _image: int in IMAGES_A_MONTRER:
-		await zone.get_tree().process_frame
+		await arbre.process_frame
 	for effet: Node3D in essais:
 		if is_instance_valid(effet):
 			effet.queue_free()

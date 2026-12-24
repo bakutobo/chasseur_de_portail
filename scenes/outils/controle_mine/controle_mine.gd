@@ -56,6 +56,7 @@ func _ready() -> void:
 
 	for salle: SalleMine in _mine.salles():
 		await _faire_la_salle(salle)
+	_mine.entree_du_boss().queue_free()   # son combat a son contrôle : `controle_contremaitre`
 	await _marcher_jusqu_a(Mine.FONDERIE, 60.0)
 	_verifier(_heros.global_position.distance_to(Mine.FONDERIE) < 2.0, "il arrive au milieu de la fonderie")
 	_verifier(_surprises.is_empty(), "personne n'est sorti d'une galerie contre lui (3 m), ni dans son dos au bord du vide" if _surprises.is_empty()

@@ -114,8 +114,6 @@ const SECOUSSE_COUP: float = 0.3
 ## Quand sa lame blesse le héros, les deux se figent un instant (voir
 ## `GelDeCoup`) : on sent le poids du coup.
 const ARRET_IMAGE_COUP: float = 0.09
-## Il commence à se relever un peu avant la fin de sa mise à genoux.
-const DUREE_POUR_SE_RELEVER: float = 0.6
 const ANNEAU_DEBUT: float = 0.0
 # Un boss est grand : quand la caméra se retrouve collée à lui (il vient de se
 # téléporter dans le dos du héros), il devient presque transparent pour qu'on
@@ -124,9 +122,7 @@ const MARGE_CAMERA: float = 1.6
 const TRANSPARENCE_PRES_CAMERA: float = 0.8
 const VITESSE_TRANSPARENCE: float = 6.0
 
-## Sa course : loin du héros, il court (sa vitesse × ce facteur) ; plus près,
-## il trotte à sa vitesse normale. Il reste plus lent que le héros (7 m/s).
-const FACTEUR_DE_COURSE: float = 1.45
+## Sa course commence à cette distance du héros (voir `facteur_de_course`).
 const DISTANCE_DE_COURSE: float = 9.0
 
 @export_group("Boss")
@@ -139,6 +135,18 @@ const DISTANCE_DE_COURSE: float = 9.0
 @export var niveau_conseille: int = 3
 ## Il s'arrête de marcher quand le héros est à cette distance.
 @export var distance_d_arret: float = 3.0
+## Loin du héros, il court (sa vitesse × ce facteur) ; plus près, il trotte à sa
+## vitesse normale. Il reste plus lent que le héros (7 m/s). 1 = il ne court pas.
+@export var facteur_de_course: float = 1.45
+## Il commence à se relever un peu avant la fin de sa mise à genoux : la durée
+## de son geste `genoux_lever`.
+@export var duree_pour_se_relever: float = 0.6
+## Une fois à genoux, il y reste au moins ce temps-là (pour un géant dont la chute
+## et le relevé sont lents).
+@export var duree_a_genoux_minimale: float = 0.0
+## Faux : après plusieurs attaques il ne pose pas le genou à terre (un boss qui
+## se découvre déjà après chaque coup).
+@export var s_essouffle: bool = true
 
 var phase: int = 1
 var moment: Moment = Moment.MARCHE
@@ -288,7 +296,7 @@ func _agir(delta: float) -> void:
 			if _temps_moment >= DUREE_RUGISSEMENT:
 				_reprendre_la_marche()
 		Moment.A_GENOUX:
-			if not _se_releve and _temps_moment >= _duree_a_genoux - DUREE_POUR_SE_RELEVER \
+			if not _se_releve and _temps_moment >= _duree_a_genoux - duree_pour_se_relever \
 					and _animation.has_animation(&"genoux_lever"):
 				_se_releve = true
 				_rejouer(&"genoux_lever")
@@ -323,7 +331,7 @@ func _agir_en_marche(delta: float) -> void:
 	# Il avance comme un corps lourd : il prend de l'élan, tourne large en
 	# courant, et freine assez tôt pour s'arrêter devant le héros.
 	_temps_avant_chemin -= delta
-	var allure: float = vitesse * (FACTEUR_DE_COURSE if distance > DISTANCE_DE_COURSE else 1.0)
+	var allure: float = vitesse * (facteur_de_course if distance > DISTANCE_DE_COURSE else 1.0)
 	allure = minf(allure, DeplacementAnime.vitesse_pour_s_arreter_dans(distance - distance_d_arret))
 	var direction: Vector3 = _direction_vers(cible.global_position) if distance > distance_d_arret else vers_heros
 	vitesse_voulue += _deplacement.conduire(self, direction, allure, delta)
@@ -348,7 +356,7 @@ func _lancer_attaque(nom: StringName) -> void:
 		return  # L'attaque a été coupée : la suite est déjà décidée ailleurs.
 	_elan = Vector3.ZERO
 	_attaques_depuis_repos += 1
-	if _attaques_depuis_repos >= ATTAQUES_AVANT_FATIGUE:
+	if s_essouffle and _attaques_depuis_repos >= ATTAQUES_AVANT_FATIGUE:
 		_demande_a_genoux = DUREE_FATIGUE  # Essoufflé : c'est le moment de frapper.
 	else:
 		_reprendre_la_marche()
@@ -391,7 +399,7 @@ func _traiter_les_demandes() -> void:
 		_creer_impact(COULEUR_RAGE, ETINCELLES_MORT)
 		Evenements.boss_vie_changee.emit(points_de_vie, points_de_vie_max, phase)
 	elif _demande_a_genoux > 0.0:
-		_duree_a_genoux = _demande_a_genoux
+		_duree_a_genoux = maxf(_demande_a_genoux, duree_a_genoux_minimale)
 		_demande_a_genoux = 0.0
 		_attaques_depuis_repos = 0
 		_interrompre()

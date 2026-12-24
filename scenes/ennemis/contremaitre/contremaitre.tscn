@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/contremaitre/contremaitre.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/monstres/contremaitre.glb" id="2_modele"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 1.0
+height = 3.3
+
+[node name="Contremaitre" type="CharacterBody3D" groups=["ennemis"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+points_de_vie_max = 520
+facteur_recul = 0.0
+peut_etre_etourdi = false
+peut_etre_projete = false
+degats = 22
+vitesse = 1.4
+portee_attaque = 4.4
+experience = 60
+or_lache = 200
+recul_du_coup = 14.0
+rayon = 1.35
+vitesse_de_l_animation = 5.5
+gestes_propres = Dictionary[String, float]({
+"marche": 0.703
+})
+nom_affiche = "Contremaître"
+titre = "Maître de la mine de Brumefer"
+niveau_conseille = 6
+distance_d_arret = 3.4
+facteur_de_course = 1.0
+duree_pour_se_relever = 2.3
+duree_a_genoux_minimale = 4.4
+s_essouffle = false
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Modele" type="Node3D" parent="."]
+
+[node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
+transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.75, 0, 0, 0)
+
+[node name="Navigation" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.0
+
+[node name="Alerte" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1, 0)
+visible = false
+pixel_size = 0.012
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.19, 0.13, 1)
+text = "!"
+font_size = 96
+outline_size = 24

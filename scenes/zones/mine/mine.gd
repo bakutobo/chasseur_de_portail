@@ -23,8 +23,8 @@ class_name Mine
 ## `SalleMine`).
 ##
 ## Le décor vient de Blender (`assets/modeles/scripts_blender/mine.py`), sa lumière
-## de `AmbianceMine`. La fonderie attend son boss : `BossSol` (le milieu du sol),
-## `BossApparition` et `SeuilDuBoss` sont prêts. L'avant est −Z.
+## de `AmbianceMine`. Le combat de la fonderie est dans `EntreeDuContremaitre`
+## (repères `BossApparition` et `SeuilDuBoss`). L'avant est −Z.
 
 ## Le puits : la moitié de son côté, la moitié du vide, le milieu (en z).
 const PUITS: float = 16.0
@@ -39,6 +39,13 @@ const LARGEUR_BRECHE: float = 4.0
 const FONDERIE: Vector3 = Vector3(24, -27, -182)
 const DEMI_FONDERIE: float = 15.0
 const ECART_DES_PILIERS: float = 8.0
+## Le coin de chaque pilier (Pilier1_Fonderie, Pilier2_Fonderie... dans `mine.py`),
+## et la lampe accrochée dessus, vue du pied du pilier (tournée vers le milieu).
+const COINS_DES_PILIERS: Array[Vector2] = [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]
+const LAMPE_DU_PILIER: Vector3 = Vector3(0, 3.4, 1.4)
+## Les deux bacs d'où le métal déborde sous la moitié de vie du boss, au pied
+## des coulées des murs ouest et est.
+const BACS_DE_FONTE: Array[Vector3] = [Vector3(-13.6, 0, 0), Vector3(13.6, 0, 0)]
 
 const PIOCHEUR: PackedScene = preload("res://scenes/ennemis/piocheur/piocheur.tscn")
 const PORTE_LANTERNE: PackedScene = preload("res://scenes/ennemis/porte_lanterne/porte_lanterne.tscn")
@@ -106,25 +113,61 @@ var _dernier_sol: Vector3 = Vector3.ZERO
 var _derniers_sols: Dictionary = {}
 var _images_au_sol: Dictionary = {}
 var _salles: Array[SalleMine] = []
+var _piliers: Array[PilierFonderie] = []
+var _coulees: Array[CouleeMetal] = []
+var _entree_du_boss: EntreeDuContremaitre = null
 
 @onready var _navigation: NavigationRegion3D = $Navigation
 @onready var _depart_heros: Marker3D = $DepartHeros
+@onready var _ambiance: AmbianceMine = $Ambiance
 @onready var _retours_au_bord: Node3D = $RetoursAuBord
 
 
 func _ready() -> void:
 	_dernier_sol = _depart_heros.global_position
+	_preparer_la_fonderie()   # avant la carte des chemins : elle contourne les piliers
 	_navigation.bake_navigation_mesh(true)
 	for i: int in SALLES.size():
 		var salle := SalleMine.new()
 		salle.configurer(i + 1, SALLES[i], [] as Array[PackedScene])
 		add_child(salle)
 		_salles.append(salle)
+	_entree_du_boss = EntreeDuContremaitre.new()
+	add_child(_entree_du_boss)
 
 
 ## Les salles de combat, dans l'ordre de la descente.
 func salles() -> Array[SalleMine]:
 	return _salles
+
+
+## Le combat de la fonderie, avec son boss.
+func entree_du_boss() -> EntreeDuContremaitre:
+	return _entree_du_boss
+
+
+## Les quatre piliers de la fonderie, entiers ou cassés.
+func piliers() -> Array[PilierFonderie]:
+	return _piliers
+
+
+## Les coulées de métal, à ouvrir (`couler`) et à arrêter (`refroidir`).
+func coulees() -> Array[CouleeMetal]:
+	return _coulees
+
+
+func _preparer_la_fonderie() -> void:
+	for i: int in COINS_DES_PILIERS.size():
+		var coin: Vector2 = COINS_DES_PILIERS[i]
+		var pied: Vector3 = FONDERIE + Vector3(coin.x, 0.0, coin.y) * ECART_DES_PILIERS
+		var entier := $Navigation/Decor.find_child("Pilier%d_Fonderie" % (i + 1), true, false) as MeshInstance3D
+		var lampe: Light3D = _ambiance.lampe_pres_de(pied + LAMPE_DU_PILIER * Vector3(1, 1, -coin.y))
+		_piliers.append(PilierFonderie.poser(_navigation, pied, entier, lampe))
+	for bac: Vector3 in BACS_DE_FONTE:
+		var coulee := CouleeMetal.new()
+		add_child(coulee)
+		coulee.global_position = FONDERIE + bac
+		_coulees.append(coulee)
 
 
 func _physics_process(_delta: float) -> void:
