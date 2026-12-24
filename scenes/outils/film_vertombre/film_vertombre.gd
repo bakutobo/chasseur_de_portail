@@ -26,14 +26,14 @@ const SURVOL: Array[Array] = [
 const VISITE_ETOUFFEE: Array[Array] = [
 	[Vector3(0, 0.1, 47), Vector3(3, 0, 20), 6.0],            # la rue, vers l'arche fermée
 	[Vector3(29, 0.1, 21), Vector3(35, 0, 12), 4.0],          # la scierie
-	[Vector3(4, 9.1, -14), Vector3(-4, 9, -27), 5.0],         # la terrasse de l'auberge
-	[Vector3(30, 8.2, -26), DEVANT_LA_RONCIERE, 5.5],         # le pont du ravin
+	[Vector3(12.2, 9.1, -14.1), Vector3(-4, 9, -27), 5.0],        # la terrasse de l'auberge
+	[Vector3(32.3, 8.2, -31), DEVANT_LA_RONCIERE, 5.5],         # le pont du ravin
 	[Vector3(-8, 2.2, -54), DEVANT_LA_RONCIERE, 5.0],         # la Roncière
 ]
 const VISITE_DELIVREE: Array[Array] = [
 	[Vector3(0, 0.1, 47), Vector3(3, 0, 20), 5.0],            # la même rue, reverdie
 	[Vector3(4, 0.1, 9), DEVANT_LA_RONCIERE, 5.5],            # sous l'arche
-	[Vector3(-14, 0.1, 40), Vector3(-26, 0, 28), 5.0],        # le vieux quartier
+	[Vector3(-7.5, 0.1, 31.4), Vector3(-24, 0, 38), 4.5],       # le vieux quartier
 	[Vector3(-8, 2.2, -54), DEVANT_LA_RONCIERE, 4.0],         # la Roncière, éteinte
 ]
 
@@ -97,6 +97,7 @@ func _visiter() -> void:
 				_avancer(false)
 			await get_tree().physics_frame
 		_avancer(false)
+		print("[film] plan %d : arrive en %s" % [i, _heros.global_position.snappedf(0.1)])
 	print("[film] fin a l'image ", Engine.get_frames_drawn())
 
 
