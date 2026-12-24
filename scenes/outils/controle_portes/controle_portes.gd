@@ -21,7 +21,8 @@ const IMAGES_MAX: int = 60 * 60
 const VOYAGES: Array[Array] = [
 	["VilleAccueil", "Brumefer", Vector3(0, 0, 50)],
 	["Brumefer", "VilleAccueil", Vector3(0, 0, 25)],
-	["VilleAccueil", "Brumefer", Vector3(0, 0, 50)],   # le bourg, vu une deuxième fois
+	["VilleAccueil", "Vertombre", Vector3(0, 0, 50)],   # le bourg, vu une deuxième fois
+	["Vertombre", "Brumefer", Vector3(0, 0, 50)],
 ]
 ## Les images : [nom, ville, place de la caméra, point regardé, fenêtre ouverte].
 const VUES: Array[Array] = [
@@ -29,6 +30,8 @@ const VUES: Array[Array] = [
 	["bourg_choix", "VilleAccueil", Vector3(0.8, 2.4, 21.5), Vector3(0, 2.6, 29.6), true],
 	["brumefer_porte", "Brumefer", Vector3(0.8, 2.4, 49.5), Vector3(0, 2.8, 57.8), false],
 	["brumefer_choix", "Brumefer", Vector3(0.8, 2.4, 49.5), Vector3(0, 2.8, 57.8), true],
+	["vertombre_porte", "Vertombre", Vector3(0.8, 2.4, 49.5), Vector3(0, 2.8, 57.8), false],
+	["vertombre_choix", "Vertombre", Vector3(0.8, 2.4, 49.5), Vector3(0, 2.8, 57.8), true],
 ]
 
 var _heros: Heros = null
@@ -80,12 +83,15 @@ func _voyager(depart: String, arrivee: String, point_d_arrivee: Vector3) -> void
 	var ici := fenetre.find_child(depart, true, false) as Button
 	var la_bas := fenetre.find_child(arrivee, true, false) as Button
 	_verifier("%s : « Tu es ici » ne se choisit pas" % depart, ici.disabled and not la_bas.disabled)
-	_verifier("%s : l'autre ville est choisie d'avance" % depart, la_bas.has_focus())
+	var choisie: Control = get_viewport().gui_get_focus_owner()
+	_verifier("%s : une autre ville est choisie d'avance" % depart, choisie != null and choisie != ici
+			and String(choisie.name) in Sauvegarde.VILLES)
 	await _appuyer(&"ui_cancel")
 	_verifier("%s : Échap ferme, on reste" % depart, _fenetre() == null and not get_tree().paused
 			and _ville() == depart and rappel.visible)
 
 	await _appuyer(&"interagir")
+	await _choisir(arrivee)
 	await _appuyer(&"ui_accept")
 	_verifier("%s : Entrée lance le voyage" % depart, _fenetre() == null and _heros.est_en_cinematique)
 	await _attendre(func() -> bool: return _ville() == arrivee and not _heros.est_en_cinematique)
@@ -150,6 +156,17 @@ func _objets_blancs() -> int:
 
 func _voiles() -> int:
 	return get_tree().root.get_children().filter(func(n: Node) -> bool: return n is VoileDeVoyage).size()
+
+
+# Descend dans la liste, avec la flèche du bas, jusqu'à la ville voulue.
+func _choisir(ville: String) -> void:
+	for i: int in Sauvegarde.VILLES.size():
+		var choisie: Control = get_viewport().gui_get_focus_owner()
+		if choisie != null and choisie.name == ville:
+			break
+		await _appuyer(&"ui_down")
+	var enfin: Control = get_viewport().gui_get_focus_owner()
+	_verifier("la flèche du bas mène à %s" % ville, enfin != null and enfin.name == ville)
 
 
 # Une vraie pression : la touche descend, puis remonte.

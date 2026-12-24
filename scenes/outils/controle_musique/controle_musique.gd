@@ -1,8 +1,8 @@
 extends Node
-## ControleMusique : vérifie tout seul les musiques de Brumefer et de la mine.
+## ControleMusique : vérifie tout seul les musiques de Brumefer, de la mine et de Vertombre.
 ##
 ## Il annonce de fausses zones, puis regarde ce que `Sons` joue :
-##   1. Brumefer éteinte, Brumefer rallumée, la mine ;
+##   1. Brumefer éteinte, Brumefer rallumée, Vertombre étouffée puis délivrée, la mine ;
 ##   2. un combat de salle dans la mine, puis son retour au calme ;
 ##   3. le Contremaître, puis sa défaite ;
 ##   4. le château garde ses musiques à lui ;
@@ -13,7 +13,7 @@ extends Node
 
 const DOSSIER: String = "res://assets/musique/"
 const A_REPRISE: Array[String] = ["brumefer_eteinte", "brumefer_rallumee",
-		"mine_exploration", "mine_combat", "boss_contremaitre"]
+		"mine_exploration", "mine_combat", "boss_contremaitre", "vertombre_etouffee", "vertombre_delivree"]
 ## On écoute la fin de chaque musique à partir de tant de secondes du bout.
 const AVANT_LA_FIN: float = 1.0
 const ECOUTE: float = 2.0
@@ -31,6 +31,14 @@ func _ready() -> void:
 	Sons._on_zone_changee(ville)
 	_verifier("Brumefer rallumée", "brumefer_rallumee")
 	ville.free()
+	var foret := Vertombre.new()
+	foret.name = "Vertombre"
+	Sons._on_zone_changee(foret)
+	_verifier("Vertombre étouffée", "vertombre_etouffee")
+	foret.etat = Vertombre.DELIVREE
+	Sons._on_zone_changee(foret)
+	_verifier("Vertombre délivrée", "vertombre_delivree")
+	foret.free()
 
 	_entrer("Mine")
 	_verifier("la mine", "mine_exploration")

@@ -1,0 +1,18 @@
+Textures de Vertombre, la ville de la forêt.
+
+1) Les images .jpg : téléchargées le 24 décembre 2026 sur Poly Haven (https://polyhaven.com),
+   format JPG : couleur (« Diffuse »), relief OpenGL (« nor_gl »), rugosité (« Rough »).
+   Licence : CC0 (domaine public), utilisables librement, même dans un jeu vendu, sans citer l'auteur.
+   https://polyhaven.com/license
+   Le nom de chaque auteur est sur la page de sa texture.
+
+   ecorce_*.jpg          : https://polyhaven.com/a/bark_brown_02
+   ecorce_morte_*.jpg    : https://polyhaven.com/a/bark_willow_02
+   ronce_*.jpg           : https://polyhaven.com/a/bark_willow
+   feuilles_mortes_*.jpg : https://polyhaven.com/a/leaves_forest_ground
+   herbe_rase_*.jpg      : https://polyhaven.com/a/forrest_ground_01
+   humus_*.jpg           : https://polyhaven.com/a/mud_forest
+   rocher_*.jpg          : https://polyhaven.com/a/mossy_rock
+
+2) rameaux.png et sousbois.png : dessinées par le calcul pour ce projet (fabriquer_feuilles.py),
+   sans aucune image téléchargée ni photographiée. Elles appartiennent au projet.

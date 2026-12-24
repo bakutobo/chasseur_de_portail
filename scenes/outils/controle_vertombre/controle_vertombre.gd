@@ -45,6 +45,13 @@ const IMAGES: Array[Array] = [
 	["06_pont_du_ravin", Vector3(37, 12.6, -22), Vector3(26, 6, -52)],
 	["07_clairiere", Vector3(6, 5.5, -45), Vector3(-24, 15, -80)],
 	["08_vieux_quartier", Vector3(-9, 14, 8), Vector3(-26, 3, 36)],
+	["10_scierie", Vector3(25.5, 2.2, 16), Vector3(38, 2.2, 8)],
+	["11_plateforme", Vector3(17.5, 11.2, -1.5), Vector3(6, 11, -22)],
+	["12_descente", Vector3(24, 10.6, -47), Vector3(-6, 3, -56)],
+	["13_la_ronciere", Vector3(-20, 4, -56), Vector3(-24, 12, -80)],
+	["14_sous_l_arche", Vector3(4.6, 2, 6), Vector3(3.8, 2.8, -20)],
+	["15_vers_la_porte", Vector3(1, 3, 16), Vector3(-2, 4, 60)],
+	["16_escalier_ouest", Vector3(-24, 2.4, 31), Vector3(-31, 7, 4)],
 	["09_plan", Vector3(3, 125, -14.5), Vector3(3, 0, -15)],
 ]
 

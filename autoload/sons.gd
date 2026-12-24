@@ -35,8 +35,8 @@ extends Node
 ## saturation (−1 dB).
 ##
 ## La musique dépend de la zone (MUSIQUES) et change en fondu. Une zone qui a une
-## fonction `musique()` choisit elle-même la sienne (Brumefer, éteinte ou
-## rallumée). Un boss impose sa musique tant qu'il est debout. Beaucoup de sons partent tout seuls : ce
+## fonction `musique()` choisit elle-même la sienne (Brumefer et
+## Vertombre, selon leur visage). Un boss impose sa musique tant qu'il est debout. Beaucoup de sons partent tout seuls : ce
 ## script écoute les annonces d'`Evenements`.
 ##
 ## TOUT EST LU AU LANCEMENT. Les bruitages, les boucles et les musiques sont
@@ -65,6 +65,7 @@ const MUSIQUES: Dictionary = {
 	"DonjonVille": "donjon",
 	"Chateau": "donjon",
 	"Brumefer": "brumefer_eteinte",
+	"Vertombre": "vertombre_etouffee",
 	"Mine": "mine_exploration",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
@@ -474,7 +475,7 @@ func _on_zone_changee(zone: Node3D) -> void:
 	_zone = String(zone.name)
 	_temps_avant_lieu = 0.0
 	_musique_de_la_zone = MUSIQUES.get(_zone, "")
-	# Une zone qui change de visage (Brumefer) choisit elle-même sa musique.
+	# Une zone qui change de visage (Brumefer, Vertombre) choisit elle-même sa musique.
 	if zone.has_method(&"musique"):
 		_musique_de_la_zone = zone.call(&"musique")
 	var suno: String = MUSIQUES_SUNO.get(_musique_de_la_zone, "")

@@ -11,12 +11,14 @@
 | `mine_exploration.ogg` | la mine, hors combat | ElevenLabs Music v2.5, 22 décembre 2026 |
 | `mine_combat.ogg` | la mine, quand les portes d'une salle tombent | ElevenLabs Music v2.5, 22 décembre 2026 |
 | `boss_contremaitre.ogg` | le combat contre le Contremaître (prête, son combat n'existe pas encore) | ElevenLabs Music v2.5, 22 décembre 2026 |
+| `vertombre_etouffee.ogg` | Vertombre, tant que la Roncière n'est pas libérée | ElevenLabs Music v2.5, 24 décembre 2026 |
+| `vertombre_delivree.ogg` | Vertombre, une fois délivrée | ElevenLabs Music v2.5, 24 décembre 2026 |
 
-Les cinq musiques de Brumefer et de la mine ont une entrée qu'on n'entend
+Les musiques de Brumefer, de la mine et de Vertombre ont une entrée qu'on n'entend
 qu'une fois : arrivées au bout, elles reprennent plus loin que le début
 (`loop_offset`, dans leur fichier `.import`). La fin du fichier est fondue
 avec ce qui précède la reprise : ne pas changer l'un sans refaire l'autre.
-Volume : -17,5 LUFS pour la ville et la mine (comme `cour` et `donjon`), -16 pour le
+Volume : -17,5 LUFS pour les villes et la mine (comme `cour` et `donjon`), -16 pour le
 combat, -14,5 pour le boss (comme `boss_chevalier`).
 
 Sans `boss_chevalier`, le boss jouerait `combat.ogg`. Le jeu choisit la musique

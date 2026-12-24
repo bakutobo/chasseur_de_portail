@@ -1,11 +1,12 @@
 extends Marchand
 class_name MarchandBrumefer
 ## MarchandBrumefer : un `Marchand` de Brumefer (même touche, même boutique).
+## Vertombre, la ville de la forêt, s'en sert aussi.
 ##
 ## En plus du marchand du bourg :
 ##   - `titre_boutique` : le titre en haut de la boutique ;
-##   - `replique_rallumee` : ce que dit l'habitant quand la forge brûle à
-##     nouveau (vide : il dit toujours `replique`) ;
+##   - `replique_rallumee` : ce que dit l'habitant quand la ville est
+##     sauvée, donc quand sa zone répond vrai à `est_sauvee()` (vide : il dit toujours `replique`) ;
 ##   - la bulle reste assez longtemps pour lire deux phrases.
 
 const DUREE_DE_LECTURE: float = 6.5
@@ -27,8 +28,8 @@ func _ouvrir_la_boutique() -> void:
 func _dire(texte: String) -> void:
 	if _bulle.visible:
 		return
-	var zone: Brumefer = Partie.zone_actuelle as Brumefer
-	if replique_rallumee != "" and zone != null and zone.etat == Brumefer.RALLUMEE:
+	var zone: Node = Partie.zone_actuelle
+	if replique_rallumee != "" and zone != null and zone.has_method(&"est_sauvee") and zone.call(&"est_sauvee"):
 		texte = replique_rallumee
 	_bulle.text = texte
 	_bulle.visible = true

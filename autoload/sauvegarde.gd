@@ -39,6 +39,7 @@ const VILLE_DE_DEPART: String = "VilleAccueil"
 const VILLES: Dictionary = {
 	"VilleAccueil": "res://scenes/zones/ville_accueil/ville_accueil.tscn",
 	"Brumefer": "res://scenes/zones/brumefer/brumefer.tscn",
+	"Vertombre": "res://scenes/zones/vertombre/vertombre.tscn",
 }
 
 ## Les variables de `Partie` qu'on garde. Celles qui n'existent pas (encore)

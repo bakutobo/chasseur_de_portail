@@ -777,22 +777,50 @@ galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
   `lancer(heros, true)` le lance sans la scène.
   `scenes/outils/controle_contremaitre/` vérifie tout, de l'entrée au coffre.
 
-## 22. Vertombre, la ville de la forêt (maquette grise)
+## 22. Vertombre, la ville de la forêt
 
-La zone `scenes/zones/vertombre/` est pour l'instant une **maquette en blocs
-gris** : on y règle les tailles et les chemins avant le vrai décor. On n'y entend
-pas encore de musique, et on n'y arrive pas depuis la porte des villes (il reste
-`Sauvegarde.VILLES` et `ChoixDeVille.FICHES` à compléter).
+La ville des bûcherons, au pied du Grand Chêne et dans ses branches. Elle se
+construit comme Brumefer (section 19) : un décor sorti de Blender, une scène
+Godot pour ce qui vit et ce qui se joue. Son donjon, la Roncière, n'existe pas
+encore : on s'arrête devant sa bouche.
 
 - **Les lieux** : la porte au sud, la rue entre les racines, le Grand Chêne au
   centre, des plateformes à 9 m reliées par des ponts, le ravin, puis la clairière
-  et la Roncière (le donjon) au nord. Tout est posé par `vertombre.gd`.
-- **Les deux visages** : étouffée, les ronces ferment la rue, le pont de racines
-  et le vieux quartier, il faut passer par les hauteurs. Délivrée (le donjon
-  `Ronciere` est dans `Partie.donjons_liberes`), on va tout droit.
+  et la Roncière au nord.
+- **Les deux visages** : étouffée, c'est l'automne, les ronces ferment la rue, le
+  pont de racines et le vieux quartier, il faut passer par les hauteurs. Délivrée
+  (le donjon `Ronciere` est dans `Partie.donjons_liberes`), tout est vert et doré
+  et on va tout droit.
 - **Tomber dans le ravin** ne tue pas : on est remis au bord.
-- **Les blocs** : `scripts/blocs_gris.gd` sait maintenant faire des prismes, des
-  tubes (troncs, racines, ronces), des boules, des anneaux et des passerelles.
-- **Les outils** : `scenes/outils/essai_vertombre` (y jouer directement, option
-  `-- --delivree`), `controle_vertombre` (le vrai héros fait les trajets, pousse
-  les ronces et les garde-corps, tombe dans le ravin) et `film_vertombre`.
+
+### Les fichiers
+
+- **Le décor** : `assets/modeles/scripts_blender/vertombre.py` (le plan de la
+  ville) et `vertombre_outils.py` (troncs, racines, ronces, ponts) fabriquent
+  `assets/modeles/decor/vertombre/vertombre.glb`. Les objets dont le nom commence
+  par `Etouffee_` ou `Delivree_` n'existent que dans ce visage : `vertombre.gd`
+  retire les autres à l'entrée.
+- **Les matières** : `matieres_vertombre.gd` les pose au chargement ; celles du
+  village (pierre, bois, tuiles) sont reprises. Quatre shaders : écorce moussue,
+  sol, feuilles qui bougent, feuilles qui tombent. Images et licences dans
+  `assets/textures/vertombre/`.
+- **L'ambiance** : `ambiance_vertombre.gd` continue celle de Brumefer. Toutes les
+  couleurs des deux saisons sont dans sa table `SAISONS`.
+- **Les habitants** : dans `vertombre.tscn`, rangés sous `Toujours`, `SiEtouffee`
+  et `SiDelivree`.
+- **Les marchands** : `marchand_brumefer.gd` demande maintenant `est_sauvee()` à
+  sa ville. Toute ville qui a cette fonction peut le réutiliser.
+- **Les musiques** : `vertombre_etouffee` et `vertombre_delivree`.
+
+### Refaire le décor
+
+Lancer la commande écrite en tête de `vertombre.py` (depuis le dossier du jeu),
+puis ouvrir Godot, qui réimporte le modèle.
+
+### Les outils
+
+- `scenes/outils/essai_vertombre` : y jouer directement (F6), option `-- --delivree`.
+- `controle_vertombre` : le vrai héros fait les trajets, pousse les ronces et les
+  garde-corps, tombe dans le ravin. `-- --captures` fait les images.
+- `film_vertombre` : `--partie=visite` filme chaque lieu quelques secondes.
+- `controle_portes` fait aussi le voyage vers Vertombre.

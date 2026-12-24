@@ -45,6 +45,11 @@ func musique() -> String:
 	return "brumefer_rallumee" if etat == RALLUMEE else "brumefer_eteinte"
 
 
+## Vrai quand le boss est vaincu (les habitants changent alors de réplique).
+func est_sauvee() -> bool:
+	return etat == RALLUMEE
+
+
 # Avant que les habitants ne se préparent : on enlève ceux de l'autre visage.
 func _enter_tree() -> void:
 	if etat_impose != "":

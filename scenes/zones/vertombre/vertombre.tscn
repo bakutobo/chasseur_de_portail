@@ -2,6 +2,19 @@
 
 [ext_resource type="Script" path="res://scenes/zones/vertombre/vertombre.gd" id="1_script"]
 [ext_resource type="Script" path="res://scenes/zones/porte_de_ville/porte_de_ville.gd" id="2_porte"]
+[ext_resource type="PackedScene" path="res://assets/modeles/decor/vertombre/vertombre.glb" id="3_decor"]
+[ext_resource type="Shader" path="res://scenes/zones/ville_accueil/ciel_ville.gdshader" id="4_ciel"]
+[ext_resource type="Texture2D" path="res://assets/textures/ville/bruit.png" id="5_bruit"]
+[ext_resource type="Script" path="res://scenes/zones/vertombre/ambiance_vertombre.gd" id="6_ambiance"]
+[ext_resource type="Script" path="res://scenes/zones/ville_accueil/habitant.gd" id="10_habitant"]
+[ext_resource type="Script" path="res://scenes/zones/brumefer/marchand_brumefer.gd" id="11_marchand"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysan.glb" id="20_paysan"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/paysanne.glb" id="21_paysanne"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/marchand.glb" id="22_marchand"]
+[ext_resource type="PackedScene" path="res://assets/modeles/villageois/forgeron.glb" id="23_forgeron"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/foule_boucle.ogg" id="30_foule"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/oiseaux_boucle.ogg" id="31_oiseaux"]
+[ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/vent_ruines_boucle.ogg" id="32_vent"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
@@ -14,33 +27,80 @@ agent_radius = 0.75
 agent_max_climb = 0.5
 agent_max_slope = 42.0
 
-[sub_resource type="ProceduralSkyMaterial" id="Matiere_ciel"]
-sky_top_color = Color(0.42, 0.46, 0.52, 1)
-sky_horizon_color = Color(0.8, 0.73, 0.63, 1)
-ground_bottom_color = Color(0.2, 0.18, 0.16, 1)
-ground_horizon_color = Color(0.8, 0.73, 0.63, 1)
+[sub_resource type="ShaderMaterial" id="Matiere_ciel"]
+resource_local_to_scene = true
+shader = ExtResource("4_ciel")
+shader_parameter/bas = Color(0.34, 0.29, 0.22, 1)
+shader_parameter/lueur = 1.0
+shader_parameter/bruit = ExtResource("5_bruit")
 
 [sub_resource type="Sky" id="Ciel"]
+resource_local_to_scene = true
 sky_material = SubResource("Matiere_ciel")
 
 [sub_resource type="Environment" id="Environnement_vertombre"]
+resource_local_to_scene = true
 background_mode = 2
 sky = SubResource("Ciel")
 ambient_light_source = 3
-ambient_light_color = Color(0.72, 0.68, 0.62, 1)
-ambient_light_sky_contribution = 0.4
-ambient_light_energy = 0.8
-tonemap_mode = 2
+ambient_light_sky_contribution = 0.55
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.1
+tonemap_white = 8.0
 ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.4
+ssao_power = 1.6
+ssil_enabled = true
+ssil_radius = 2.5
+ssil_intensity = 0.8
 glow_enabled = true
-glow_intensity = 0.3
+glow_intensity = 0.5
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_hdr_threshold = 1.1
 fog_enabled = true
-fog_light_color = Color(0.74, 0.69, 0.6, 1)
-fog_density = 0.0032
-fog_sky_affect = 0.3
+fog_aerial_perspective = 0.45
+fog_sky_affect = 0.2
+volumetric_fog_enabled = true
+volumetric_fog_anisotropy = 0.4
+volumetric_fog_length = 90.0
+volumetric_fog_ambient_inject = 0.3
+volumetric_fog_sky_affect = 0.2
+adjustment_enabled = true
+adjustment_contrast = 1.06
 
 [sub_resource type="BoxShape3D" id="Forme_ravin"]
 size = Vector3(94, 4, 9.6)
+
+[sub_resource type="Curve3D" id="Courbe_Rue"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.5, 0, 53, 0, 0, 0, 0, 0, 0, -3, 0, 42, 0, 0, 0, 0, 0, 0, 2.5, 0, 33, 0, 0, 0, 0, 0, 0, -2, 0, 24, 0, 0, 0, 0, 0, 0, 3, 0, 12),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Courbe_Hauteurs"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 16, 9, -1, 0, 0, 0, 0, 0, 0, 14.9, 9, -9, 0, 0, 0, 0, 0, 0, 12.5, 9, -15, 0, 0, 0, 0, 0, 0, 5, 9, -19.6, 0, 0, 0, 0, 0, 0, -2.4, 9, -20),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Courbe_SousLArche"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 2.5, 0, 20, 0, 0, 0, 0, 0, 0, 4.6, 0, 4, 0, 0, 0, 0, 0, 0, 3.4, 0, -14, 0, 0, 0, 0, 0, 0, 4.6, 0.2, -27, 0, 0, 0, 0, 0, 0, 3.4, 1.8, -35, 0, 0, 0, 0, 0, 0, 1.6, 2, -46),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Curve3D" id="Courbe_VieuxQuartier"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -12, 0, 33, 0, 0, 0, 0, 0, 0, -20, 0, 31.5, 0, 0, 0, 0, 0, 0, -28, 0, 33.5, 0, 0, 0, 0, 0, 0, -28.5, 0, 38.5),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
 
 [node name="Vertombre" type="Node3D"]
 script = ExtResource("1_script")
@@ -50,15 +110,25 @@ navigation_mesh = SubResource("Carte_chemins")
 
 [node name="Decor" type="Node3D" parent="Navigation"]
 
+[node name="Ville" parent="Navigation/Decor" instance=ExtResource("3_decor")]
+
 [node name="Soleil" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.642788, -0.439385, 0.627507, 0, 0.819152, 0.573576, -0.766044, -0.368688, 0.526541, 0, 60, 0)
-light_color = Color(1, 0.9, 0.76, 1)
-light_energy = 1.1
+rotation = Vector3(-0.62, -0.85, 0)
+light_angular_distance = 0.6
+light_volumetric_fog_energy = 1.1
 shadow_enabled = true
-directional_shadow_max_distance = 140.0
+shadow_blur = 1.8
+directional_shadow_max_distance = 100.0
+directional_shadow_pancake_size = 60.0
 
 [node name="Environnement" type="WorldEnvironment" parent="."]
 environment = SubResource("Environnement_vertombre")
+
+[node name="Ambiance" type="Node3D" parent="." node_paths=PackedStringArray("decor", "soleil", "environnement")]
+script = ExtResource("6_ambiance")
+decor = NodePath("../Navigation/Decor")
+soleil = NodePath("../Soleil")
+environnement = NodePath("../Environnement")
 
 [node name="DepartHeros" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 50)
@@ -72,14 +142,223 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0, -22)
 [node name="BordNord" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 2, -41)
 
-[node name="Forgeron" type="Marker3D" parent="."]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 30, 0, 11)
+[node name="Chemins" type="Node3D" parent="."]
 
-[node name="MarchandPotions" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.5, 9, 1.8)
+[node name="Rue" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_Rue")
 
-[node name="Habitante" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8.5, 0, 26)
+[node name="Hauteurs" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_Hauteurs")
+
+[node name="SousLArche" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_SousLArche")
+
+[node name="VieuxQuartier" type="Path3D" parent="Chemins"]
+curve = SubResource("Courbe_VieuxQuartier")
+
+[node name="Habitants" type="Node3D" parent="."]
+
+[node name="Toujours" type="Node3D" parent="Habitants"]
+
+[node name="SiEtouffee" type="Node3D" parent="Habitants"]
+
+[node name="SiDelivree" type="Node3D" parent="Habitants"]
+
+[node name="Forgeron" type="Node3D" parent="Habitants/Toujours" node_paths=PackedStringArray("enclume")]
+position = Vector3(30.1, 0, 10)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("23_forgeron")
+facon_de_vivre = 2
+geste_sur_place = &"Idle"
+enclume = NodePath("../../../Navigation/Decor/Ville/Enclume")
+
+[node name="Marchand" type="Area3D" parent="Habitants/Toujours/Forgeron"]
+script = ExtResource("11_marchand")
+nom_affiche = "le forgeron"
+titre_boutique = "Le forgeron"
+
+[node name="MarchandPotions" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(23.5, 9, 1.75)
+rotation = Vector3(0, 0.0000, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("22_marchand")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="Marchand" type="Area3D" parent="Habitants/Toujours/MarchandPotions"]
+script = ExtResource("11_marchand")
+nom_affiche = "le marchand de potions"
+titre_boutique = "Le marchand de potions"
+
+[node name="Habitante" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(7.4, 0, 24)
+rotation = Vector3(0, 1.3090, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.96
+
+[node name="Marchand" type="Area3D" parent="Habitants/Toujours/Habitante"]
+script = ExtResource("11_marchand")
+sorte = 1
+nom_affiche = "une habitante"
+replique = "Les ronces ont pris l'arche et le vieux quartier. Pour aller à la Roncière, monte l'escalier : nos ponts tiennent encore."
+replique_rallumee = "Regarde, le Grand Chêne a reverdi ! On peut repasser sous l'arche, et le vieux quartier est à nous."
+
+[node name="BucheronDeLaRue" type="Node3D" parent="Habitants/Toujours" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/Rue")
+depart = 0.15
+vitesse = 0.95
+taille = 1.03
+
+[node name="ClientDeLAuberge" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(-3.2, 9, -24.3)
+rotation = Vector3(0, 3.1416, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+
+[node name="BavardeDeLAuberge" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(-1.75, 9, -26.2)
+rotation = Vector3(0, 1.4835, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.95
+
+[node name="Scieur" type="Node3D" parent="Habitants/Toujours"]
+position = Vector3(35.2, 0, 12.2)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 1.04
+
+[node name="GuetteurDesHauteurs" type="Node3D" parent="Habitants/SiEtouffee"]
+position = Vector3(38.6, 10, -22.6)
+rotation = Vector3(0, 0.2094, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+
+[node name="PaysanneDeLaRue" type="Node3D" parent="Habitants/SiDelivree" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../../Chemins/Rue")
+depart = 0.75
+vitesse = 1.05
+taille = 0.94
+
+[node name="PromeneurDeLArche" type="Node3D" parent="Habitants/SiDelivree" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/SousLArche")
+depart = 0.3
+vitesse = 1.1
+taille = 0.98
+
+[node name="PromeneuseDeLArche" type="Node3D" parent="Habitants/SiDelivree" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../../Chemins/SousLArche")
+depart = 0.85
+vitesse = 1
+taille = 0.97
+
+[node name="PromeneuseDesHauteurs" type="Node3D" parent="Habitants/SiDelivree" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+chemin = NodePath("../../../Chemins/Hauteurs")
+depart = 0.4
+vitesse = 0.9
+taille = 0.95
+
+[node name="VoisinDuVieuxQuartier" type="Node3D" parent="Habitants/SiDelivree" node_paths=PackedStringArray("chemin")]
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+chemin = NodePath("../../../Chemins/VieuxQuartier")
+depart = 0.2
+vitesse = 0.95
+taille = 1.02
+
+[node name="VoisineAuPuits" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(-21.8, 0, 35.3)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.93
+
+[node name="VoisinAuPuits" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(-22.4, 0, 33.6)
+rotation = Vector3(0, 2.4435, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+
+[node name="ClientDeLEtal" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(-4.1, 0, 48.4)
+rotation = Vector3(0, 1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("20_paysan")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.99
+
+[node name="VendeuseDeLEtal" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(-7.5, 0, 48.7)
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.95
+
+[node name="AncienAuFoyer" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(-2, 2, -47.6)
+rotation = Vector3(0, 0.0000, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("22_marchand")
+facon_de_vivre = 1
+geste_sur_place = &"Idle"
+taille = 0.97
+
+[node name="BavardeAuFoyer" type="Node3D" parent="Habitants/SiDelivree"]
+position = Vector3(1.4, 2, -50.2)
+rotation = Vector3(0, 1.8326, 0)
+script = ExtResource("10_habitant")
+modele = ExtResource("21_paysanne")
+facon_de_vivre = 1
+geste_sur_place = &"Idle_Talking"
+taille = 0.95
+
+[node name="Vent" type="AudioStreamPlayer" parent="Habitants/SiEtouffee"]
+stream = ExtResource("32_vent")
+volume_db = -20
+autoplay = true
+bus = &"Ambiances"
+
+[node name="Oiseaux" type="AudioStreamPlayer" parent="Habitants/SiDelivree"]
+stream = ExtResource("31_oiseaux")
+volume_db = -16
+autoplay = true
+bus = &"Ambiances"
+
+[node name="Foule" type="AudioStreamPlayer" parent="Habitants/SiDelivree"]
+stream = ExtResource("30_foule")
+volume_db = -24
+autoplay = true
+bus = &"Ambiances"
 
 [node name="PorteDeVille" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 57.8)

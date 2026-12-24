@@ -27,6 +27,7 @@ const CALQUE: int = 40
 const FICHES: Dictionary = {
 	"VilleAccueil": ["Le bourg", "Le village de départ. Son portail mène au château abandonné."],
 	"Brumefer": ["Brumefer", "La ville des mineurs, dans la neige. Tout en haut, l'entrée de la mine."],
+	"Vertombre": ["Vertombre", "La ville des bûcherons, au pied du Grand Chêne. Tout au fond, la Roncière."],
 }
 
 var _souris_avant: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
