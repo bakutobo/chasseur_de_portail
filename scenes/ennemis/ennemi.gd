@@ -183,6 +183,7 @@ func geler(duree: float) -> bool:
 	if est_mort or est_absente or est_lourde() or not peut_etre_etourdi:
 		return false
 	_temps_gel = maxf(_temps_gel, duree)
+	_recul = Vector3.ZERO   # La glace la tient au sol.
 	_temps_etourdi = maxf(_temps_etourdi, duree + ETOURDISSEMENT_APRES_LE_GEL)
 	_quand_gelee(true)
 	return true

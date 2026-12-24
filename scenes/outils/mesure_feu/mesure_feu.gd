@@ -1,6 +1,7 @@
 extends "res://scenes/outils/essai_fruits/essai_fruits.gd"
 ## MesureFeu : les images par seconde pendant les pouvoirs du Fruit de Braise,
-## dans la cour du château, avec la caméra du joueur.
+## dans la cour du château, avec la caméra du joueur. Avec `-- --fruit=givre` à
+## la fin : ceux du Fruit de Givre.
 ##
 ##     godot --audio-driver Dummy --resolution 1920x1080 --path . res://scenes/outils/mesure_feu/mesure_feu.tscn
 ##
@@ -28,13 +29,18 @@ func _ready() -> void:
 	await _aller(CHATEAU)
 	_heros.points_de_vie_max = 5000
 	_heros.teleporter(CENTRE, Vector3.FORWARD)
-	_heros.pouvoirs().manger("braise")
+	var est_le_givre: bool = "--fruit=givre" in OS.get_cmdline_user_args()
+	_heros.pouvoirs().manger("givre" if est_le_givre else "braise")
 	for place: Vector2 in [Vector2(2.6, 1.6), Vector2(4.0, -1.4), Vector2(3.2, 0.1), Vector2(5.0, 2.5), Vector2(5.0, -2.8)]:
 		var ennemi: Ennemi = await _poser(RODEUR, place.x, place.y)
 		ennemi.global_position = CENTRE + Vector3(place.y, 0, -place.x)
 		ennemi.set_physics_process(false)
 	await _attendre(3.0)
 	await _plan("calme", &"", 2.0)
+	if est_le_givre:
+		await _mesurer_le_givre()
+		get_tree().quit()
+		return
 	for tour: int in 3:
 		_heros.pouvoirs().remplir_la_jauge()
 		await _plan("brasier_%d" % (tour + 1), &"ultime", 2.5)
@@ -43,6 +49,15 @@ func _ready() -> void:
 	_heros.teleporter(CENTRE, Vector3.FORWARD)
 	await _plan("ruee", &"competence", 2.5)
 	get_tree().quit()
+
+
+func _mesurer_le_givre() -> void:
+	for tour: int in 3:
+		_heros.pouvoirs().remplir_la_jauge()
+		await _plan("grand_froid_%d" % (tour + 1), &"ultime", 4.0)
+	await _plan("lance", &"pouvoir", 2.5)
+	await _plan("muraille", &"competence", 2.5)
+	await _plan("eclats", &"competence", 2.5)
 
 
 func _plan(nom: String, action: StringName, duree: float) -> void:
