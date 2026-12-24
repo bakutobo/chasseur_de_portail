@@ -79,8 +79,8 @@ func _fabriquer(modele: Node3D) -> void:
 		position = (lame.pied_local + lame.pointe_locale) * 0.5
 		if not trajet.is_zero_approx():
 			basis = Basis(Quaternion(Vector3.UP, trajet.normalized()))
-	var nombre: int = clampi(roundi(longueur * 60.0), 16, 70)
-	_flammes = Feu.langues(nombre, 0.34, Vector2(0.17, 0.3), 0.05, MONTEE, 1.5)
+	var nombre: int = clampi(roundi(longueur * 38.0), 12, 46)
+	_flammes = Feu.flammes(nombre, 0.42, Vector2(0.3, 0.46), 0.05, 3.4, 0.0, 0.3)
 	_flammes.local_coords = true
 	var foyer: ParticleProcessMaterial = _flammes.process_material
 	foyer.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

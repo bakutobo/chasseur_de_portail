@@ -13,8 +13,6 @@ const DELAI_DE_NETTOYAGE: float = 1.0
 const INTERVALLE_DE_VERIFICATION: float = 0.15
 const FORCE_LUMIERE: float = 1.1
 const PORTEE_LUMIERE: float = 4.0
-## La trace noire que le feu laisse sur le sol.
-const NOIRCEUR_DE_LA_TRACE: float = 0.75
 
 var _attaquant: Node3D = null
 var _reste: float = DUREE
@@ -38,26 +36,15 @@ static func poser(parent: Node, position_au_sol: Vector3, attaquant: Node3D) -> 
 
 ## Une trace de brûlé au sol, qui s'efface après `duree` secondes.
 static func bruler_le_sol(parent: Node, position_au_sol: Vector3, rayon: float, duree: float) -> void:
-	var trace := Decal.new()
-	trace.size = Vector3(rayon * 2.0, 0.6, rayon * 2.0)
-	trace.texture_albedo = Flamme._texture_de_tache()
-	trace.modulate = Color(0.012, 0.01, 0.009, NOIRCEUR_DE_LA_TRACE)
-	trace.normal_fade = 0.5      # Le sol seulement, pas les jambes ni les murs.
-	parent.add_child(trace)
-	trace.global_position = position_au_sol
-	var fin: Tween = trace.create_tween()
-	fin.tween_interval(duree)
-	fin.tween_property(trace, "modulate:a", 0.0, 1.5)
-	fin.tween_callback(trace.queue_free)
+	SolEmbrase.poser(parent, position_au_sol, rayon, duree)
 
 
 func _ready() -> void:
 	add_to_group(GROUPE)
-	_flammes = Feu.langues(24, 0.6, Vector2(0.5, 0.85), 0.5, 1.3, 1.8)
+	_flammes = Feu.flammes(9, 1.0, Vector2(0.85, 1.3), 0.5, 2.2, 0.4)
 	var foyer: ParticleProcessMaterial = _flammes.process_material
 	foyer.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	foyer.emission_box_extents = Vector3(0.5, 0.03, 0.5)
-	_flammes.position = Vector3.UP * 0.22
+	foyer.emission_box_extents = Vector3(0.5, 0.0, 0.5)
 	add_child(_flammes)
 	_braises = Feu.braises(8, 1.4, 0.5, 1.4)
 	add_child(_braises)

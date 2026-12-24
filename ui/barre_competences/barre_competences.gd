@@ -32,6 +32,10 @@ const CASES: Array[Dictionary] = [
 	{"touche": "V", "taille": TAILLE_PETITE, "nom": "ultime"},
 ]
 
+## L'image de chaque pouvoir : `braise_pouvoir.png`, `braise_competence.png`,
+## `braise_ultime.png`... Un fruit qui n'a pas encore ses images garde sa pastille.
+const DOSSIER_DES_ICONES: String = "res://assets/textures/pouvoirs/"
+
 var _couleur: Color = Color.WHITE
 var _cases: Array[Dictionary] = []   # Les morceaux de chaque case (voir `_fabriquer_case`).
 var _titre: Label
@@ -75,6 +79,7 @@ func _on_pouvoir_change(fruit: String) -> void:
 		var case: Dictionary = _cases[numero]
 		(case["style"] as StyleBoxFlat).border_color = _couleur.darkened(0.25)
 		(case["pastille"] as StyleBoxFlat).bg_color = _couleur
+		_mettre_l_icone(case, "%s%s_%s.png" % [DOSSIER_DES_ICONES, fruit, CASES[numero]["nom"]])
 		(case["nom"] as Label).text = fiche[CASES[numero]["nom"]]
 		case["fin_recharge"] = 0.0
 	visible = true
@@ -85,6 +90,12 @@ func _on_pouvoir_change(fruit: String) -> void:
 		panneau.scale = Vector2.ONE * 1.35
 		create_tween().tween_property(panneau, "scale", Vector2.ONE, 0.35) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _mettre_l_icone(case: Dictionary, chemin: String) -> void:
+	var icone: TextureRect = case["icone"]
+	icone.texture = load(chemin) as Texture2D if ResourceLoader.exists(chemin) else null
+	(case["rond"] as Panel).visible = icone.texture == null
 
 
 func _on_competence_utilisee(emplacement: int, recharge: float) -> void:
@@ -150,6 +161,16 @@ func _fabriquer_case(fiche: Dictionary, depuis_la_droite: float) -> Dictionary:
 	case.add_theme_stylebox_override("panel", style)
 	add_child(case)
 
+	var icone := TextureRect.new()
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icone.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icone.offset_left = 3.0
+	icone.offset_top = 3.0
+	icone.offset_right = -3.0
+	icone.offset_bottom = -3.0
+	icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	case.add_child(icone)
+
 	# La jauge (case V seulement) : elle monte du bas de la case.
 	var jauge := ColorRect.new()
 	jauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,6 +234,6 @@ func _fabriquer_case(fiche: Dictionary, depuis_la_droite: float) -> Dictionary:
 	StyleJeu.habiller_texte(nom, 15, StyleJeu.TEXTE_DISCRET)
 	add_child(nom)
 
-	return {"case": case, "style": style, "pastille": style_pastille, "voile": voile,
+	return {"case": case, "style": style, "pastille": style_pastille, "rond": pastille, "icone": icone, "voile": voile,
 			"temps": temps, "nom": nom, "jauge": jauge,
 			"fin_recharge": 0.0, "duree_recharge": 1.0}

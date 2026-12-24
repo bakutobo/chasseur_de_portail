@@ -261,7 +261,7 @@ func _allumer_la_braise() -> void:
 	for coeur: StandardMaterial3D in _lueurs:
 		coeur.albedo_color = Color.BLACK      # Seule la braise éclaire, pas le soleil.
 		coeur.emission = COULEUR_DU_COEUR_DE_BRAISE
-	var flammes: GPUParticles3D = Feu.langues(20, 0.7, Vector2(0.2, 0.34), 0.13, 0.3, 1.8)
+	var flammes: GPUParticles3D = Feu.flammes(9, 0.8, Vector2(0.24, 0.4), 0.13, 2.4, 0.0, 0.3)
 	((flammes.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter(&"fondu", 0.04)
 	_support.add_child(flammes)
 	_support.add_child(Feu.braises(9, 1.5, 0.11, 0.35, 0.02))

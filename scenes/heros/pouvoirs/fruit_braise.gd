@@ -41,7 +41,7 @@ var _dernier_feu: Vector3 = Vector3.INF
 
 
 func _commencer() -> void:
-	Feu.bruit()   # On le prépare maintenant : le premier feu sera net.
+	Feu.preparer()   # Maintenant : le premier feu ne ralentira pas le jeu.
 	heros.combat().arme_changee.connect(_on_arme_changee)
 
 

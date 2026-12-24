@@ -73,10 +73,11 @@ func _ready() -> void:
 	add_to_group(GROUPE)
 	position = Vector3.UP * HAUTEUR_DU_FOYER
 	var taille: float = TAILLE_SUR_UNE_LOURDE if _ennemi.est_lourde() else 1.0
-	_flammes = Feu.langues(34, 0.6, Vector2(0.42, 0.72) * taille, 0.34 * taille, 1.1, 1.7)
+	_flammes = Feu.flammes(24, 0.75, Vector2(0.62, 1.05) * taille, 0.34 * taille, 3.2, 0.25, 0.28)
 	var foyer: ParticleProcessMaterial = _flammes.process_material
 	foyer.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	foyer.emission_box_extents = Vector3(0.24, 0.62, 0.24) * taille
+	foyer.emission_box_extents = Vector3(0.22, 0.65, 0.22) * taille
+	foyer.emission_shape_offset = Vector3.DOWN * 0.25 * taille   # Une flamme pousse vers le haut.
 	add_child(_flammes)
 	_braises = Feu.braises(12, 1.3, 0.35 * taille, 1.2)
 	add_child(_braises)
