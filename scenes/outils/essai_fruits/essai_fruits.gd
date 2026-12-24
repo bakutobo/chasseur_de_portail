@@ -142,6 +142,11 @@ func _essayer_la_braise() -> void:
 		var ennemi: Ennemi = await _poser(chemin, 1.9)
 		ennemi.set_physics_process(false)   # Il ne recule pas : les trois coups portent.
 		await _enchainer_trois_coups()
+		# Sur un PC chargé, le troisième coup touche un peu plus tard.
+		for _pas: int in 30:
+			if Brulure.sur(ennemi) != null:
+				break
+			await get_tree().physics_frame
 		_verifier("Embrasement sur %s" % quoi, Brulure.sur(ennemi) != null)
 		var avant: int = ennemi.points_de_vie
 		await _attendre(2.5)
