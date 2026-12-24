@@ -14,6 +14,8 @@ const FILM_DE_L_EXPLOSION: String = "res://assets/textures/feu/explosion.png"
 const COULEUR_LUMIERE: Color = Color(1.0, 0.5, 0.2)
 const TAILLE_DU_BRUIT: int = 128
 
+const DUREE_DU_PRECHAUFFAGE: float = 0.5
+
 # Les films déjà lus : on ne les relit pas sur le disque au premier feu.
 static var _films: Dictionary = {}
 # Le même bruit pour tous les feux.
@@ -26,6 +28,37 @@ static func preparer() -> void:
 	bruit()
 	for chemin: String in [FILM_DES_FLAMMES, FILM_DE_L_EXPLOSION]:
 		_film(chemin)
+
+
+## Dessine une fois chaque sorte de feu, minuscule, devant la caméra. La carte
+## graphique prépare ses programmes maintenant (voir `Prechauffage`), et pas au
+## premier Brasier, où l'image se figerait un instant.
+static func prechauffer(camera: Camera3D) -> void:
+	if camera == null:
+		return
+	var essai := Node3D.new()
+	camera.add_child(essai)
+	essai.position = Vector3.FORWARD * 1.5
+	var sortes: Array[GPUParticles3D] = [flammes(2, 0.2, Vector2.ONE * 0.004, 0.001),
+			boules(2, 0.2, 0.004), braises(2, 0.2, 0.001, 0.01, 0.004), etincelles(2, 0.2, 0.01)]
+	for particules: GPUParticles3D in sortes:
+		particules.explosiveness = 1.0
+		essai.add_child(particules)
+	(sortes[3].draw_pass_1 as QuadMesh).size = Vector2.ONE * 0.002
+	# Une fausse lame : le métal rouge est posé par-dessus une autre matière.
+	var lame := MeshInstance3D.new()
+	var boite := BoxMesh.new()
+	boite.size = Vector3.ONE * 0.003
+	lame.mesh = boite
+	lame.material_override = StandardMaterial3D.new()
+	var rouge := ShaderMaterial.new()
+	rouge.shader = LameArdente.SHADER
+	rouge.set_shader_parameter(&"bruit", bruit())
+	lame.material_overlay = rouge
+	essai.add_child(lame)
+	var sol: SolEmbrase = SolEmbrase.poser(essai, essai.global_position, 0.002, DUREE_DU_PRECHAUFFAGE)
+	sol.scale = Vector3.ONE * 0.004
+	essai.get_tree().create_timer(DUREE_DU_PRECHAUFFAGE).timeout.connect(essai.queue_free)
 
 
 static func _film(chemin: String) -> Texture2D:

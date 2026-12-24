@@ -72,6 +72,7 @@ var _dernier_feu: Vector3 = Vector3.INF
 
 func _commencer() -> void:
 	Feu.preparer()   # Maintenant : le premier feu ne ralentira pas le jeu.
+	Feu.prechauffer(heros.camera())
 	heros.combat().arme_changee.connect(_on_arme_changee)
 
 

@@ -16,6 +16,7 @@ func _process(delta: float) -> void:
 
 
 func _ready() -> void:
+	Sauvegarde.chemin = SAUVEGARDE_D_ESSAI
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOSSIER))

@@ -21,6 +21,7 @@ const VILLE: String = "res://scenes/zones/ville_accueil/ville_accueil.tscn"
 const RODEUR: String = "res://scenes/ennemis/rodeur/rodeur.tscn"
 const COLOSSE: String = "res://scenes/ennemis/colosse/colosse.tscn"
 const BOSS: String = "res://scenes/ennemis/chevalier_neant/chevalier_neant.tscn"
+const SAUVEGARDE_D_ESSAI: String = "user://essai_fruits_sauvegarde.json"
 const DOSSIER: String = "res://captures/essai_fruits/"
 const A_ENLEVER: Array[String] = ["Mannequins", "PortailArene", "PortailDonjon", "Fruits"]
 ## Là où le héros se tient dans la salle de test, et où il regarde.
@@ -46,6 +47,7 @@ func _laisser_le_clavier_et_la_souris() -> void:
 
 func _ready() -> void:
 	Heros.renait_tout_seul = true   # sans l'écran de défaite
+	Sauvegarde.chemin = SAUVEGARDE_D_ESSAI   # jamais celle du joueur
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--partie="):
 			_partie = argument.get_slice("=", 1)
@@ -253,8 +255,7 @@ func _essayer_le_serment() -> void:
 		ennemi = await _poser(chemin, 1.9)
 		ennemi.set_physics_process(false)
 		_appuyer(&"contrer")
-		await get_tree().physics_frame
-		await get_tree().physics_frame
+		await _attendre_la_garde()
 		_heros.recevoir_coup(_coup_contre_le_heros(ennemi, 10))
 		await _attendre(0.1)
 		_verifier("la parade prépare la Riposte (%s)" % quoi,
@@ -533,6 +534,15 @@ func _coup_contre_le_heros(ennemi: Ennemi, degats: int) -> Coup:
 	coup.direction = (_heros.global_position - ennemi.global_position).normalized()
 	coup.attaquant = ennemi
 	return coup
+
+
+# Quand le PC accroche, plusieurs pas de physique passent avant que la touche
+# soit lue : le coup arriverait sur un héros qui n'est pas encore en garde.
+func _attendre_la_garde() -> void:
+	for _pas: int in 60:
+		if _heros.combat().est_en_garde:
+			return
+		await get_tree().physics_frame
 
 
 # Une touche appuyée puis relâchée, comme si le joueur l'avait fait.
