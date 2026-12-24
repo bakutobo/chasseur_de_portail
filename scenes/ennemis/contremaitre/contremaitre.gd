@@ -319,6 +319,7 @@ func _accrocher(heros: Heros, avant: Vector3) -> bool:
 	coup.degats = roundi(degats * CHAINE_DEGATS)
 	coup.direction = avant
 	coup.attaquant = self
+	coup.nom = nom_du_coup(&"lancer_chaine")
 	heros.recevoir_coup(coup)
 	return heros.points_de_vie < vie and not heros.est_mort
 

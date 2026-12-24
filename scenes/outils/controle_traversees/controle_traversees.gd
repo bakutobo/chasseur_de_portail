@@ -89,6 +89,7 @@ var _camera: Camera3D = null
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	var options: Dictionary = _lire_les_options()
 	if options.has("seuil"):
 		seuil = float(options["seuil"]) / 100.0

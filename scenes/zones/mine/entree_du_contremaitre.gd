@@ -85,6 +85,7 @@ func lancer(heros: Heros, est_courte: bool = false) -> void:
 	if _est_lancee:
 		return
 	_est_lancee = true
+	Partie.noter_l_etape(Mine.ETAPE_DU_BOSS)
 	_heros = heros
 	if est_courte:
 		_baisser_la_barriere()
@@ -201,7 +202,7 @@ func _fabriquer_le_seuil() -> void:
 	seuil.global_position = (_mine.get_node("SeuilDuBoss") as Marker3D).global_position
 	seuil.body_entered.connect(func(corps: Node3D) -> void:
 		if corps is Heros:
-			lancer(corps as Heros))
+			lancer(corps as Heros, _mine.est_une_revanche()))
 
 
 # Les mêmes madriers que dans le reste de la mine. Levés, on ne les voit pas.
@@ -247,6 +248,7 @@ func _lever_la_barriere() -> void:
 # --- La victoire ---------------------------------------------------------------
 
 func _on_boss_mort() -> void:
+	Partie.oublier_l_etape()   # la mine est finie : elle repartira du début
 	await get_tree().create_timer(DELAI_DE_LA_SORTIE, false).timeout
 	_lever_la_barriere()
 	var place: Vector3 = _place_libre()

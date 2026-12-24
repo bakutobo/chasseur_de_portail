@@ -17,6 +17,8 @@ class_name SalleChateau
 ## Tout est en coordonnées de la zone.
 
 signal salle_terminee(numero: int)
+## Annoncé quand le héros franchit le seuil : la salle se ferme derrière lui.
+signal salle_fermee(numero: int)
 
 const PORTAIL: PackedScene = preload("res://scenes/ennemis/portail_creatures/portail_creatures.tscn")
 
@@ -70,6 +72,14 @@ func configurer(numero_salle: int, fiche: Dictionary, liste: Array[PackedScene])
 	_portails_a_poser.assign(fiche.get("portails", []))
 	_apparitions = fiche.get("apparitions", [])
 	_position_annonce = fiche["annonce"]
+
+
+## La salle a été nettoyée avant que le héros ne tombe plus loin : plus personne,
+## et ses herses ne tombent plus. À appeler avant de l'ajouter à la scène.
+func laisser_nettoyee() -> void:
+	_est_lancee = true
+	_apparitions = []
+	_portails_a_poser = []
 
 
 func _ready() -> void:
@@ -218,6 +228,7 @@ func _on_seuil_franchi(_corps: Node3D) -> void:
 	if _est_lancee:
 		return
 	_est_lancee = true
+	salle_fermee.emit(numero)
 	_baisser_les_herses()
 	_annonce.text = nom
 	await get_tree().create_timer(DELAI_AVANT_VAGUE).timeout

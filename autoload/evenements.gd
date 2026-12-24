@@ -112,6 +112,11 @@ signal boss_vaincu
 @warning_ignore("unused_signal")
 signal coffre_ouvert
 
+## Une salle du donjon vient d'être nettoyée : on reprendra à la porte de
+## l'étape `numero` (voir `Partie.noter_l_etape`).
+@warning_ignore("unused_signal")
+signal donjon_avance(numero: int)
+
 ## L'or du héros vient de changer (`gain` : ce qui vient d'arriver, négatif
 ## quand on dépense). La bourse de l'interface écoute.
 @warning_ignore("unused_signal")

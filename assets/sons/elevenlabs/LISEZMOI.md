@@ -26,6 +26,8 @@ pas dans `decoupe_pack.json`.
 Les 3 sons de la fonderie (`eboulement_1`, `eboulement_2` quand un pilier casse,
 `coulee_metal` quand le métal déborde) datent du 22 décembre 2026, un par un aussi.
 Les 2 sons du Contremaître (`chaine_lancee_1`, `contremaitre_rugit_1`) datent du 23 décembre 2026.
+Les 2 sons de la défaite (`defaite_1`, `defaite_2`, un tambour grave et une cloche au loin)
+datent du 24 décembre 2026.
 
 Les sons à variantes s'appellent `nom_1`, `nom_2`... `Sons` (autoload/sons.gd)
 les range par nom et tire une variante au hasard. Un son qui existe ici

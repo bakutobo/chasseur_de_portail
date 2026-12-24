@@ -127,6 +127,10 @@ const POINTS_DE_VIE_DEPART: int = 100
 const DELAI_RENAISSANCE: float = 2.5
 const RALENTI_MORT: float = 0.8
 const INTOUCHABLE_APRES_RENAISSANCE: float = 1.5
+## Sa couche de collision (couche 2 : le héros), et combien d'images il en sort
+## quand il change de zone.
+const COUCHE_DU_HEROS: int = 1 << 1
+const IMAGES_CACHE_DES_SEUILS: int = 3
 const INTOUCHABLE_APRES_TELEPORTATION: float = 0.35
 ## Le héros n'avance pas pendant un coup si une créature est à moins de ça.
 const DISTANCE_SANS_AVANCER: float = 0.9
@@ -170,6 +174,10 @@ var multiplicateur_esquive: float = 1.0
 		distance_camera = valeur
 		if is_node_ready():
 			_bras_camera.spring_length = valeur
+
+## Pour les outils d'essai : vrai, il se relève tout seul là où il est tombé, sans
+## l'écran de défaite (`EcranDefaite`).
+static var renait_tout_seul: bool = false
 
 ## Les points de vie maximum du héros.
 @export var points_de_vie_max: int = POINTS_DE_VIE_DEPART
@@ -526,6 +534,7 @@ func recevoir_coup(coup: Coup) -> bool:
 		_animation.jouer_choc_sur_le_bouclier()
 		return false
 
+	coup.a_contourne_le_bouclier = _combat.leve_le_bouclier and not coup.est_imparable
 	if multiplicateur_degats_recus != 1.0:
 		coup.degats = maxi(1, roundi(coup.degats * multiplicateur_degats_recus))
 	est_intouchable = true
@@ -593,15 +602,22 @@ func _tomber() -> void:
 	Rythme.ralentir(RALENTI_MORT)
 	_animation.jouer_ko()
 	Evenements.heros_mort.emit()
-	# `true` en dernier : ce chrono ignore le ralenti, il dure 2,5 vraies secondes.
-	get_tree().create_timer(DELAI_RENAISSANCE, true, false, true).timeout.connect(_renaitre)
+	if renait_tout_seul:
+		# `true` en dernier : ce chrono ignore le ralenti, il dure 2,5 vraies secondes.
+		get_tree().create_timer(DELAI_RENAISSANCE, true, false, true).timeout.connect(renaitre)
 
 
-func _renaitre() -> void:
+## Il revient avec toute sa vie. `est_debout` : tout de suite debout (il recommence
+## à la porte d'une salle) ; sinon, il se relève là où il est tombé.
+func renaitre(est_debout: bool = false) -> void:
 	est_mort = false
 	points_de_vie = points_de_vie_max
+	if est_debout:
+		_animation.reprendre()
+		immobiliser()
+	else:
+		_animation.jouer_releve()
 	_temps_intouchable = INTOUCHABLE_APRES_RENAISSANCE
-	_animation.jouer_releve()
 	est_intouchable = true
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 	Evenements.heros_renait.emit()
@@ -929,6 +945,17 @@ func _on_zone_changee(_zone: Node3D) -> void:
 	# La scène principale pose le héros sur DepartHeros juste après cette
 	# annonce : on attend la fin de l'image pour lire sa nouvelle orientation.
 	_reprendre_orientation.call_deferred()
+	_se_cacher_des_seuils()
+
+
+# Pendant l'image où la zone change, la physique croit encore le héros à son
+# ancienne place : un héros tombé au milieu d'une salle la refermerait aussitôt.
+# Les zones invisibles (seuils, portails) ne le voient donc qu'un instant plus tard.
+func _se_cacher_des_seuils() -> void:
+	collision_layer = 0
+	for i: int in IMAGES_CACHE_DES_SEUILS:
+		await get_tree().physics_frame
+	collision_layer = COUCHE_DU_HEROS
 
 
 # Le point de départ dit où le héros regarde : la caméra se place derrière.

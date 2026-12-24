@@ -468,7 +468,7 @@ func _on_heros_blesse(coup: Coup) -> void:
 
 
 func _on_zone_changee(zone: Node3D) -> void:
-	if _a_deja_change_de_zone:
+	if _a_deja_change_de_zone and not Partie.est_une_reprise:
 		jouer("portail_entree", null, -6.0)   # Pas au lancement du jeu : on n'a pris aucun portail.
 	_a_deja_change_de_zone = true
 	_zone = String(zone.name)

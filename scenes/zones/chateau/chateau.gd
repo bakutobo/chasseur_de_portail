@@ -20,7 +20,9 @@ class_name Chateau
 ##   - calcule la carte des chemins des créatures (le navmesh), qui contourne
 ##     tout ce qui est solide ;
 ##   - lance l'entrée du boss (`EntreeDuBoss`) quand on entre dans la salle du
-##     trône, et ouvre le portail du retour quand il est vaincu.
+##     trône, et ouvre le portail du retour quand il est vaincu ;
+##   - reprend là où le héros en était (`Partie.etapes_des_donjons`) : il arrive à
+##     la porte de la salle à faire, celles d'avant sont vides.
 ##
 ## Les positions sont celles de Godot : l'avant est -Z. Dans Blender, c'est
 ## +Y : un point (x, y, z) de Blender est (x, z, -y) ici.
@@ -104,6 +106,19 @@ var SALLES: Array[Dictionary] = [
 static func _statue(point: Vector3, regard: Vector3) -> Dictionary:
 	return {"sorte": Apparitions.Sorte.STATUE, "scene": GARDE, "point": point, "regard": regard}
 
+## Les étapes : une par salle (1 à 4), puis le boss, puis son butin s'il n'a pas
+## encore été pris. À chacune, sa porte (là où l'on reprend) et son nom.
+const ETAPE_DU_BOSS: int = 5
+const ETAPE_DU_BUTIN: int = 6
+const PORTES: Array[Array] = [
+	[Vector3(0, 0, 3.0), "la porte de la cour"],
+	[Vector3(0, 0, -31.0), "la porte du grand hall"],
+	[Vector3(0, 6.4, -67.1), "la porte de la galerie"],
+	[Vector3(0, -3, -104.6), "la porte de la crypte"],
+	[Vector3(0, 0, -140.5), "la porte de la salle du trône"],
+	[Vector3(0, 0, -140.5), "la porte de la salle du trône"],
+]
+
 ## La salle du trône : la bande qui lance l'entrée du boss.
 const SEUIL_DU_TRONE: Vector3 = Vector3(0, 2, -147)
 const TAILLE_SEUIL_DU_TRONE: Vector3 = Vector3(28, 4, 2)
@@ -142,6 +157,8 @@ var cristaux_du_trone: Array[OmniLight3D] = []
 var _salles: Array[SalleChateau] = []
 var _cristaux: Array[OmniLight3D] = []
 var _est_boss_lance: bool = false
+# L'étape où l'on en était en arrivant (0 = on commence le château).
+var _etape: int = 0
 
 @onready var _navigation: NavigationRegion3D = $Navigation
 @onready var _decor: Node3D = $Navigation/Decor
@@ -149,12 +166,19 @@ var _est_boss_lance: bool = false
 
 
 func _ready() -> void:
+	_etape = mini(Partie.etape_du_donjon(name), PORTES.size())
+	if _etape > 0:
+		($DepartHeros as Marker3D).position = PORTES[_etape - 1][0]
 	ChateauMatieres.habiller(_decor)
 	_regler_les_ombres()
 	_allumer_le_decor()
 	_creer_les_salles()
 	_creer_le_seuil_du_trone()
 	_poser_la_poussiere()
+	if _etape == ETAPE_DU_BUTIN:
+		_est_boss_lance = true
+		_entree_du_boss.est_vide = true
+		_ouvrir_la_sortie()
 	_entree_du_boss.boss_vaincu.connect(_on_boss_vaincu)
 	# Avant de calculer la carte : elle doit contourner ces boîtes.
 	_navigation.add_child(DECOR_SOLIDE.instantiate())
@@ -273,6 +297,10 @@ func _creer_les_salles() -> void:
 		liste.shuffle()
 		var salle := SalleChateau.new()
 		salle.configurer(i + 1, fiche, liste)
+		if salle.numero < _etape:
+			salle.laisser_nettoyee()
+		salle.salle_fermee.connect(Partie.noter_l_etape)
+		salle.salle_terminee.connect(func(numero: int) -> void: Partie.noter_l_etape(numero + 1))
 		add_child(salle)
 		_salles.append(salle)
 
@@ -340,12 +368,32 @@ func _on_seuil_du_trone_franchi(corps: Node3D) -> void:
 	if _est_boss_lance or not corps is Heros:
 		return
 	_est_boss_lance = true
-	_entree_du_boss.lancer(corps as Heros, self)
+	Partie.noter_l_etape(ETAPE_DU_BOSS)
+	# On recommence le combat : la version courte.
+	_entree_du_boss.lancer(corps as Heros, self, _etape == ETAPE_DU_BOSS)
+
+
+## On rentre sans avoir fini : répond la ville où aller (une clé de `Sauvegarde.VILLES`).
+func preparer_le_retour() -> String:
+	return "VilleAccueil"
+
+
+## Là où l'on reprend si l'on tombe maintenant (pour l'écran de défaite).
+func lieu_de_reprise() -> String:
+	return PORTES[clampi(Partie.etape_du_donjon(name), 1, PORTES.size()) - 1][1]
 
 
 func _on_boss_vaincu() -> void:
+	# Noté tout de suite : si l'on quitte le jeu avant d'ouvrir le coffre, il
+	# attendra, avec son fruit.
+	Partie.noter_l_etape(ETAPE_DU_BUTIN)
 	await get_tree().create_timer(DELAI_SORTIE_APRES_BOSS).timeout
 	_entree_du_boss.ouvrir_les_portes()
+	_ouvrir_la_sortie()
+
+
+# Le portail du retour et le coffre du butin.
+func _ouvrir_la_sortie() -> void:
 	var sortie: PortailZone = PORTAIL_ZONE.instantiate() as PortailZone
 	sortie.zone = ZONE_DE_RETOUR
 	sortie.titre = "Retour à la ville"

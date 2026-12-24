@@ -24,6 +24,7 @@ var _rates: int = 0
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	seed(2026)
 	add_child((load("res://scenes/principal/principal.tscn") as PackedScene).instantiate())
 	Partie.changer_zone(SALLE)

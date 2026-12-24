@@ -97,6 +97,8 @@ var PLANS: Dictionary = {
 }
 
 var est_en_cours: bool = false
+## Vrai si le boss a déjà été vaincu : le trône est vide.
+var est_vide: bool = false
 
 var _chateau: Chateau = null
 var _heros: Heros = null
@@ -142,6 +144,8 @@ func _prechauffer() -> void:
 
 ## Le boss attend sur son trône, immobile, intouchable, les yeux éteints.
 func installer_le_boss() -> void:
+	if est_vide:
+		return
 	var trone: Node3D = _repere("Trone")
 	_boss = BOSS.instantiate() as Boss
 	_chateau.add_child(_boss)
@@ -172,7 +176,8 @@ func installer_le_boss() -> void:
 
 
 ## Lance la cinématique. `chateau` : la zone (elle connaît les feux).
-func lancer(heros: Heros, chateau: Chateau) -> void:
+## `est_courte` : juste son nom (1,4 s), pour recommencer le combat.
+func lancer(heros: Heros, chateau: Chateau, est_courte: bool = false) -> void:
 	_heros = heros
 	_chateau = chateau
 	est_en_cours = true
@@ -189,9 +194,12 @@ func lancer(heros: Heros, chateau: Chateau) -> void:
 	_cinematique = Cinematique.new()
 	add_child(_cinematique)
 	_cinematique.montrer_les_bandes()
-	_cinematique.montrer_le_rappel(_peut_passer)
+	_cinematique.montrer_le_rappel(_peut_passer and not est_courte)
 	_fabriquer_la_porte_fermee()
-	_jouer_la_recette()
+	if est_courte:
+		_passer()
+	else:
+		_jouer_la_recette()
 
 
 ## Après le boss : les portes se rouvrent.

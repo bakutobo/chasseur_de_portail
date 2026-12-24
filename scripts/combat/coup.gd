@@ -34,3 +34,9 @@ var est_sans_reaction: bool = false
 var est_une_fleche: bool = false
 ## Celui qui a donné le coup (pour savoir à qui renvoyer un contre).
 var attaquant: Node3D = null
+## Quel coup c'est, pour le dire au joueur s'il en tombe : une clé de
+## `NomsDesCoups` (« Rodeur », « ChevalierNeant/charge »...).
+var nom: StringName = &""
+## Vrai si le héros avait levé son bouclier, mais que le coup est arrivé par
+## derrière (rempli par le héros).
+var a_contourne_le_bouclier: bool = false

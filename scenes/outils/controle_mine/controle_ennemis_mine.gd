@@ -20,6 +20,7 @@ var _echecs: int = 0
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	add_child((load("res://scenes/principal/principal.tscn") as PackedScene).instantiate())
 	await _images(120)
 	Partie.changer_zone(SALLE)

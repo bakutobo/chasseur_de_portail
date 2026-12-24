@@ -78,6 +78,7 @@ var _instant: int = 0
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--sortie="):
 			_sortie = argument.get_slice("=", 1)

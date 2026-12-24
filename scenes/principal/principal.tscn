@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://ui/barre_boss/barre_boss.tscn" id="9_boss"]
 [ext_resource type="Script" path="res://ui/bourse/bourse.gd" id="10_bourse"]
 [ext_resource type="Script" path="res://ui/viseur_arc/viseur_arc.gd" id="11_viseur"]
+[ext_resource type="Script" path="res://ui/ecran_defaite/ecran_defaite.gd" id="12_defaite"]
 
 [node name="Principal" type="Node"]
 script = ExtResource("1_script")
@@ -42,3 +43,6 @@ script = ExtResource("11_viseur")
 script = ExtResource("10_bourse")
 
 [node name="AideCombat" parent="Interface" instance=ExtResource("3_aide")]
+
+[node name="EcranDefaite" type="CanvasLayer" parent="."]
+script = ExtResource("12_defaite")

@@ -91,4 +91,5 @@ func _physics_process(_delta: float) -> void:
 	brulure.direction = (heros.global_position - global_position) * Vector3(1, 0, 1)
 	brulure.direction = brulure.direction.normalized()
 	brulure.force_recul = RECUL
+	brulure.nom = &"CouleeMetal"
 	heros.recevoir_coup(brulure)

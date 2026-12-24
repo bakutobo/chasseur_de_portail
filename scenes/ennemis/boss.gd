@@ -577,6 +577,7 @@ func _donner_coup(cibles: Array[Node3D], multiplicateur: float, est_imparable: b
 		coup.force_recul = recul_du_coup
 		coup.est_imparable = est_imparable
 		coup.attaquant = self
+		coup.nom = nom_du_coup(_derniere_attaque)
 		var vie_avant: Variant = touche.get("points_de_vie")
 		touche.recevoir_coup(coup)
 		# Le coup a vraiment blessé (ni paré, ni esquivé) : arrêt sur image.

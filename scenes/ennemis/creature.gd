@@ -695,6 +695,13 @@ func _rendre_son_jeton() -> void:
 	JetonsDAttaque.rendre(self)
 
 
+## Le nom d'un de ses coups, pour la fiche (`Coup.nom`) : « Rodeur », ou
+## « MageNeant/pilier » si elle a plusieurs gestes.
+func nom_du_coup(geste: StringName = &"") -> StringName:
+	var sorte: String = (get_script() as Script).get_global_name()
+	return StringName(sorte if geste == &"" else sorte + "/" + geste)
+
+
 ## Envoie la fiche du coup à chaque cible de la liste.
 func _blesser(cibles: Array[Node3D], multiplicateur: float = 1.0) -> void:
 	for touche: Node3D in cibles:
@@ -707,6 +714,7 @@ func _blesser(cibles: Array[Node3D], multiplicateur: float = 1.0) -> void:
 			coup.direction = direction_regard()
 		coup.force_recul = recul_du_coup
 		coup.attaquant = self
+		coup.nom = nom_du_coup()
 		touche.recevoir_coup(coup)
 
 
@@ -730,6 +738,14 @@ func _direction_vers(destination: Vector3) -> Vector3:
 		_navigation.target_position = destination
 	var etape: Vector3 = _navigation.get_next_path_position()
 	var fleche: Vector3 = _a_plat(etape - global_position)
+	# En haut d'une rampe, la carte flotte un peu plus haut qu'ailleurs : la créature
+	# est sur cette étape, mais `Navigation` la croit à côté. On vise la suivante,
+	# sinon elle s'arrête là pour toujours.
+	var chemin: PackedVector3Array = _navigation.get_current_navigation_path()
+	var suivante: int = _navigation.get_current_navigation_path_index() + 1
+	while fleche.length() < DISTANCE_D_UNE_ETAPE and suivante < chemin.size():
+		fleche = _a_plat(chemin[suivante] - global_position)
+		suivante += 1
 	if _navigation.is_navigation_finished() or fleche.length() < 0.05:
 		fleche = _a_plat(destination - global_position)
 	if fleche.length() < 0.001:

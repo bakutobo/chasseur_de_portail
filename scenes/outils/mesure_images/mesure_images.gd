@@ -32,6 +32,7 @@ func _process(_delta: float) -> void:
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	var jeu: Node = (load("res://scenes/principal/principal.tscn") as PackedScene).instantiate()
 	add_child(jeu)
 	await _attendre(3.0)

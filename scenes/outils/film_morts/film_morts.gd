@@ -20,6 +20,7 @@ var _vue: Vector3
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	var nombre: int = 5
 	for argument: String in OS.get_cmdline_user_args():
 		if argument == "--sans":

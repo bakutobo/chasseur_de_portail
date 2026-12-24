@@ -14,10 +14,6 @@ const DUREE_MESSAGE: float = 0.9
 const COULEUR_CONTRE: Color = StyleJeu.LAITON_CLAIR
 const COULEUR_ESQUIVE: Color = StyleJeu.TEXTE
 const COULEUR_CRITIQUE: Color = StyleJeu.LAITON_CLAIR
-const COULEUR_MORT: Color = StyleJeu.SANG_VIF
-const COULEUR_RENAISSANCE: Color = StyleJeu.TEXTE
-## Le message de chute dure autant que la chute du héros.
-const DUREE_MESSAGE_MORT: float = 2.4
 
 var _animation: Tween = null
 var _arc_en_main: bool = false
@@ -44,8 +40,6 @@ func _ready() -> void:
 	Evenements.contre_reussi.connect(_on_contre_reussi)
 	Evenements.esquive_parfaite.connect(_on_esquive_parfaite)
 	Evenements.tir_parfait.connect(_on_tir_parfait)
-	Evenements.heros_mort.connect(_on_heros_mort)
-	Evenements.heros_renait.connect(_on_heros_renait)
 
 
 # F1 ouvre et ferme la liste des touches.
@@ -85,19 +79,11 @@ func _on_tir_parfait() -> void:
 	_afficher_message("TIR PARFAIT", StyleJeu.LAITON_CLAIR)
 
 
-func _on_heros_mort() -> void:
-	_afficher_message("VOUS ÊTES TOMBÉ", COULEUR_MORT, DUREE_MESSAGE_MORT)
-
-
-func _on_heros_renait() -> void:
-	_afficher_message("DEBOUT", COULEUR_RENAISSANCE)
-
-
 # Le mot apparaît d'un coup, puis s'efface doucement.
-func _afficher_message(texte: String, couleur: Color, duree: float = DUREE_MESSAGE) -> void:
+func _afficher_message(texte: String, couleur: Color) -> void:
 	_message.text = texte
 	_message.modulate = couleur
 	if _animation != null:
 		_animation.kill()
 	_animation = create_tween()
-	_animation.tween_property(_message, "modulate:a", 0.0, duree)
+	_animation.tween_property(_message, "modulate:a", 0.0, DUREE_MESSAGE)

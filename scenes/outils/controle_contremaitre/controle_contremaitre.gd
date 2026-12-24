@@ -24,6 +24,7 @@ var _echecs: int = 0
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	var jeu: Node = ESSAI.instantiate()
 	var est_en_images: bool = "--captures" in OS.get_cmdline_user_args()
 	if est_en_images:

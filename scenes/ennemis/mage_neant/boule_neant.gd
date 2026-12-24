@@ -42,6 +42,7 @@ var _direction: Vector3 = Vector3.FORWARD
 var _degats: int = 1
 var _recul: float = 0.0
 var _lanceur: Node3D = null
+var _nom: StringName = &""   # La clé de ce coup (voir `Coup.nom`).
 var _temps_restant: float = DUREE_DE_VIE
 var _est_renvoyee: bool = false
 var _hauteur_de_vol: float = INF   # INF = elle garde sa hauteur de départ.
@@ -120,11 +121,12 @@ func _une_etincelle() -> Mesh:
 
 
 ## Lance la boule vers `direction`. À appeler une fois la boule posée au départ.
-func lancer(direction: Vector3, degats: int, recul: float, lanceur: Node3D) -> void:
+func lancer(direction: Vector3, degats: int, recul: float, lanceur: Node3D, nom: StringName = &"") -> void:
 	_direction = direction.normalized()
 	_degats = degats
 	_recul = recul
 	_lanceur = lanceur
+	_nom = nom
 
 
 func _on_body_entered(corps: Node3D) -> void:
@@ -150,6 +152,7 @@ func _on_body_entered(corps: Node3D) -> void:
 
 	coup.degats = _degats
 	coup.force_recul = _recul
+	coup.nom = _nom
 	corps.recevoir_coup(coup)
 	# Si le héros était en garde, `_on_contre_reussi` vient de la renvoyer.
 	if not _est_renvoyee:

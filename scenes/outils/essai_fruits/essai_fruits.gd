@@ -45,6 +45,7 @@ func _laisser_le_clavier_et_la_souris() -> void:
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--partie="):
 			_partie = argument.get_slice("=", 1)

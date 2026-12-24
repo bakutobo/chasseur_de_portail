@@ -52,6 +52,13 @@ func configurer(numero_salle: int, fiche: Dictionary, liste: Array[PackedScene])
 	_apparitions = _groupes   # Pas de portail : tout passe par les groupes.
 
 
+func laisser_nettoyee() -> void:
+	super()
+	_groupes = []
+	_rattrapage = []
+	_est_ouverte = true
+
+
 ## Vrai quand toutes ses créatures sont battues.
 func est_nettoyee() -> bool:
 	return _est_ouverte and _en_vie <= 0 and _a_venir <= 0

@@ -22,6 +22,9 @@ class_name Mine
 ## LES COMBATS : une salle par lieu, sauf la fonderie (tableau SALLES, voir
 ## `SalleMine`).
 ##
+## REPRENDRE : un héros qui tombe, ou qui revient, arrive à la porte de la salle à
+## faire (`Partie.etapes_des_donjons`, `PORTES`) ; celles d'avant restent vides.
+##
 ## Le décor vient de Blender (`assets/modeles/scripts_blender/mine.py`), sa lumière
 ## de `AmbianceMine`. Le combat de la fonderie est dans `EntreeDuContremaitre`
 ## (repères `BossApparition` et `SeuilDuBoss`). L'avant est −Z.
@@ -102,6 +105,16 @@ const SALLES: Array[Dictionary] = [
 					[Vector3(46, -23, -138), Vector3(41.4, -23, -138), [PIOCHEUR, PORTE_LANTERNE, OMBRE_RAPIDE]]]},
 		]},
 ]
+## Les étapes : une par salle (1 à 4), puis le boss. À chacune, sa porte (là où
+## l'on reprend) et son nom.
+const ETAPE_DU_BOSS: int = 5
+const PORTES: Array[Array] = [
+	[Vector3(0, 0, 0), "l'entrée de la mine"],
+	[Vector3(0, 0, -27.4), "la porte du puits"],
+	[Vector3(0, -14.05, -64.6), "la porte de la galerie noire"],
+	[Vector3(24, -19.65, -106.8), "la porte de la grande veine"],
+	[Vector3(24, -27, -165.0), "la porte de la fonderie"],
+]
 ## Une créature tombée ne revient pas à moins de cette distance du héros.
 const ECART_AU_RETOUR: float = 5.0
 ## Un endroit compte comme « le dernier sol » après tant d'images de suite les
@@ -116,6 +129,8 @@ var _salles: Array[SalleMine] = []
 var _piliers: Array[PilierFonderie] = []
 var _coulees: Array[CouleeMetal] = []
 var _entree_du_boss: EntreeDuContremaitre = null
+# L'étape où l'on en était en arrivant (0 = on commence la mine).
+var _etape: int = 0
 
 @onready var _navigation: NavigationRegion3D = $Navigation
 @onready var _depart_heros: Marker3D = $DepartHeros
@@ -124,16 +139,40 @@ var _entree_du_boss: EntreeDuContremaitre = null
 
 
 func _ready() -> void:
+	_etape = mini(Partie.etape_du_donjon(name), PORTES.size())
+	if _etape > 0:
+		_depart_heros.position = PORTES[_etape - 1][0]
 	_dernier_sol = _depart_heros.global_position
 	_preparer_la_fonderie()   # avant la carte des chemins : elle contourne les piliers
 	_navigation.bake_navigation_mesh(true)
 	for i: int in SALLES.size():
 		var salle := SalleMine.new()
 		salle.configurer(i + 1, SALLES[i], [] as Array[PackedScene])
+		if salle.numero < _etape:
+			salle.laisser_nettoyee()
+		salle.salle_fermee.connect(Partie.noter_l_etape)
+		salle.salle_terminee.connect(func(numero: int) -> void: Partie.noter_l_etape(numero + 1))
 		add_child(salle)
 		_salles.append(salle)
 	_entree_du_boss = EntreeDuContremaitre.new()
 	add_child(_entree_du_boss)
+
+
+## Vrai si le héros revient affronter le boss : son entrée est la version courte.
+func est_une_revanche() -> bool:
+	return _etape == ETAPE_DU_BOSS
+
+
+## On rentre sans avoir fini : répond la ville où aller (une clé de `Sauvegarde.VILLES`).
+## Le héros y arrivera devant l'entrée de la mine.
+func preparer_le_retour() -> String:
+	Brumefer.vient_de_la_mine = true
+	return "Brumefer"
+
+
+## Là où l'on reprend si l'on tombe maintenant (pour l'écran de défaite).
+func lieu_de_reprise() -> String:
+	return PORTES[clampi(Partie.etape_du_donjon(name), 1, PORTES.size()) - 1][1]
 
 
 ## Les salles de combat, dans l'ordre de la descente.

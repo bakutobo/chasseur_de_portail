@@ -283,4 +283,5 @@ func _frapper() -> void:
 		coup.direction = (cible.global_position - global_position).slide(Vector3.UP).normalized()
 		coup.force_recul = RECUL_FRAPPE
 		coup.attaquant = self
+		coup.nom = &"Mannequin"
 		cible.recevoir_coup(coup)

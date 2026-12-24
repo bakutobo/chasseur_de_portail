@@ -11,6 +11,7 @@ var _debut_du_plan: int = 0
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	var jeu: Node = (load("res://scenes/principal/principal.tscn") as PackedScene).instantiate()
 	add_child(jeu)
 	_laisser_le_clavier_et_la_souris()

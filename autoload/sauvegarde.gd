@@ -12,8 +12,10 @@ extends Node
 ## jamais à la vraie partie.
 ##
 ## QUAND ON SAUVE : arrivée dans une ville, achat, fruit mangé en ville, mort
-## d'un boss, ouverture d'un coffre, fermeture de la fenêtre en ville. Quitter
-## au milieu d'un donjon fait donc reprendre dans la dernière ville.
+## d'un boss, ouverture d'un coffre, salle de donjon nettoyée, fermeture de la
+## fenêtre en ville. Quitter au milieu d'un donjon fait reprendre dans la dernière
+## ville, et le donjon attend à la porte de la salle où l'on en était
+## (`Partie.etapes_des_donjons`).
 ##
 ## UN FICHIER ABÎMÉ NE CASSE RIEN : on écrit d'abord un fichier à part, puis on
 ## le renomme, et la sauvegarde d'avant est gardée à côté (« .copie »). Si le
@@ -44,9 +46,10 @@ const VILLES: Dictionary = {
 const CHAMPS_DE_PARTIE: Array[String] = [
 	"or_", "potions", "palier_epee", "niveau", "experience", "points_de_competence",
 	"fruits_trouves", "portail_de_la_ville_a_surgi", "cinematique_du_boss_vue",
-	"donjons_liberes", "possede_l_arc", "fleches",
+	"donjons_liberes", "possede_l_arc", "fleches", "etapes_des_donjons",
 ]
 const GRAND: int = 9_999_999
+const ETAPES_MAX: int = 99
 
 ## Vrai seulement quand on joue depuis l'écran titre.
 var est_active: bool = false
@@ -79,6 +82,7 @@ func _ready() -> void:
 	Evenements.pouvoir_change.connect(_on_pouvoir_change)
 	Evenements.boss_vaincu.connect(demander)
 	Evenements.coffre_ouvert.connect(demander)
+	Evenements.donjon_avance.connect(_on_donjon_avance)
 
 
 func _notification(quoi: int) -> void:
@@ -266,6 +270,7 @@ func _verifier_partie(lu: Dictionary) -> Dictionary:
 					partie[champ] = valeur
 	partie["fruits_trouves"] = _noms_connus(lu.get("fruits_trouves"), PouvoirsHeros.FRUITS.keys())
 	partie["donjons_liberes"] = _noms_connus(lu.get("donjons_liberes"), Partie.DONJONS)
+	partie["etapes_des_donjons"] = _etapes_connues(lu.get("etapes_des_donjons"))
 	# Une barre d'XP déjà pleine n'existe pas : le niveau serait passé.
 	partie["experience"] = mini(partie["experience"], Partie.xp_pour_niveau_suivant(partie["niveau"]) - 1)
 	return partie
@@ -307,6 +312,17 @@ func _noms_connus(valeur: Variant, connus: Array) -> Array[String]:
 	return noms
 
 
+# Où l'on en est dans les donjons que le jeu connaît.
+func _etapes_connues(valeur: Variant) -> Dictionary:
+	var etapes: Dictionary = {}
+	if valeur is Dictionary:
+		for donjon: String in Partie.DONJONS:
+			var etape: int = _entier(valeur.get(donjon), 0, ETAPES_MAX, 0)
+			if etape > 0:
+				etapes[donjon] = etape
+	return etapes
+
+
 # Une `Partie` toute neuve, juste pour lire ses valeurs de départ.
 func _valeurs_de_depart() -> Dictionary:
 	var neuve: Node = (Partie.get_script() as GDScript).new()
@@ -341,4 +357,10 @@ func _on_or_change(_total: int, gain: int) -> void:
 
 func _on_pouvoir_change(_fruit: String) -> void:
 	if est_en_ville():
+		demander()
+
+
+# La première étape, c'est seulement l'entrée du donjon : rien de gagné encore.
+func _on_donjon_avance(numero: int) -> void:
+	if numero > 1:
 		demander()

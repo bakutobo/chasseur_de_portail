@@ -31,6 +31,7 @@ var _fonce: bool = false
 
 
 func _ready() -> void:
+	Heros.renait_tout_seul = true   # sans l'écran de défaite
 	seed(7)
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--graine="):

@@ -71,6 +71,17 @@ var creatures_du_donjon: int = 0
 var fruits_trouves: Array[String] = []
 ## Les donjons dont le boss a été vaincu (des noms de `DONJONS`).
 var donjons_liberes: Array[String] = []
+## Où l'on en est dans chaque donjon commencé : { son nom : le numéro de la
+## salle à faire }. Un héros qui tombe, ou qui rentre en ville, reprend à la
+## porte de cette salle ; celles d'avant restent nettoyées. Chaque donjon numérote
+## ses étapes et les note (`noter_l_etape`) ; il disparaît d'ici une fois fini.
+var etapes_des_donjons: Dictionary = {}
+## Ce que le héros portait en passant la dernière porte : il le retrouve s'il tombe.
+var potions_a_la_porte: int = POTIONS_DE_DEPART
+var fleches_a_la_porte: int = 0
+## Vrai pendant qu'on recharge le donjon pour recommencer une salle : on n'a
+## pris aucun portail.
+var est_une_reprise: bool = false
 
 ## Vrai une fois que le portail a surgi sur la place de la ville : la
 ## séquence ne se joue qu'une fois par partie (voir `sequence_portail.gd`).
@@ -94,6 +105,7 @@ var _derniere_demande: int = 0
 func _ready() -> void:
 	Evenements.ennemi_tue.connect(_on_ennemi_tue)
 	Evenements.boss_vaincu.connect(_on_boss_vaincu)
+	Evenements.coffre_ouvert.connect(oublier_l_etape)
 	# Un instant plus tard, pour que la barre d'XP soit déjà là pour écouter.
 	_annoncer_xp.call_deferred()
 	_annoncer_la_bourse.call_deferred()
@@ -139,6 +151,14 @@ func changer_zone(chemin_scene: String) -> void:
 	_changer_zone_maintenant.call_deferred(chemin_scene)
 
 
+## Le héros est tombé et recommence : le même lieu est refait à neuf. L'or déjà
+## mis de côté le reste, les potions et les flèches sont celles de la porte.
+## C'est le donjon qui choisit d'où l'on repart (voir `etapes_des_donjons`).
+func recommencer() -> void:
+	rendre_ce_qu_il_avait_a_la_porte()
+	_changer_zone_maintenant.call_deferred(zone_actuelle.scene_file_path, true)
+
+
 ## Commence à lire le fichier d'une zone en arrière-plan (sur un autre fil
 ## du processeur), pour qu'il soit prêt quand on y entrera : le jeu ne se
 ## fige pas pendant la lecture. Par exemple dès que le portail de sortie
@@ -156,7 +176,7 @@ func _une_zone_se_lit() -> bool:
 		return ResourceLoader.load_threaded_get_status(chemin) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
-func _changer_zone_maintenant(chemin_scene: String) -> void:
+func _changer_zone_maintenant(chemin_scene: String, pour_recommencer: bool = false) -> void:
 	if _conteneur_zone == null:
 		push_error("Partie.demarrer() doit être appelée avant de changer de zone.")
 		return
@@ -181,9 +201,11 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 		return
 
 	# L'or du donjon qu'on quitte sans avoir ouvert le coffre n'est pas perdu.
-	if or_du_donjon > 0:
-		donner_l_or_du_donjon()
-	creatures_du_donjon = 0
+	est_une_reprise = pour_recommencer
+	if not pour_recommencer:
+		if or_du_donjon > 0:
+			donner_l_or_du_donjon()
+		creatures_du_donjon = 0
 
 	# 1. On enlève l'ancienne zone, s'il y en a une.
 	if zone_actuelle != null:
@@ -196,9 +218,11 @@ func _changer_zone_maintenant(chemin_scene: String) -> void:
 
 	if possede_l_arc and String(zone_actuelle.name) == VILLE_QUI_REMPLIT_LE_CARQUOIS:
 		remplir_le_carquois()
+	_retenir_ce_qu_il_porte()
 
 	# 3. On prévient tout le monde.
 	Evenements.zone_changee.emit(zone_actuelle)
+	est_une_reprise = false
 
 
 func _monter_de_niveau() -> void:
@@ -242,6 +266,40 @@ func _on_boss_vaincu() -> void:
 ## Vrai si l'on est dans un donjon (l'or y est mis de côté jusqu'au coffre).
 func est_dans_un_donjon() -> bool:
 	return zone_actuelle != null and String(zone_actuelle.name) in DONJONS
+
+
+## L'étape où l'on en est dans ce donjon. 0 = pas commencé, ou déjà fini.
+func etape_du_donjon(donjon: String) -> int:
+	return etapes_des_donjons.get(donjon, 0)
+
+
+## Le héros passe la porte de l'étape `numero` du donjon où il est : c'est là
+## qu'il reprendra, avec ce qu'il porte maintenant.
+func noter_l_etape(numero: int) -> void:
+	_retenir_ce_qu_il_porte()
+	if not est_dans_un_donjon() or etape_du_donjon(zone_actuelle.name) == numero:
+		return
+	etapes_des_donjons[String(zone_actuelle.name)] = numero
+	Evenements.donjon_avance.emit(numero)
+
+
+## Le donjon où l'on est est fini : la prochaine fois, il recommence au début.
+func oublier_l_etape() -> void:
+	if zone_actuelle != null:
+		etapes_des_donjons.erase(String(zone_actuelle.name))
+
+
+func _retenir_ce_qu_il_porte() -> void:
+	potions_a_la_porte = potions
+	fleches_a_la_porte = fleches
+
+
+## Le héros est tombé : il retrouve les potions et les flèches de la porte.
+func rendre_ce_qu_il_avait_a_la_porte() -> void:
+	potions = potions_a_la_porte
+	fleches = fleches_a_la_porte
+	Evenements.potions_changees.emit(potions, POTIONS_MAX)
+	Evenements.fleches_changees.emit(fleches, FLECHES_MAX)
 
 
 ## Donne d'un coup l'or mis de côté dans le donjon. Répond combien.

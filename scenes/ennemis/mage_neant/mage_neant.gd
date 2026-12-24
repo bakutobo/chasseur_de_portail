@@ -208,7 +208,8 @@ func _lancer_une_boule(direction: Vector3, degats_de_la_boule: int, taille: floa
 	boule.scale = Vector3.ONE * taille
 	boule.global_position = _depart_du_tir()
 	boule.viser_la_hauteur(global_position.y + HAUTEUR_TIR)
-	boule.lancer(direction, degats_de_la_boule, recul_du_coup, self)
+	boule.lancer(direction, degats_de_la_boule, recul_du_coup, self,
+			nom_du_coup(&"rafale" if _sort == Sort.RAFALE else &"boule"))
 
 
 # --- Ce qui se voit pendant la préparation ----------------------------------

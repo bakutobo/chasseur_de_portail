@@ -129,6 +129,7 @@ func _blesser() -> void:
 		coup.direction = vers_dehors.normalized() if vers_dehors.length() > 0.05 else Vector3.FORWARD
 		coup.force_recul = RECUL
 		coup.attaquant = self
+		coup.nom = &"MageNeant/pilier"
 		touche.recevoir_coup(coup)
 
 

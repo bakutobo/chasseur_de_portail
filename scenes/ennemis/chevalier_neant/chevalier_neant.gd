@@ -383,5 +383,6 @@ func _tirer_une_salve() -> void:
 		get_parent().add_child(onde, true)
 		var depart: Vector3 = global_position + Vector3.UP * ONDES_HAUTEUR + direction * ONDES_AVANCE
 		onde.global_transform = Transform3D(Basis.looking_at(direction, Vector3.UP), depart)
-		onde.lancer(direction, maxi(1, roundi(degats * ONDES_DEGATS)), recul_du_coup * 0.5, self)
+		onde.lancer(direction, maxi(1, roundi(degats * ONDES_DEGATS)), recul_du_coup * 0.5, self,
+				nom_du_coup(&"ondes_de_lame"))
 		_ondes.append(onde)
