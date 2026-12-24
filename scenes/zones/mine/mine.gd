@@ -156,6 +156,11 @@ func coulees() -> Array[CouleeMetal]:
 	return _coulees
 
 
+## Appelé par `Prechauffage` au chargement : les effets propres à la mine.
+func montrer_ses_effets(devant: Vector3) -> Array[Node3D]:
+	return [PilierFonderie.montrer_un_apercu(self, devant)]
+
+
 func _preparer_la_fonderie() -> void:
 	for i: int in COINS_DES_PILIERS.size():
 		var coin: Vector2 = COINS_DES_PILIERS[i]

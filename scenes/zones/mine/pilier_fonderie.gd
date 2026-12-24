@@ -30,12 +30,15 @@ const ELAN: float = 2.6
 const HASARD: float = 1.6
 ## Elles restent peu, puis s'enfoncent dans le sol : le boss sonné doit se voir.
 const DUREE_DES_BLOCS: float = 2.1
-const DUREE_DE_L_ENFONCEMENT: float = 0.9
-const PROFONDEUR: float = 2.3
+const DUREE_DE_L_ENFONCEMENT: float = 1.1
+## La taille d'un gros bloc : le tas s'enfonce de sa hauteur, plus ça.
+const TAILLE_D_UN_BLOC: float = 1.6
 const SECOUSSE: float = 0.8
 const COULEUR_POUSSIERE: Color = Color(0.72, 0.67, 0.62, 0.42)
 ## Les petits éclats qui sautent avec les blocs.
 const NOMBRE_D_ECLATS: int = 90
+## Les deux morceaux qui restent en place.
+const FIXES: Array[StringName] = [&"Souche", &"Moignon"]
 
 ## Une bouffée de fumée : la même image pour tous les piliers.
 const COTE_DE_LA_FUMEE: int = 96
@@ -61,6 +64,24 @@ static func poser(parent: Node3D, pied: Vector3, entier: MeshInstance3D, lampe: 
 	parent.add_child(pilier, true)
 	pilier.global_position = pied
 	return pilier
+
+
+## Montre en tout petit, à `devant`, un pilier cassé, sa poussière et ses éclats :
+## la carte graphique les prépare au chargement. Sans ça, l'image se figeait une
+## seconde au premier pilier cassé (voir `Prechauffage`, qui efface l'aperçu).
+static func montrer_un_apercu(parent: Node3D, devant: Vector3) -> Node3D:
+	var apercu := Node3D.new()
+	parent.add_child(apercu)
+	apercu.global_position = devant
+	apercu.scale = Vector3.ONE * 0.01
+	var morceaux: Node3D = MORCEAUX.instantiate() as Node3D
+	apercu.add_child(morceaux)
+	for maillage: MeshInstance3D in morceaux.find_children("*", "MeshInstance3D", true, false):
+		MatieresMine.habiller_un(maillage, maillage.name not in FIXES)
+	for jet: GPUParticles3D in [_jet_de_poussiere(8, Vector3.ONE), _jet_d_eclats()]:
+		apercu.add_child(jet)
+		jet.emitting = true
+	return apercu
 
 
 func _ready() -> void:
@@ -119,7 +140,7 @@ func _preparer_les_morceaux() -> void:
 	_debris.visible = false
 	add_child(_debris)
 	for maillage: MeshInstance3D in _debris.find_children("*", "MeshInstance3D", true, false):
-		var est_fixe: bool = maillage.name in [&"Souche", &"Moignon"]
+		var est_fixe: bool = maillage.name in FIXES
 		MatieresMine.habiller_un(maillage, not est_fixe)
 		if est_fixe:
 			continue
@@ -143,11 +164,16 @@ func _preparer_les_morceaux() -> void:
 
 
 func _enfoncer_les_blocs() -> void:
+	# Le tas entier descend d'autant : sinon, les pierres du dessus
+	# disparaîtraient en l'air.
+	var profondeur: float = TAILLE_D_UN_BLOC
+	for bloc: RigidBody3D in _blocs:
+		profondeur = maxf(profondeur, bloc.global_position.y - global_position.y + TAILLE_D_UN_BLOC)
 	var fin: Tween = create_tween().set_parallel()
 	for bloc: RigidBody3D in _blocs:
 		bloc.freeze = true
 		bloc.collision_layer = 0
-		fin.tween_property(bloc, "global_position:y", bloc.global_position.y - PROFONDEUR, DUREE_DE_L_ENFONCEMENT) \
+		fin.tween_property(bloc, "global_position:y", bloc.global_position.y - profondeur, DUREE_DE_L_ENFONCEMENT) \
 				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	fin.chain().tween_callback(func() -> void:
 		for bloc: RigidBody3D in _blocs:
@@ -157,12 +183,12 @@ func _enfoncer_les_blocs() -> void:
 
 func _soulever_la_poussiere() -> void:
 	# Le nuage qui sort du pilier, puis celui que les pierres soulèvent au sol.
-	_souffler(80, Vector3(1.2, 3.6, 1.2), 4.5, 0.0)
-	_souffler(70, Vector3(2.6, 0.3, 2.6), 0.8, 0.55)
-	_projeter_les_eclats()
+	_lancer(_jet_de_poussiere(80, Vector3(1.2, 3.6, 1.2)), 4.5, 0.0)
+	_lancer(_jet_de_poussiere(70, Vector3(2.6, 0.3, 2.6)), 0.8, 0.55)
+	_lancer(_jet_d_eclats(), 3.6, 0.0)
 
 
-func _souffler(nombre: int, etendue: Vector3, hauteur: float, attente: float) -> void:
+static func _jet_de_poussiere(nombre: int, etendue: Vector3) -> GPUParticles3D:
 	var mouvement := ParticleProcessMaterial.new()
 	mouvement.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	mouvement.emission_box_extents = etendue
@@ -196,10 +222,10 @@ func _souffler(nombre: int, etendue: Vector3, hauteur: float, attente: float) ->
 	var carre := QuadMesh.new()
 	carre.size = Vector2.ONE * 2.8
 	carre.material = matiere
-	_lancer(carre, mouvement, nombre, 3.6, hauteur, attente)
+	return _jet(carre, mouvement, nombre, 3.6)
 
 
-func _projeter_les_eclats() -> void:
+static func _jet_d_eclats() -> GPUParticles3D:
 	var mouvement := ParticleProcessMaterial.new()
 	mouvement.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	mouvement.emission_box_extents = Vector3(1.1, 2.6, 1.1)
@@ -214,11 +240,11 @@ func _projeter_les_eclats() -> void:
 	var eclat := PrismMesh.new()
 	eclat.size = Vector3(0.16, 0.12, 0.13)
 	eclat.material = MatieresMine.matiere("CoeurDePierre")
-	_lancer(eclat, mouvement, NOMBRE_D_ECLATS, 1.6, 3.6, 0.0)
+	return _jet(eclat, mouvement, NOMBRE_D_ECLATS, 1.6)
 
 
-# Un jet de particules, une seule fois, qui s'efface tout seul.
-func _lancer(dessin: Mesh, mouvement: ParticleProcessMaterial, nombre: int, duree: float, hauteur: float, attente: float) -> void:
+# Un jet de particules, prêt à partir une seule fois.
+static func _jet(dessin: Mesh, mouvement: ParticleProcessMaterial, nombre: int, duree: float) -> GPUParticles3D:
 	var jet := GPUParticles3D.new()
 	jet.amount = nombre
 	jet.lifetime = duree
@@ -229,6 +255,11 @@ func _lancer(dessin: Mesh, mouvement: ParticleProcessMaterial, nombre: int, dure
 	jet.process_material = mouvement
 	jet.draw_pass_1 = dessin
 	jet.emitting = false
+	return jet
+
+
+# Il part après `attente` secondes et s'efface tout seul.
+func _lancer(jet: GPUParticles3D, hauteur: float, attente: float) -> void:
 	add_child(jet)
 	jet.position.y = hauteur
 	jet.finished.connect(jet.queue_free)

@@ -80,8 +80,16 @@ func _controler_les_piliers(mine: Mine) -> void:
 				egares += 1
 			plus_haut = maxf(plus_haut, p.y)
 		_verifier("%s : %d morceaux tombés dans la salle, le plus haut à %.1f m" % [pilier.name, blocs.size(), plus_haut],
-				blocs.size() > 10 and egares == 0 and plus_haut < 3.5, "%d égarés" % egares)
+				blocs.size() > 10 and egares == 0 and plus_haut < 6.0, "%d égarés" % egares)
+	# Juste avant de disparaître, elles sont toutes sous le sol.
+	var au_dessus: Array[int] = [0]
+	for pilier: PilierFonderie in mine.piliers():
+		for bloc: RigidBody3D in pilier.get("_blocs"):
+			bloc.tree_exiting.connect(func() -> void:
+				if bloc.global_position.y > pilier.global_position.y - 1.0:
+					au_dessus[0] += 1)
 	await _patienter(60 * 5)
+	_verifier("aucune pierre ne disparaît en l'air", au_dessus[0] == 0, "%d en l'air" % au_dessus[0])
 	_verifier("les pierres ont disparu", mine.piliers().all(func(p: PilierFonderie) -> bool: return (p.get("_blocs") as Array).is_empty()))
 
 

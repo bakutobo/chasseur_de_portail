@@ -9,6 +9,10 @@ class_name Prechauffage
 ## créature qui disparaissait. En les montrant une fois au chargement (tout
 ## petits, juste devant la caméra, pendant une image), on paie ce prix
 ## pendant que l'écran charge, pas pendant le combat.
+##
+## Une zone qui a ses propres effets (la poussière d'un pilier qui casse...) les
+## ajoute avec une fonction `montrer_ses_effets(devant: Vector3) -> Array[Node3D]` :
+## elle les pose, tout petits, à `devant`, et ils sont effacés d'ici.
 
 const EFFETS: Array[PackedScene] = [
 	preload("res://scenes/effets/impact/impact.tscn"),
@@ -51,6 +55,8 @@ static func prechauffer(zone: Node) -> void:
 		essais.append(effet)
 	# L'onde au sol (créatures du château, boss) : un tout petit anneau.
 	OndeAuSol.lancer(zone, devant, Color(1, 1, 1, 0.02), 0.05, 0.1)
+	if zone.has_method(&"montrer_ses_effets"):
+		essais.append_array(zone.call(&"montrer_ses_effets", devant))
 	for _image: int in IMAGES_A_MONTRER:
 		await arbre.process_frame
 	for effet: Node3D in essais:
