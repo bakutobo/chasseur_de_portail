@@ -243,9 +243,22 @@ Trois morceaux écoutent `Evenements` et ne connaissent ni le héros ni les enne
 | `ui/barre_vie/` | La barre de PV, en haut à gauche. Écoute `heros_vie_changee`. |
 | `ui/compteur_coups/` | Le compteur de coups à droite (BIEN à 5, SUPER à 15, INCROYABLE à 30, LÉGENDAIRE à 50). Retombe à 0 après 2,5 s ou quand le héros est blessé. |
 
-La vie du héros est dans `heros.gd` (`points_de_vie`, `recevoir_coup`, `soigner`). À 0 PV il tombe (`heros_mort`), puis il se relève 2,5 s plus tard avec toute sa vie (`heros_renait`). C'est provisoire, en attendant l'écran de défaite.
+La vie du héros est dans `heros.gd` (`points_de_vie`, `recevoir_coup`, `soigner`). À 0 PV il tombe (`heros_mort`) et reste à terre jusqu'à `renaitre()` (`heros_renait`), appelé par l'écran de défaite (voir juste après). Les outils d'essai mettent `Heros.renait_tout_seul = true` pour qu'il se relève seul.
 
 Le mannequin affiche sous ses PV le dernier coup, le total de la série et les dégâts par seconde (DPS).
+
+### Tomber et recommencer
+
+| Morceau | Rôle |
+| --- | --- |
+| `ui/ecran_defaite/` (nœud `EcranDefaite` de la scène principale) | 1,6 s après la chute, il met le jeu en pause et montre le coup mortel, la vie qui restait au boss, un conseil, et deux choix : « Recommencer » ou « Rentrer en ville ». Si le boss tombe en même temps que le héros, le héros se relève sans cet écran. |
+| `scripts/combat/noms_des_coups.gd` (`NomsDesCoups`) | Le nom et le conseil de chaque coup. La clé est `Coup.nom`, remplie par celui qui frappe (`Creature.nom_du_coup`). **Nouvelle attaque = une ligne ici**, et une dans `essai_conseils`. |
+| `Partie.etapes_des_donjons` | Pour chaque donjon commencé, la porte d'où l'on repart. Le donjon l'écrit (`noter_l_etape`) à chaque salle nettoyée et devant le boss ; il l'oublie quand il est fini. Elle est sauvegardée. |
+| `Partie.recommencer()` | Refait le lieu à neuf. Le donjon rouvre les salles déjà nettoyées et pose le héros à la porte (`preparer_le_retour`, `lieu_de_reprise` dans `chateau.gd` et `mine.gd`, tableaux `PORTES`). L'or, l'expérience et les victoires des fruits sont gardés ; les potions et les flèches redeviennent celles de la porte. |
+
+En arrivant à la porte, le héros sort de sa couche de collision pendant 3 images (`_se_cacher_des_seuils`) : la physique le croyait encore à l'endroit de sa chute, et la salle se refermait toute seule.
+
+Deux outils vérifient tout cela, et `film_defaite` le filme : `scenes/outils/essai_defaite/` (des chutes à répétition, puis un donjon entier avec `--essai=parcours`) et `scenes/outils/essai_conseils/` (il suit chaque conseil à la lettre et vérifie que le héros n'est plus touché).
 
 ### Les animations du héros
 
@@ -601,6 +614,8 @@ Quand le héros entre dans la salle du trône (`SEUIL_DU_TRONE`), `EntreeDuBoss.
 
 Les plans de caméra sont dans `PLANS` : un départ, une arrivée, un regard (`null` = la caméra suit le boss). Dès la deuxième fois (`Partie.cinematique_du_boss_vue`), on peut passer la scène avec Espace ou Échap.
 
+Quand on recommence après être tombé contre lui, `lancer(heros, chateau, true)` ne joue pas la scène : la porte claque, le boss est déjà là, et le combat part en moins de 2 secondes.
+
 `boss.gd` a trois fonctions pour les cinématiques : `attendre_en_coulisse()` (intouchable, immobile), `jouer_un_geste(nom, duree)`, `commencer_le_combat()`.
 
 **La musique du boss :** `Sons.MUSIQUES_DE_BOSS` donne à chaque boss sa musique (`boss_chevalier`), jouée si le fichier `assets/musique/boss_chevalier.ogg` (ou `.mp3`) existe ; sinon, c'est la musique de combat. Les sons de la scène (`porte_claque`, `torche_eteinte`, `onde_neant`, `feu_violet`, `herse`) sont fabriqués par `fabriquer_sons.py` (fonction `fabriquer_les_sons_du_chateau`).
@@ -695,7 +710,7 @@ deux escaliers, de l'arrivée jusqu'au portail de la mine.
 | PV max, force, fruit porté, victoires et boss vaincus par fruit | le héros, remis par `preparer_le_heros` |
 | La dernière ville, où l'on reprend | `VILLES` |
 
-- **Quand** : arrivée dans une ville, achat, fruit mangé en ville, mort d'un boss, ouverture d'un coffre (`Evenements.coffre_ouvert`), fermeture de la fenêtre en ville. Un petit « Partie sauvegardée » s'affiche (`ui/message_sauvegarde/`). Quitter en plein donjon fait reprendre dans la dernière ville.
+- **Quand** : arrivée dans une ville, achat, fruit mangé en ville, mort d'un boss, salle de donjon nettoyée (`Evenements.donjon_avance`), ouverture d'un coffre (`Evenements.coffre_ouvert`), fermeture de la fenêtre en ville. Un petit « Partie sauvegardée » s'affiche (`ui/message_sauvegarde/`). Quitter en plein donjon fait reprendre dans la dernière ville. En retournant au donjon, on repart de la porte où l'on s'était arrêté (`etapes_des_donjons`).
 - **L'or du donjon** : à la mort du boss, l'or mis de côté est compté dans le fichier, mais il reste de côté dans le jeu. Le coffre le donne donc une seule fois.
 - **Un fichier abîmé** : on écrit un brouillon, puis on le renomme, et la sauvegarde d'avant reste à côté (`.copie`). Si le fichier est illisible, on lit la copie ; si les deux le sont, pas de « Continuer ». Chaque valeur lue est vérifiée (type, bornes, noms connus).
 - **Sauver une valeur de plus** : ajouter son nom dans `CHAMPS_DE_PARTIE`, et ses bornes dans `_bornes` si c'est un nombre. Une ancienne sauvegarde qui ne l'a pas reçoit la valeur de départ.

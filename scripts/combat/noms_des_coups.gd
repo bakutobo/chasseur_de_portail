@@ -11,32 +11,34 @@ class_name NomsDesCoups
 ## `scenes/outils/essai_defaite/` signale les coups qui n'en ont pas.
 ##
 ## Un conseil dit UNE chose à faire, vraie à chaque fois, en une phrase.
+## L'outil `scenes/outils/essai_conseils/` les suit à la lettre et vérifie que le
+## héros n'est plus touché : lui ajouter une ligne aussi.
 
 const COUPS: Dictionary = {
 	# Les boss.
 	&"ChevalierNeant/balayage": ["Le balayage du Chevalier du Néant",
-		"Il ne tourne plus une fois l'épée levée : passer dans son dos."],
+		"Il porte trop loin pour reculer : lever le bouclier, puis frapper avant qu'il se redresse."],
 	&"ChevalierNeant/combo": ["Les trois coups du Chevalier du Néant",
 		"Le dernier est le plus fort : garder le bouclier levé jusqu'au bout."],
 	&"ChevalierNeant/charge": ["La charge du Chevalier du Néant",
-		"Elle file tout droit : un pas de côté suffit."],
+		"Elle file tout droit : une roulade de côté suffit."],
 	&"ChevalierNeant/teleportation": ["La téléportation du Chevalier du Néant",
-		"Il réapparaît dans le dos : se retourner, ou rouler loin de lui."],
+		"Il réapparaît dans le dos : se retourner bouclier levé, ou rouler loin de lui."],
 	&"ChevalierNeant/ondes_de_lame": ["Les lames de néant du Chevalier",
 		"Une parade au bon moment les lui renvoie."],
 	&"ChevalierNeant/saut_ecrasant": ["Le saut du Chevalier du Néant",
-		"Aucune garde ne l'arrête : sortir du cercle, puis frapper pendant qu'il est accroupi."],
+		"Aucune garde ne l'arrête : sprinter hors du cercle, puis frapper pendant qu'il est accroupi."],
 	&"Contremaitre/coup_de_masse": ["La masse du Contremaître",
-		"Sortir du cercle, puis frapper : sa masse reste plantée dans le sol."],
+		"Reculer hors du cercle, puis frapper : sa masse reste plantée dans le sol."],
 	&"Contremaitre/balayage": ["Le balayage du Contremaître",
 		"Sa masse ne va pas loin : reculer de quelques pas suffit."],
 	&"Contremaitre/lancer_chaine": ["La chaîne du Contremaître",
-		"Un pilier l'arrête : se mettre à l'abri derrière."],
+		"Le bouclier l'arrête, un pilier aussi : se mettre à l'abri derrière."],
 	&"CouleeMetal": ["Le métal fondu",
 		"Il coule le long des murs : rester au milieu de la salle."],
 	# Les créatures du Néant.
 	&"Rodeur": ["Le bond d'un Rôdeur",
-		"Il bondit tout droit : un pas de côté suffit."],
+		"Il bondit tout droit : une roulade de côté suffit."],
 	&"OmbreRapide": ["Les griffes d'une Ombre rapide",
 		"Elle prévient à peine : lever le bouclier dès qu'elle approche."],
 	&"Colosse": ["Les poings d'un Colosse",
