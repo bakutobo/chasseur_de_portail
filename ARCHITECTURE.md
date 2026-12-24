@@ -614,7 +614,7 @@ Quand le héros entre dans la salle du trône (`SEUIL_DU_TRONE`), `EntreeDuBoss.
 
 Les plans de caméra sont dans `PLANS` : un départ, une arrivée, un regard (`null` = la caméra suit le boss). Dès la deuxième fois (`Partie.cinematique_du_boss_vue`), on peut passer la scène avec Espace ou Échap.
 
-Quand on recommence après être tombé contre lui, `lancer(heros, chateau, true)` ne joue pas la scène : la porte claque, le boss est déjà là, et le combat part en moins de 2 secondes.
+Quand on recommence après être tombé contre lui, `lancer(heros, chateau, true)` saute la scène : tout est déjà en place, son nom s'affiche, et le combat part en moins de 2 secondes.
 
 `boss.gd` a trois fonctions pour les cinématiques : `attendre_en_coulisse()` (intouchable, immobile), `jouer_un_geste(nom, duree)`, `commencer_le_combat()`.
 
