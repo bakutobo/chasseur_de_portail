@@ -187,7 +187,7 @@ func _essayer_reprise() -> void:
 	await _attendre_la_zone("Brumefer")
 	_comparer(attendu, a_l_arrivee[0])
 	var heros: Heros = _heros()
-	var barres: String = "%d / %d | Niveau %d  ·  Rang %s  ·  %d / %d | %d | %d / %d  [C] | Fruit de Ronce  ·  Saignée" % [
+	var barres: String = "%d / %d | Niveau %d  ·  Rang %s  ·  %d / %d | %d | %d / %d  [C] | Fruit de Ronce  ·  Sève volée" % [
 			heros.points_de_vie_max, heros.points_de_vie_max, Partie.niveau, Partie.rang_du_chasseur(),
 			Partie.experience, Partie.xp_pour_niveau_suivant(), Partie.or_, Partie.potions, Partie.POTIONS_MAX]
 	_verifier("les barres sont justes avant l'arrivée", a_l_arrivee[1] == barres, a_l_arrivee[1])

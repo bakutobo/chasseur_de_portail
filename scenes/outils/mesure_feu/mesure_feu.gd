@@ -1,7 +1,7 @@
 extends "res://scenes/outils/essai_fruits/essai_fruits.gd"
 ## MesureFeu : les images par seconde pendant les pouvoirs du Fruit de Braise,
-## dans la cour du château, avec la caméra du joueur. Avec `-- --fruit=givre` à
-## la fin : ceux du Fruit de Givre.
+## dans la cour du château, avec la caméra du joueur. Avec `-- --fruit=givre`
+## ou `-- --fruit=ronce` à la fin : ceux du Fruit de Givre ou de Ronce.
 ##
 ##     godot --audio-driver Dummy --resolution 1920x1080 --path . res://scenes/outils/mesure_feu/mesure_feu.tscn
 ##
@@ -29,16 +29,19 @@ func _ready() -> void:
 	await _aller(CHATEAU)
 	_heros.points_de_vie_max = 5000
 	_heros.teleporter(CENTRE, Vector3.FORWARD)
-	var est_le_givre: bool = "--fruit=givre" in OS.get_cmdline_user_args()
-	_heros.pouvoirs().manger("givre" if est_le_givre else "braise")
+	var fruit: String = "braise"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--fruit="):
+			fruit = argument.get_slice("=", 1)
+	_heros.pouvoirs().manger(fruit)
 	for place: Vector2 in [Vector2(2.6, 1.6), Vector2(4.0, -1.4), Vector2(3.2, 0.1), Vector2(5.0, 2.5), Vector2(5.0, -2.8)]:
 		var ennemi: Ennemi = await _poser(RODEUR, place.x, place.y)
 		ennemi.global_position = CENTRE + Vector3(place.y, 0, -place.x)
 		ennemi.set_physics_process(false)
 	await _attendre(3.0)
 	await _plan("calme", &"", 2.0)
-	if est_le_givre:
-		await _mesurer_le_givre()
+	if fruit != "braise":
+		await (_mesurer_la_ronce() if fruit == "ronce" else _mesurer_le_givre())
 		get_tree().quit()
 		return
 	for tour: int in 3:
@@ -58,6 +61,15 @@ func _mesurer_le_givre() -> void:
 	await _plan("lance", &"pouvoir", 2.5)
 	await _plan("muraille", &"competence", 2.5)
 	await _plan("eclats", &"competence", 2.5)
+
+
+func _mesurer_la_ronce() -> void:
+	for tour: int in 3:
+		_heros.pouvoirs().remplir_la_jauge()
+		await _plan("foret_%d" % (tour + 1), &"ultime", 5.0)
+	await _plan("branche", &"pouvoir", 2.5)
+	await _plan("etreinte", &"competence", 1.5)
+	await _plan("empaler", &"competence", 2.5)
 
 
 func _plan(nom: String, action: StringName, duree: float) -> void:

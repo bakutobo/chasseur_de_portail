@@ -115,7 +115,7 @@ func eteindre() -> void:
 	fin.tween_callback(queue_free)
 
 
-# Une morsure du feu : des PV en moins, sans faire broncher (comme la Saignée).
+# Une morsure du feu : des PV en moins, sans faire broncher (comme `saigner`).
 func _bruler() -> void:
 	var morsure: Coup = Coup.new()
 	morsure.degats = DEGATS_PAR_MORSURE

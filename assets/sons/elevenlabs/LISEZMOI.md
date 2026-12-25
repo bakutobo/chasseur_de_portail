@@ -32,6 +32,8 @@ Les 8 sons du Fruit de Givre (`givre_*`) aussi, un par un ; leur queue a été r
 (ils commencent par un choc très fort).
 Les 4 sons du bras fatigué (`bouclier_fatigue_1` et `_2`, un choc sourd ; `bouclier_cede_1`
 et `_2`, la garde qui s'ouvre) datent du 25 décembre 2026.
+Les 7 sons du Fruit de Ronce (`ronce_*`) datent du 25 décembre 2026 ; `ronce_branche`,
+`ronce_foret` et `ronce_etreinte` mélangent deux à cinq prises (terre, bois, feuilles).
 
 Les sons à variantes s'appellent `nom_1`, `nom_2`... `Sons` (autoload/sons.gd)
 les range par nom et tire une variante au hasard. Un son qui existe ici

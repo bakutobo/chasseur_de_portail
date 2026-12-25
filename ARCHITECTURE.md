@@ -435,12 +435,12 @@ Le héros porte un seul fruit à la fois. Chaque fruit donne un passif, un pouvo
 | --- | --- | --- | --- | --- |
 | Seuil (bleu `#5fc8ff`) | Pas de faille : esquive plus longue, faille au sol qui ralentit | Passage : dans le dos de la cible, coup suivant × 2 | Ancre : poser, puis revenir dessus | Effondrement : les ennemis tombent dans un portail et retombent du ciel, sonnés |
 | Écho (or `#e8d38a`) | Réplique : le 3e coup du combo se répète 0,5 s après | Résonance : chaque coup est répété à 50 % pendant 7 s | Double : un fantôme doré rejoue les 3 derniers coups | Glas : onde qui fait chanceler, puis les coups récents reviennent d'un coup |
-| Ronce (cramoisi `#c4283f`) | Saignée : l'ennemi blessé perd des PV quelques secondes | Cercle de ronces | Fouet : la liane tire l'ennemi (ou le héros vers une grosse bête) | Forêt de sang : ligne de ronces géantes qui soulèvent |
+| Ronce (cramoisi `#c4283f`) | Sève volée : au 3e coup du combo, des racines prennent les jambes de l'ennemi, le ralentissent et boivent sa force ; chaque gorgée soigne le héros | Branche vorace : des branches sortent de terre, filent sur 12 m, transpercent et tiennent les ennemis ; elles s'arrêtent sur un mur ou une grosse bête | Étreinte : des racines tiennent un ennemi, même loin (13 m), 3,5 s. A encore une fois : Empaler, des pieux jaillissent sous lui | Forêt vivante : racines géantes et arbres tout autour ; les ennemis sont tenus, bus, puis empalés |
 | Braise (orange `#e8622a`) | Embrasement : le 3e coup du combo enflamme ; l'ennemi qui meurt en brûlant passe le feu à ses voisins, une seule fois | Lame ardente : l'arme brûle 7 s, coups × 1,5. R encore une fois, épée en main : Percée, un dash la lame en avant qui traverse les ennemis (une par Lame ardente) | Ruée : fonce, laisse du feu au sol, s'arrête aux murs | Brasier : explosion qui repousse et enflamme |
 | Serment (argent pâle `#c9d6e6`) | Riposte : après une parade, le coup suivant × 2 | Rempart : coups reçus divisés par 2 quelques secondes | Charge : au bouclier, avec n'importe quelle arme ; pousse et étourdit | Jugement : des épées de lumière tombent sur les ennemis proches |
 | Givre (bleu glacier `#7fe3e6`) | Engelure : les coups ralentissent, le 3e du combo gèle, le suivant brise la glace × 2 | Lance de glace : traverse et gèle les ennemis, casse sur un mur ou une grosse bête | Muraille : un mur de glace de 5 m, 7 s. A encore une fois : Éclats, il explose vers l'avant (× 2 sur un ennemi gelé) | Grand Froid : tout gèle à 8 m autour, puis tout casse |
 
-Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`) : il les ralentit.
+Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`), la Ronce ne les immobilise pas : ils sont ralentis. Tout ce que la Ronce boit (`_boire`) soigne le héros.
 
 ### Où trouver les fruits
 
@@ -449,16 +449,17 @@ Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`) : 
 - **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand ses cinq fruits sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
 - **La ville d'accueil** : un fruit sorti du coffre compte comme trouvé, même pas mangé. Il attend sur son autel ; l'autel d'un fruit pas trouvé, ou de celui que le héros porte, est vide.
 - La liste est dans `Partie.fruits_trouves`. Elle est dans la sauvegarde.
-- **Tester** : `scenes/outils/essai_fruits/` vérifie tout (quatre parties, voir le haut du script) ; `scenes/outils/essai_salle_test/` (F6) ouvre la salle de test pour essayer tous les fruits à la main ; `scenes/outils/film_fruits/` filme.
+- **Tester** : `scenes/outils/essai_fruits/` vérifie tout (cinq parties, voir le haut du script) ; `scenes/outils/essai_salle_test/` (F6) ouvre la salle de test pour essayer tous les fruits à la main ; `scenes/outils/film_fruits/` filme.
 
 ### Pour aller plus loin
 
 - **Ajouter un fruit** : une fiche dans `FRUITS` (`pouvoirs_heros.gd`), un script dans `scenes/heros/pouvoirs/` (copier un des six), une ligne dans `SCRIPTS`, un modèle dans `fruits.py`, sa place dans `AutelsDesFruits.ORDRE`, ses icônes dans `assets/textures/pouvoirs/`.
-- **Une suite à un pouvoir** (la Percée, les Éclats) : `Evenements.suite_du_pouvoir` ou `suite_de_la_competence` change le nom et l'image de la case, `("", "")` les remet.
+- **Une suite à un pouvoir** (la Percée, les Éclats, Empaler) : `Evenements.suite_du_pouvoir` ou `suite_de_la_competence` change le nom et l'image de la case, `("", "")` les remet.
 - **Les coups des pouvoirs** passent tous par `pouvoirs.frapper(...)` : ils ne remplissent pas la jauge et ne réveillent pas les passifs (pas d'écho d'écho).
 - **La maîtrise** : la compétence se débloque après `VICTOIRES_POUR_LA_COMPETENCE` ennemis vaincus avec le fruit, l'ultime après un boss. Pour tester, `MODE_TEST_TOUT_DEBLOQUE = true` débloque tout.
-- **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `geler` et `degeler`, `etre_tiree_vers`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on ne tire pas et qui ne tombe pas.
-- Les effets : `scenes/effets/faille/` (faille au sol), `ronces/` (épines), `fantome/` (le double doré), `feu/` (tout le feu de la Braise), `givre/` (toute la glace du Givre), `armes_de_lumiere/` (boucliers et épées du Serment), `onde_au_sol/` (anneau de lumière au sol).
+- **Ce que les ennemis savent subir** (dans `ennemi.gd`) : `ralentir`, `saigner`, `faire_chanceler`, `geler` et `degeler`, `retenir` et `liberer`, `tomber_dans_un_portail`. `est_lourde()` dit si c'est une grosse bête (Colosse, mannequin) qu'on n'immobilise pas et qui ne tombe pas.
+- Les effets : `scenes/effets/faille/` (faille au sol), `ronce_vivante/` (tout le bois de la Ronce, voir plus bas), `fantome/` (le double doré), `feu/` (tout le feu de la Braise), `givre/` (toute la glace du Givre), `armes_de_lumiere/` (boucliers et épées du Serment), `onde_au_sol/` (anneau de lumière au sol).
+- **Le bois de la Ronce** pousse pour de vrai. `assets/modeles/effets/sources/ronce_vivante.py` fabrique `ronce_vivante.glb` (branche, racines qui enlacent, pieux, arbres, couronne de racines) ; chaque point y connaît son moment de sortie (`UV2`) et le centre de sa branche (`CUSTOM0`). `BoisVivant.planter(...)` pose un morceau, puis `jaillir`, `boire` et `secher` règlent les trois nombres du shader (`pousse`, `seve`, `fletri`). Leurs `instance_index` doivent rester les mêmes dans le shader du bois et dans celui des feuilles.
 
 ## 14. Les effets de portail et d'impact
 

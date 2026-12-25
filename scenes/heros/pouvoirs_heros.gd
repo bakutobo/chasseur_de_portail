@@ -13,7 +13,7 @@ class_name PouvoirsHeros
 ## Les six fruits (inventés pour ce jeu) :
 ##   - Fruit du Seuil (bleu) : Pas de faille, Passage, Ancre, Effondrement ;
 ##   - Fruit d'Écho (or) : Réplique, Résonance, Double, Glas ;
-##   - Fruit de Ronce (cramoisi) : Saignée, Cercle de ronces, Fouet, Forêt de sang ;
+##   - Fruit de Ronce (cramoisi) : Sève volée, Branche vorace, Étreinte, Forêt vivante ;
 ##   - Fruit de Braise (orange brûlé) : Embrasement, Lame ardente, Ruée, Brasier ;
 ##   - Fruit du Serment (argent pâle) : Riposte, Rempart, Charge, Jugement ;
 ##   - Fruit de Givre (bleu glacier) : Engelure, Lance de glace, Muraille, Grand Froid.
@@ -37,8 +37,8 @@ const FRUITS: Dictionary = {
 			"passif": "Réplique", "pouvoir": "Résonance", "competence": "Double",
 			"ultime": "Glas", "recharge": 16.0, "recharge_competence": 12.0},
 	"ronce": {"nom": "Fruit de Ronce", "couleur": Color("c4283f"),
-			"passif": "Saignée", "pouvoir": "Cercle de ronces", "competence": "Fouet",
-			"ultime": "Forêt de sang", "recharge": 9.0, "recharge_competence": 7.0},
+			"passif": "Sève volée", "pouvoir": "Branche vorace", "competence": "Étreinte",
+			"ultime": "Forêt vivante", "recharge": 8.0, "recharge_competence": 8.0},
 	"braise": {"nom": "Fruit de Braise", "couleur": Color("e8622a"),
 			"passif": "Embrasement", "pouvoir": "Lame ardente", "competence": "Ruée",
 			"ultime": "Brasier", "recharge": 16.0, "recharge_competence": 7.0},
@@ -193,8 +193,14 @@ func utiliser_competence() -> void:
 	if _heros.est_mort:
 		return
 	if _effet.lancer_competence():
-		_recharge_competence = FRUITS[fruit]["recharge_competence"]
-		Evenements.competence_utilisee.emit(CASE_COMPETENCE, _recharge_competence)
+		recharger_la_competence()
+
+
+## La compétence a servi : elle se recharge. Un fruit l'appelle lui-même quand
+## elle dure (l'Étreinte de la Ronce).
+func recharger_la_competence() -> void:
+	_recharge_competence = FRUITS[fruit]["recharge_competence"]
+	Evenements.competence_utilisee.emit(CASE_COMPETENCE, _recharge_competence)
 
 
 ## La touche V : l'ultime, si la jauge est pleine.

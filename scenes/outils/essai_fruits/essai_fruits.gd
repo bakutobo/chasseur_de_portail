@@ -4,7 +4,7 @@ extends Node
 ##
 ##   1. salle de test : chaque pouvoir des Fruits de Braise et du Serment, sur
 ##      un rôdeur, un Colosse et le boss ; le changement de fruit et la mort du
-##      héros pendant un pouvoir ; les trois anciens fruits ; le Fruit de Givre ;
+##      héros pendant un pouvoir ; les deux anciens fruits ; Givre et Ronce ;
 ##   2. le coffre du château, ouvert six fois : la Braise d'abord (pas mangée),
 ##      puis les quatre autres, puis seulement l'or ; jamais le Givre, que seul
 ##      le coffre de la mine donne ;
@@ -14,7 +14,7 @@ extends Node
 ## chaque pouvoir sont posées dans `captures/essai_fruits/` (sauf en --headless).
 ##
 ##     godot --audio-driver Dummy --resolution 960x540 --path . res://scenes/outils/essai_fruits/essai_fruits.tscn
-## Option, après `--` : `--partie=pouvoirs` (ou `givre`, `changements`, `coffre`),
+## Option, après `--` : `--partie=pouvoirs` (ou `givre`, `ronce`, `changements`, `coffre`),
 ## pour n'en faire qu'une.
 
 const SALLE: String = "res://scenes/zones/salle_test/salle_test.tscn"
@@ -83,6 +83,8 @@ func _essayer_les_pouvoirs() -> void:
 		await _essayer_les_anciens()
 	if _partie in ["", "givre"]:
 		await _essayer_le_givre()
+	if _partie in ["", "ronce"]:
+		await _essayer_la_ronce()
 	if _partie in ["", "changements"]:
 		await _essayer_les_changements()
 	_heros.points_de_vie_max = 100
@@ -408,9 +410,118 @@ func _essayer_le_givre() -> void:
 	_verifier("... et on peut en refaire une", _murs().size() == 1)
 
 
+func _essayer_la_ronce() -> void:
+	for chemin: String in [RODEUR, COLOSSE, BOSS]:
+		var quoi: String = chemin.get_file().get_basename()
+		var tient: bool = chemin == RODEUR   # Une grosse bête est seulement ralentie.
+		# Le passif : au 3e coup, des racines prennent les jambes et boivent.
+		await _preparer("ronce")
+		var ennemi: Ennemi = await _poser(chemin, 1.7)
+		ennemi.set_physics_process(false)   # Il ne recule pas : les coups portent.
+		await _enchainer_trois_coups()
+		_verifier("Sève volée : des racines prennent %s" % quoi, Etreinte.sur(ennemi) != null and not ennemi.est_retenue)
+		await _photo("ronce_passif_" + quoi)
+		ennemi.set_physics_process(true)
+		_affaiblir_le_heros()
+		await _attendre(2.2)
+		_verifier("Sève volée : elles soignent le héros", _heros.points_de_vie > 50, "+%d PV" % (_heros.points_de_vie - 50))
+		await _attendre(2.5)
+		_verifier("Sève volée : elles lâchent %s" % quoi, Etreinte.sur(ennemi) == null)
+		# La Branche vorace : elle transperce les petits et s'arrête sur les gros.
+		await _preparer("ronce")
+		ennemi = await _poser(chemin, 3.0)
+		var second: Ennemi = await _poser(RODEUR, 7.0)
+		_affaiblir_le_heros()
+		_appuyer(&"pouvoir")
+		await _attendre(0.8)
+		_verifier("la Branche blesse %s" % quoi, ennemi.points_de_vie < PV_DE_L_ESSAI, "%d PV" % (PV_DE_L_ESSAI - ennemi.points_de_vie))
+		_verifier("la Branche %s %s" % ["tient" if tient else "ne tient pas", quoi], ennemi.est_retenue == tient)
+		_verifier("la Branche %s" % ("transperce aussi le suivant" if tient else "s'arrête sur %s" % quoi),
+				(second.points_de_vie < PV_DE_L_ESSAI) == tient)
+		await _photo("ronce_branche_" + quoi)
+		if tient:
+			var ici: Vector3 = ennemi.global_position
+			await _attendre(0.5)
+			_verifier("tenu, il ne bouge plus", ici.distance_to(ennemi.global_position) < 0.1)
+		await _attendre(0.6)
+		_verifier("la Branche soigne le héros", _heros.points_de_vie > 50, "+%d PV" % (_heros.points_de_vie - 50))
+		if tient:
+			await _attendre(1.5)
+			_verifier("la Branche le lâche toute seule", not ennemi.est_retenue)
+		# L'Étreinte, puis Empaler.
+		await _preparer("ronce")
+		ennemi = await _poser(chemin, 6.0)
+		_affaiblir_le_heros()
+		_appuyer(&"competence")
+		await _attendre(0.5)
+		_verifier("l'Étreinte prend %s" % quoi, Etreinte.sur(ennemi) != null and ennemi.est_retenue == tient)
+		await _photo("ronce_etreinte_" + quoi)
+		await _attendre(1.0)
+		var avant: int = ennemi.points_de_vie
+		_affaiblir_le_heros()
+		_appuyer(&"competence")
+		await _attendre(0.3)
+		await _photo("ronce_empaler_" + quoi)
+		_verifier("Empaler blesse %s" % quoi, avant - ennemi.points_de_vie >= 5, "%d PV" % (avant - ennemi.points_de_vie))
+		_verifier("la prise est finie", Etreinte.sur(ennemi) == null and not ennemi.est_retenue)
+		await _attendre(0.9)
+		_verifier("Empaler soigne le héros", _heros.points_de_vie > 50, "+%d PV" % (_heros.points_de_vie - 50))
+		_appuyer(&"competence")
+		await _attendre(0.4)
+		_verifier("l'Étreinte se recharge", Etreinte.sur(ennemi) == null)
+		# La Forêt vivante.
+		await _preparer("ronce")
+		ennemi = await _poser(chemin, 4.0)
+		_affaiblir_le_heros()
+		_heros.pouvoirs().remplir_la_jauge()
+		_appuyer(&"ultime")
+		await _attendre(1.5)
+		_verifier("la Forêt prend %s" % quoi, Etreinte.sur(ennemi) != null and ennemi.est_retenue == tient)
+		await _photo("ronce_foret_a_" + quoi)
+		var pendant: int = ennemi.points_de_vie
+		await _attendre(1.9)
+		_verifier("puis elle empale %s" % quoi, pendant - ennemi.points_de_vie >= 5,
+				"%d PV" % (PV_DE_L_ESSAI - ennemi.points_de_vie))
+		_verifier("la Forêt soigne le héros", _heros.points_de_vie > 50, "+%d PV" % (_heros.points_de_vie - 50))
+		await _photo("ronce_foret_b_" + quoi)
+	# Personne à prendre : l'Étreinte ne part pas, elle reste prête.
+	await _preparer("ronce")
+	_appuyer(&"competence")
+	await _attendre(0.4)
+	_verifier("sans ennemi, l'Étreinte ne prend rien", _etreintes().is_empty())
+	var proie: Ennemi = await _poser(RODEUR, 5.0)
+	_appuyer(&"competence")
+	await _attendre(0.4)
+	_verifier("... et reste prête", Etreinte.sur(proie) != null)
+	await _attendre(3.6)
+	_verifier("sans second appui, elle lâche toute seule", _etreintes().is_empty() and not proie.est_retenue)
+	# Une proie qui meurt, ou une zone qui s'en va, ne bloque pas la touche.
+	await _preparer("ronce")
+	proie = await _poser(RODEUR, 5.0)
+	_appuyer(&"competence")
+	await _attendre(0.5)
+	var fatal := Coup.new()
+	fatal.degats = 99999
+	fatal.attaquant = _heros
+	proie.recevoir_coup(fatal)
+	await _attendre(0.5)
+	_verifier("sa proie morte, l'Étreinte finit", _etreintes().is_empty())
+	await _preparer("ronce")
+	proie = await _poser(RODEUR, 5.0)
+	_appuyer(&"competence")
+	await _attendre(0.5)
+	await _ouvrir_la_salle()
+	_verifier("changer de zone range l'Étreinte", _etreintes().is_empty())
+	await _preparer("ronce")
+	proie = await _poser(RODEUR, 5.0)
+	_appuyer(&"competence")
+	await _attendre(0.5)
+	_verifier("... et on peut en refaire une", _etreintes().size() == 1)
+
+
 # Changer de fruit, ou mourir, au milieu d'un pouvoir : rien ne doit rester.
 func _essayer_les_changements() -> void:
-	for cas: Array in [["braise", "seuil"], ["serment", "braise"], ["givre", "echo"]]:
+	for cas: Array in [["braise", "seuil"], ["serment", "braise"], ["givre", "echo"], ["ronce", "givre"]]:
 		for touche: StringName in [&"pouvoir", &"competence", &"ultime"]:
 			for mort: bool in [false, true]:
 				await _preparer(cas[0])
@@ -434,6 +545,7 @@ func _essayer_les_changements() -> void:
 						and is_equal_approx(combat.bonus_prochain_geste, 1.0) and _heros.est_mort == mort)
 				_verifier("... et aucun mur de glace ne reste", _murs().all(
 						func(mur: Node) -> bool: return mort or mur.get("_est_tombe")))
+				_verifier("... et rien ne tient plus l'ennemi", _etreintes().is_empty() or mort)
 				if mort:
 					await get_tree().create_timer(2.5, true, false, true).timeout
 					await _attendre(1.0)
@@ -441,7 +553,7 @@ func _essayer_les_changements() -> void:
 
 
 func _essayer_les_anciens() -> void:
-	for nom: String in ["seuil", "echo", "ronce"]:
+	for nom: String in ["seuil", "echo"]:
 		for touche: StringName in [&"pouvoir", &"competence", &"ultime"]:
 			await _preparer(nom)
 			var ennemi: Ennemi = await _poser(RODEUR, 2.5)
@@ -577,6 +689,10 @@ func _fruits_dans(parent: Node) -> Array[Fruit]:
 
 
 # Les effets sont accrochés à côté du héros, pas dans la zone.
+func _etreintes() -> Array[Node]:
+	return get_tree().get_nodes_in_group(Etreinte.GROUPE)
+
+
 func _murs() -> Array[Node]:
 	return _heros.get_parent().find_children("*", "MurDeGlace", true, false)
 
@@ -660,6 +776,12 @@ func _poser(chemin: String, devant: float, cote: float = 0.0) -> Ennemi:
 	await get_tree().physics_frame
 	ennemi.points_de_vie = PV_DE_L_ESSAI
 	return ennemi
+
+
+# Peu de vie, et aucun coup ne porte : on voit ce que le fruit lui rend.
+func _affaiblir_le_heros() -> void:
+	_heros.points_de_vie = 50
+	_heros.est_intouchable = true
 
 
 func _enchainer_trois_coups() -> void:

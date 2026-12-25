@@ -234,7 +234,7 @@ var _recul: Vector3 = Vector3.ZERO
 var _decalage_ciblage: float = 0.0
 var _temps_sonne: float = 0.0
 var _distance_depuis_le_pas: float = 0.0
-# Tiré par une liane (Fruit de Ronce) : la vitesse, et le temps qu'il reste.
+# Tiré vers un point (`etre_tire_vers`) : la vitesse, et le temps qu'il reste.
 var _vitesse_traction: Vector3 = Vector3.ZERO
 var _temps_traction: float = 0.0
 
@@ -475,9 +475,8 @@ func teleporter(position_d_arrivee: Vector3, regard: Vector3) -> void:
 	_temps_intouchable = maxf(_temps_intouchable, INTOUCHABLE_APRES_TELEPORTATION)
 
 
-## Le héros est tiré jusqu'à `point` en `duree` secondes (la liane du Fruit
-## de Ronce, accrochée à une bête trop lourde pour bouger). Rien ne le touche
-## pendant le trajet.
+## Le héros est tiré jusqu'à `point` en `duree` secondes (la Ruée, la Charge,
+## la chaîne du Contremaître). Rien ne le touche pendant le trajet.
 func etre_tire_vers(point: Vector3, duree: float) -> void:
 	_arreter_la_potion()
 	var trajet: Vector3 = point - global_position

@@ -75,6 +75,10 @@ var est_etourdi: bool:
 var est_gelee: bool:
 	get:
 		return _temps_gel > 0.0
+## Vrai tant que des racines la tiennent : elle se débat sur place.
+var est_retenue: bool:
+	get:
+		return _temps_retenue > 0.0
 ## La vitesse que la créature veut avoir (marcher, charger...). Le recul s'y ajoute.
 var vitesse_voulue: Vector3 = Vector3.ZERO
 
@@ -86,6 +90,7 @@ var _gravite_actuelle: float = GRAVITE
 # Les effets des pouvoirs (voir « Effets des pouvoirs » plus bas).
 var _temps_ralenti: float = 0.0
 var _temps_gel: float = 0.0
+var _temps_retenue: float = 0.0
 var _facteur_ralenti: float = 1.0
 var _saignement_restant: float = 0.0
 var _saignement_par_seconde: float = 0.0
@@ -120,6 +125,9 @@ func _physics_process(delta: float) -> void:
 
 	# Le recul diminue un peu à chaque image, jusqu'à s'arrêter.
 	_recul *= exp(-FREINAGE_RECUL * delta)
+	_temps_retenue = maxf(0.0, _temps_retenue - delta)
+	if est_retenue:
+		_recul = Vector3.ZERO      # Les racines la tiennent.
 	var lenteur: float = _facteur_ralenti if _temps_ralenti > 0.0 else 1.0
 	velocity.x = vitesse_voulue.x * lenteur + _recul.x
 	velocity.z = vitesse_voulue.z * lenteur + _recul.z
@@ -214,6 +222,24 @@ func degeler() -> void:
 	_quand_gelee(false)
 
 
+## Des racines la tiennent sur place pendant `duree` secondes : elle ne bouge
+## plus et n'attaque plus. Répond faux si c'est impossible (grosse bête, boss).
+func retenir(duree: float) -> bool:
+	if est_mort or est_absente or est_lourde() or not peut_etre_etourdi:
+		return false
+	_temps_retenue = maxf(_temps_retenue, duree)
+	_temps_etourdi = maxf(_temps_etourdi, duree)
+	return true
+
+
+## Les racines la lâchent.
+func liberer() -> void:
+	if not est_retenue:
+		return
+	_temps_retenue = 0.0
+	_temps_etourdi = minf(_temps_etourdi, ETOURDISSEMENT_APRES_LE_GEL)
+
+
 ## Elle perd `degats_par_seconde` PV chaque seconde, pendant `duree` secondes.
 ## Un nouveau saignement remplace l'ancien (ils ne s'ajoutent pas).
 func saigner(degats_par_seconde: float, duree: float, attaquant: Node3D = null) -> void:
@@ -238,17 +264,6 @@ func faire_chanceler(direction: Vector3, force: float = 4.0) -> void:
 	_desequilibre = 0.0
 	_temps_etourdi = maxf(_temps_etourdi, duree_desequilibre * 1.5)
 	_recul = direction * force * maxf(facteur_recul, 0.3)
-
-
-## Elle est tirée vers `point` (la liane du Fruit de Ronce) : elle glisse
-## jusqu'à s'arrêter à peu près là.
-func etre_tiree_vers(point: Vector3) -> void:
-	var trajet: Vector3 = point - global_position
-	trajet.y = 0.0
-	# Le recul s'arrête peu à peu : pour parcourir `trajet`, il faut partir
-	# à trajet × FREINAGE_RECUL.
-	_recul = trajet * FREINAGE_RECUL
-	_temps_etourdi = maxf(_temps_etourdi, 0.5)
 
 
 ## Un portail s'ouvre sous ses pieds : elle s'y enfonce, disparaît, et
