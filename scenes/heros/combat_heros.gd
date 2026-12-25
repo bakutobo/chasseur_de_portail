@@ -28,6 +28,7 @@ class_name CombatHeros
 ## pendant la garde, c'est l'attaquant qui le paie (voir `reussir_contre`).
 ## Si le joueur garde le bouton enfoncé, le héros sort son bouclier de son
 ## dos et le tient levé (`leve_le_bouclier`) : les coups de face sont arrêtés, sans riposte.
+## Chaque coup arrêté fatigue son bras, qui finit par céder (voir `FatigueBouclier`).
 ##
 ## Ce nœud ne déplace jamais le héros lui-même. Il annonce ce qu'il veut
 ## (signaux, valeurs à lire) et le script du héros décide : c'est la règle
@@ -154,12 +155,16 @@ var est_en_garde: bool:
 ## son bouclier de son dos et le tient devant lui, quelle que soit son arme.
 ## Un coup qui arrive de face est arrêté (voir `recevoir_coup` dans
 ## heros.gd). Les tout premiers instants sont la garde ci-dessus : là, c'est
-## un contre. Quand le joueur relâche, le bouclier retourne dans le dos.
+## un contre. Quand le joueur relâche, ou quand le bras cède, le bouclier
+## retourne dans le dos.
 var leve_le_bouclier: bool:
 	get:
-		return bouclier_impose or (not est_en_attaque and Input.is_action_pressed("contrer"))
+		return bouclier_impose or (not est_en_attaque and not fatigue_bouclier.est_ouvert
+				and Input.is_action_pressed("contrer"))
+## La fatigue du bras qui tient le bouclier.
+var fatigue_bouclier := FatigueBouclier.new()
 ## Vrai pendant la Charge du Fruit du Serment : le bouclier est levé sans que
-## le joueur ait à garder le bouton enfoncé.
+## le joueur ait à garder le bouton enfoncé, et sans fatiguer son bras.
 var bouclier_impose: bool = false
 ## Le numéro du coup en cours dans le combo : 1, 2 ou 3 (0 = pas encore de combo).
 ## L'animation s'en sert pour choisir le bon geste.
@@ -187,6 +192,8 @@ var _longueur_du_pas: float = 0.0
 var _lames: Array[Lame] = []                # Les lames de l'arme en main.
 var _deja_touches: Array[Node3D] = []       # Ceux que ce geste a déjà touchés.
 var _bonus_du_geste: float = 1.0
+# Ce que l'interface sait déjà du bouclier (voir `_faire_vivre_la_fatigue`).
+var _etat_annonce: Array = []
 
 # Le nœud qui porte les modèles des armes, dans les mains du héros.
 @onready var _modeles_armes: Node3D = $"../Visuel/Armes"
@@ -597,7 +604,7 @@ func _on_onde_lame_cible_touchee(cible: Node3D, direction: Vector3) -> void:
 # --- Le contre -------------------------------------------------------------
 
 func _essayer_contrer() -> void:
-	if _recharge_garde > 0.0:
+	if _recharge_garde > 0.0 or fatigue_bouclier.est_ouvert:
 		return
 	_temps_garde = DUREE_GARDE
 	_recharge_garde = RECHARGE_GARDE
@@ -619,6 +626,7 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	_attente = maxf(0.0, _attente - delta)
 	_temps_garde = maxf(0.0, _temps_garde - delta)
 	_recharge_garde = maxf(0.0, _recharge_garde - delta)
+	_faire_vivre_la_fatigue(delta)
 	# Un appui s'oublie vite, même pendant un coup : pour enchaîner, il faut
 	# cliquer vers la fin du coup en cours. Si le joueur arrête de cliquer,
 	# le héros arrête donc de frapper tout de suite après ce coup.
@@ -626,6 +634,16 @@ func _mettre_a_jour_chronos(delta: float) -> void:
 	# Le délai du combo ne commence qu'à la fin du coup.
 	if not est_en_attaque:
 		_temps_depuis_fin_du_coup += delta
+
+
+# Le bras se repose ou reste chargé, et l'interface est prévenue si ça change.
+func _faire_vivre_la_fatigue(delta: float) -> void:
+	fatigue_bouclier.avancer(delta, leve_le_bouclier)
+	var etat: Array = [snappedf(fatigue_bouclier.fatigue, 0.01), leve_le_bouclier, fatigue_bouclier.est_ouvert]
+	if etat != _etat_annonce:
+		_etat_annonce = etat
+		Evenements.fatigue_bouclier_changee.emit(fatigue_bouclier.fatigue, leve_le_bouclier,
+				fatigue_bouclier.est_ouvert)
 
 
 func _avant() -> Vector3:

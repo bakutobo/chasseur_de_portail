@@ -23,12 +23,12 @@ const NIVEAUX_PAR_RANG: int = 4
 const RANGS: Array[String] = ["E", "D", "C", "B", "A", "S"]
 
 ## L'or et la boutique (cahier des charges V33 : on commence avec 60 pièces et
-## une potion ; une potion coûte 35 pièces et rend 40 % des PV ; on en porte 6
-## au plus ; l'épée se renforce en 5 paliers, +15 % de dégâts chacun, pour
+## une potion ; une potion coûte 35 pièces et rend 40 % des PV ; on en porte 3
+## au plus (6 dans la V33 : le héros ne pouvait plus perdre) ; l'épée se renforce en 5 paliers, +15 % de dégâts chacun, pour
 ## 200 × (palier + 1) pièces).
 const OR_DE_DEPART: int = 60
 const POTIONS_DE_DEPART: int = 1
-const POTIONS_MAX: int = 6
+const POTIONS_MAX: int = 3
 const PRIX_POTION: int = 35
 const SOIN_POTION: float = 0.4
 const PALIERS_EPEE_MAX: int = 5

@@ -127,6 +127,11 @@ signal coffre_ouvert
 @warning_ignore("unused_signal")
 signal donjon_avance(numero: int)
 
+## Le bras qui tient le bouclier : sa fatigue (0 à 1), si le bouclier est levé, et
+## si le bras vient de céder (`est_ouvert`). La ligne sous la vie écoute.
+@warning_ignore("unused_signal")
+signal fatigue_bouclier_changee(fatigue: float, est_leve: bool, est_ouvert: bool)
+
 ## L'or du héros vient de changer (`gain` : ce qui vient d'arriver, négatif
 ## quand on dépense). La bourse de l'interface écoute.
 @warning_ignore("unused_signal")

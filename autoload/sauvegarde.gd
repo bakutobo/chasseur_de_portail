@@ -50,6 +50,8 @@ const CHAMPS_DE_PARTIE: Array[String] = [
 	"donjons_liberes", "possede_l_arc", "fleches", "etapes_des_donjons",
 ]
 const GRAND: int = 9_999_999
+## Avant, on portait 6 potions. Celles en trop sont remboursées au prix d'achat.
+const POTIONS_MAX_AVANT: int = 6
 const ETAPES_MAX: int = 99
 
 ## Vrai seulement quand on joue depuis l'écran titre.
@@ -72,6 +74,8 @@ var _bornes: Dictionary = {
 # Ce qu'il faut rendre au héros dès qu'il existe (voir `preparer_le_heros`).
 var _heros_a_remettre: Dictionary = {}
 var _est_demandee: bool = false
+# Combien de potions en trop la partie reprise avait : dit une fois, en ville.
+var _potions_remboursees: int = 0
 var _message: MessageSauvegarde = null
 
 
@@ -100,6 +104,7 @@ func commencer_une_nouvelle_partie() -> void:
 	_remettre_partie(_valeurs_de_depart())
 	derniere_ville = VILLE_DE_DEPART
 	_heros_a_remettre = {}
+	_potions_remboursees = 0
 	est_active = true
 
 
@@ -111,6 +116,7 @@ func continuer() -> bool:
 	_remettre_partie(donnees["partie"])
 	derniere_ville = donnees["derniere_ville"]
 	_heros_a_remettre = donnees["heros"]
+	_potions_remboursees = donnees["potions_remboursees"]
 	est_active = true
 	return true
 
@@ -171,7 +177,11 @@ func _ecrire_la_demande() -> void:
 	if _message == null:
 		_message = MessageSauvegarde.new()
 		add_child(_message)
-	_message.montrer(est_reussie)
+	var remboursement: String = "" if _potions_remboursees == 0 \
+			else "%d potions au plus : %d remboursée%s, +%d or" % [Partie.POTIONS_MAX, _potions_remboursees,
+			"s" if _potions_remboursees > 1 else "", _potions_remboursees * Partie.PRIX_POTION]
+	_potions_remboursees = 0
+	_message.montrer(est_reussie, remboursement)
 
 
 # Tout ce qui est gardé, dans l'état où il est maintenant.
@@ -229,7 +239,7 @@ func _ecrire_le_fichier(texte: String) -> bool:
 
 ## Lit la partie sauvegardée, sans rien changer dans le jeu. Répond un
 ## dictionnaire vide s'il n'y a rien de lisible. Clés : `derniere_ville`,
-## `partie` (les variables de `Partie`) et `heros`.
+## `partie` (les variables de `Partie`), `heros` et `potions_remboursees`.
 func lire() -> Dictionary:
 	var donnees: Dictionary = _lire_le_fichier(chemin)
 	if donnees.is_empty():
@@ -251,10 +261,14 @@ func _lire_le_fichier(ou: String) -> Dictionary:
 		return {}
 	var ville: Variant = lu.get("derniere_ville")
 	var partie: Dictionary = _verifier_partie(lu["partie"])
+	var en_trop: int = _entier(lu["partie"].get("potions"), 0, POTIONS_MAX_AVANT, 0) - Partie.POTIONS_MAX
+	en_trop = maxi(0, en_trop)
+	partie["or_"] = mini(GRAND, partie["or_"] + en_trop * Partie.PRIX_POTION)
 	return {
 		"derniere_ville": ville if ville is String and VILLES.has(ville) else VILLE_DE_DEPART,
 		"partie": partie,
 		"heros": _verifier_heros(lu["heros"], partie["niveau"]),
+		"potions_remboursees": en_trop,
 	}
 
 

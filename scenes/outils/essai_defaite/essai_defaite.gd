@@ -36,7 +36,7 @@ const DUREE_MAX_D_UNE_CHUTE: float = 60.0
 ## Avec `--partout`.
 const ENDROITS_ESSAYES: int = 5
 const DUREE_MAX_A_UN_ENDROIT: float = 15.0
-const POTIONS: int = 4
+const POTIONS: int = 3
 const FLECHES: int = 13
 const OR_MIS_DE_COTE: int = 57
 const IMAGE: float = 1.0 / 60.0

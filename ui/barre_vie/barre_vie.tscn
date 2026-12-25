@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/barre_vie/barre_vie.gd" id="1_script"]
+[ext_resource type="Script" path="res://ui/barre_vie/ligne_bouclier.gd" id="2_bouclier"]
 
 [node name="BarreVie" type="Control"]
 layout_mode = 3
@@ -40,3 +41,14 @@ offset_right = 760.0
 offset_bottom = 70.0
 text = "100 / 100"
 vertical_alignment = 1
+
+[node name="LigneBouclier" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 71.0
+offset_right = 278.0
+offset_bottom = 75.0
+max_value = 1.0
+value = 1.0
+show_percentage = false
+script = ExtResource("2_bouclier")

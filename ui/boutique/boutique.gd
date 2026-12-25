@@ -7,7 +7,7 @@ class_name Boutique
 ##   - l'or du héros, en haut à droite ;
 ##   - RENFORCER L'ÉPÉE : 5 paliers, +15 % de dégâts chacun, 200 × (palier + 1) or ;
 ##   - ARC LONG ET CARQUOIS : 120 or, une seule fois (touche 3) ;
-##   - POTION DE SOIN : 35 or, rend 40 % des PV (touche C), 6 au plus ;
+##   - POTION DE SOIN : 35 or, rend 40 % des PV (touche C), 3 au plus ;
 ##   - les autres armes, grisées : elles reviendront avec leurs gestes.
 ## Les prix et les effets sont dans `Partie` (constantes en haut de partie.gd).
 ##

@@ -30,6 +30,8 @@ Les 2 sons de la défaite (`defaite_1`, `defaite_2`, un tambour grave et une clo
 datent du 24 décembre 2026.
 Les 8 sons du Fruit de Givre (`givre_*`) aussi, un par un ; leur queue a été remontée
 (ils commencent par un choc très fort).
+Les 4 sons du bras fatigué (`bouclier_fatigue_1` et `_2`, un choc sourd ; `bouclier_cede_1`
+et `_2`, la garde qui s'ouvre) datent du 25 décembre 2026.
 
 Les sons à variantes s'appellent `nom_1`, `nom_2`... `Sons` (autoload/sons.gd)
 les range par nom et tire une variante au hasard. Un son qui existe ici

@@ -64,6 +64,9 @@ const INCONNU: Array = ["Un coup de trop", "Reculer, souffler, boire une potion,
 ## Le bouclier était levé, mais le coup est arrivé par derrière.
 const DANS_LE_DOS: String = "Le bouclier ne protège que devant : faire face à celui qui frappe."
 
+## Son bras venait de céder (voir `FatigueBouclier`).
+const BRAS_A_BOUT: String = "Le bras cède après trois gros coups : baisser le bouclier entre deux, il se repose vite."
+
 
 ## Le nom à afficher pour ce coup.
 static func nom(coup: Coup) -> String:
@@ -74,6 +77,8 @@ static func nom(coup: Coup) -> String:
 static func conseil(coup: Coup) -> String:
 	if coup != null and coup.a_contourne_le_bouclier:
 		return DANS_LE_DOS
+	if coup != null and coup.est_venu_bras_a_bout:
+		return BRAS_A_BOUT
 	return _fiche(coup)[1]
 
 

@@ -40,3 +40,6 @@ var nom: StringName = &""
 ## Vrai si le héros avait levé son bouclier, mais que le coup est arrivé par
 ## derrière (rempli par le héros).
 var a_contourne_le_bouclier: bool = false
+## Vrai si le bras du héros venait de céder sous les coups précédents (rempli
+## par le héros, voir `FatigueBouclier`).
+var est_venu_bras_a_bout: bool = false

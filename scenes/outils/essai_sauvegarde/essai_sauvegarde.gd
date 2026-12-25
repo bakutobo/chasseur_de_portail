@@ -292,9 +292,11 @@ func _essayer_abime() -> void:
 	var lu: Dictionary = Sauvegarde.lire()
 	var partie: Dictionary = lu["partie"]
 	_verifier("ville inconnue : ville de départ", lu["derniere_ville"] == "VilleAccueil")
-	_verifier("nombres ramenés dans leurs bornes", partie["or_"] == 0 and partie["potions"] == 6
+	_verifier("nombres ramenés dans leurs bornes", partie["or_"] == 3 * Partie.PRIX_POTION and partie["potions"] == Partie.POTIONS_MAX
 			and partie["palier_epee"] == 0 and partie["niveau"] == 3 and partie["points_de_competence"] == 0
 			and partie["experience"] == Partie.xp_pour_niveau_suivant(3) - 1, str(partie))
+	_verifier("les potions en trop sont remboursées, une seule fois", lu["potions_remboursees"] == 3
+			and Sauvegarde.lire() == lu)
 	_verifier("des entiers, pas des nombres à virgule", partie["niveau"] is int and partie["or_"] is int)
 	_verifier("fruits inconnus et doublons ignorés", partie["fruits_trouves"] == (["braise", "echo"] as Array[String])
 			and (partie["fruits_trouves"] as Array).get_typed_builtin() == TYPE_STRING)

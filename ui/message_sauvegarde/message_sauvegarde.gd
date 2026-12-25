@@ -12,6 +12,8 @@ const TAILLE_TEXTE: int = 20
 const DUREE_APPARITION: float = 0.3
 const DUREE_VISIBLE: float = 1.8
 const DUREE_EFFACEMENT: float = 0.7
+## Quand il y a quelque chose à lire en plus, il reste plus longtemps.
+const DUREE_DE_LECTURE: float = 3.0
 ## Au-dessus de la boutique (40) : on y voit que l'achat est sauvé.
 const CALQUE: int = 45
 
@@ -33,13 +35,16 @@ func _ready() -> void:
 	add_child(_texte)
 
 
-func montrer(est_reussie: bool = true) -> void:
+## `en_plus` : une deuxième ligne, s'il y a autre chose à dire.
+func montrer(est_reussie: bool = true, en_plus: String = "") -> void:
 	_texte.text = TEXTE_REUSSI if est_reussie else TEXTE_RATE
+	if en_plus != "":
+		_texte.text += "\n" + en_plus
 	StyleJeu.habiller_texte(_texte, TAILLE_TEXTE, StyleJeu.TEXTE_DISCRET if est_reussie else StyleJeu.SANG_VIF)
 	if _animation != null:
 		_animation.kill()
 	# On repart de la transparence du moment : pas d'éclair s'il est déjà là.
 	_animation = create_tween()
 	_animation.tween_property(_texte, "modulate:a", 1.0, DUREE_APPARITION * (1.0 - _texte.modulate.a))
-	_animation.tween_interval(DUREE_VISIBLE)
+	_animation.tween_interval(DUREE_VISIBLE + (DUREE_DE_LECTURE if en_plus != "" else 0.0))
 	_animation.tween_property(_texte, "modulate:a", 0.0, DUREE_EFFACEMENT)

@@ -8,6 +8,7 @@ class_name BarreVie
 ##   - `Trace` (claire, derrière) la rejoint avec un petit retard : on voit
 ##     ainsi d'un coup d'œil combien de vie on vient de perdre.
 ## Sous 30 % de vie, le rouge devient vif.
+## La fine ligne juste en dessous est celle du bouclier (voir `LigneBouclier`).
 
 const DUREE_GLISSEMENT: float = 0.12
 const RETARD_DE_LA_TRACE: float = 0.45

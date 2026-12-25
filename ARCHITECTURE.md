@@ -276,6 +276,8 @@ Les gestes du héros ne sont plus écrits par script. Ils viennent de deux packs
 
 **Le fourreau et le bouclier.** La touche X range ou sort l'épée. Ce geste n'existe pas dans les packs : `animation_heros.gd` le fait par calcul (voir « LE FOURREAU » dans le script). La main droite va à la poignée, tire l'épée le long du fourreau, puis le bras se replace. Il y a deux épées et deux boucliers dans la scène du héros : épée en main ou au fourreau, bouclier au bras ou dans le dos. Un seul de chaque est visible à la fois. Le bouclier reste dans le dos. Tant qu'on garde le bouton `contrer` enfoncé, le héros lève son bouclier : un coup qui arrive de face est arrêté (`recevoir_coup` dans `heros.gd`).
 
+**Le bouclier fatigue le bras** (`scenes/heros/fatigue_bouclier.gd`, `FatigueBouclier`). Chaque coup arrêté le charge selon ses dégâts. À bout (environ trois gros coups à la suite), le bras cède : la moitié de ce coup passe et le héros reste ouvert une seconde, sans bouclier, ni attaque, ni pouvoir (l'esquive revient après 0,4 s). Bouclier baissé, le bras est reposé en deux secondes ; levé, presque pas. Une parade ne fatigue pas, la Charge du Serment non plus. On le voit venir : le bras descend puis tremble (`BrasBouclier`), le bruit du choc change (`bouclier_fatigue`, puis `bouclier_cede`), et une fine ligne sous la vie (`LigneBouclier`), visible seulement bouclier levé, se vide et rougit. `scenes/outils/essai_bouclier/` vérifie ces règles, et mesure contre les vraies créatures ce que coûte un bouclier toujours levé.
+
 Trois règles à connaître :
 
 - **Un coup = un geste + un retour.** Le geste de frappe ne peut pas être coupé. Le retour en garde peut l'être, en se déplaçant ou en enchaînant le coup suivant.
@@ -637,11 +639,12 @@ Chaque créature a un réglage `or_lache` dans sa scène (`creature.gd`), repris
 | --- | --- |
 | `or_change(total, gain)` | `ui/bourse/` : la bourse en haut à droite (pièce, total, gain qui s'efface) |
 | `or_lache(quantite, position)` | `RetoursCombat` : « +3 or » doré au-dessus de la créature |
-| `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 6 [C] ») |
+| `fatigue_bouclier_changee(fatigue, est_leve, est_ouvert)` | la ligne sous la vie (`LigneBouclier`) |
+| `potions_changees(nombre, maximum)` | la bourse (fiole, « 1 / 3 [C] ») |
 
 Tout est dans `Partie` : `or_`, `potions`, `palier_epee`, et les fonctions `gagner_or`, `depenser`, `renforcer_l_epee`, `acheter_une_potion`, `boire_une_potion`. Pour l'arc : `possede_l_arc`, `fleches`, `acheter_l_arc`, `utiliser_une_fleche`, `ramasser_une_fleche`, `remplir_le_carquois` (tout seul en arrivant en ville). Les prix sont ses constantes (on commence avec 60 pièces et une potion). Tout est gardé d'une partie à l'autre (section 20).
 
-La potion (touche C) rend 40 % des PV max ; on en porte 6 au plus. L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
+La potion (touche C) rend 40 % des PV max ; on en porte 3 au plus (une vieille sauvegarde qui en a plus est remboursée, voir `Sauvegarde`). L'épée se renforce en 5 paliers de +15 % de dégâts (`combat_heros.gd` multiplie les dégâts de l'arme `Epee` par `Partie.bonus_de_l_epee()`).
 
 ### Les marchands
 

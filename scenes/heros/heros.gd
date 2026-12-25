@@ -120,6 +120,13 @@ const FACE_DU_BOUCLIER: float = 0.2
 const FACE_DE_LA_PARADE: float = 0.17
 ## Le choc sur le bouclier fait reculer moitié moins qu'un coup reçu.
 const RECUL_SUR_LE_BOUCLIER: float = 0.5
+## Quand le bras cède (voir `FatigueBouclier`) : la part du coup qui passe quand
+## même (sans elle, attendre derrière le bouclier ne coûterait rien). Il recule au moins de ça, tout se
+## fige un instant, puis il ne peut que marcher lentement avant de se reprendre.
+const PART_QUI_PASSE: float = 0.5
+const RECUL_BRAS_QUI_CEDE: float = 7.0
+const ARRET_BRAS_QUI_CEDE: float = 0.12
+const VITESSE_BRAS_A_BOUT: float = 0.4
 
 ## Vie (cahier des charges : « PV max 100 »).
 const POINTS_DE_VIE_DEPART: int = 100
@@ -331,7 +338,9 @@ func _physics_process(delta: float) -> void:
 	_tourner_camera_manette(delta)
 	_suivre_la_cible(delta)
 	var est_sonne: bool = _temps_sonne > 0.0
+	var a_le_bras_a_bout: bool = _combat.fatigue_bouclier.est_ouvert
 	_combat.peut_attaquer = not est_en_esquive and not est_mort and not est_sonne \
+			and not a_le_bras_a_bout \
 			and (_temps_potion < 0.0 or _temps_potion >= POTION_PEUT_FRAPPER) \
 			and not _animation.est_en_percee()
 
@@ -340,8 +349,9 @@ func _physics_process(delta: float) -> void:
 
 	if _esquive_demandee and (est_mort or est_sonne):
 		_esquive_demandee = false
-	# Une esquive demandée pendant une percée part dès que l'élan est fini.
-	if _esquive_demandee and not _animation.est_en_percee():
+	# Une esquive demandée pendant une percée part dès que l'élan est fini, et
+	# juste après que le bras a cédé, dès qu'il a repris ses appuis.
+	if _esquive_demandee and not _animation.est_en_percee() and _combat.fatigue_bouclier.peut_esquiver:
 		_esquive_demandee = false
 		_essayer_esquiver(direction)
 
@@ -388,9 +398,11 @@ func direction_regard() -> Vector3:
 	return -_modele.global_basis.z
 
 
-## Vrai si le héros peut lancer quelque chose (ni tombé, ni sonné, ni en esquive).
+## Vrai si le héros peut lancer quelque chose (ni tombé, ni sonné, ni en esquive,
+## ni le bras à bout).
 func peut_agir() -> bool:
-	return not est_mort and not est_en_esquive and _temps_sonne <= 0.0
+	return not est_mort and not est_en_esquive and _temps_sonne <= 0.0 \
+			and not _combat.fatigue_bouclier.est_ouvert
 
 
 ## La caméra du joueur, derrière le héros.
@@ -546,14 +558,10 @@ func recevoir_coup(coup: Coup) -> bool:
 			_reussir_esquive_parfaite()
 		return false
 	if _combat.leve_le_bouclier and not coup.est_imparable and _vient_de_face(coup, FACE_DU_BOUCLIER):
-		# Le bouclier encaisse : pas de blessure, mais le choc fait reculer.
-		_recul = coup.direction * coup.force_recul * RECUL_SUR_LE_BOUCLIER
-		Rythme.secouer(SECOUSSE_BLESSE * 0.5)
-		Sons.jouer("bouclier")
-		_animation.jouer_choc_sur_le_bouclier()
-		return false
+		return _arreter_au_bouclier(coup)
 
 	coup.a_contourne_le_bouclier = _combat.leve_le_bouclier and not coup.est_imparable
+	coup.est_venu_bras_a_bout = _combat.fatigue_bouclier.est_ouvert and not coup.est_imparable
 	if multiplicateur_degats_recus != 1.0:
 		coup.degats = maxi(1, roundi(coup.degats * multiplicateur_degats_recus))
 	est_intouchable = true
@@ -578,11 +586,38 @@ func recevoir_coup(coup: Coup) -> bool:
 		Rythme.secouer(SECOUSSE_BLESSE)
 		_animation.jouer_touche(coup.degats >= DEGATS_COUP_SEC)
 		_animation.encaisser(coup.direction, 1.4 if coup.degats >= DEGATS_COUP_SEC else 1.0)
+	return _perdre_de_la_vie(coup)
 
+
+# Le bouclier encaisse : pas de blessure, mais le choc fait reculer et fatigue le
+# bras. S'il cède, une partie de ce coup-là passe, puis le héros reste ouvert.
+# Répond vrai s'il en tombe.
+func _arreter_au_bouclier(coup: Coup) -> bool:
+	_recul = coup.direction * coup.force_recul * RECUL_SUR_LE_BOUCLIER
+	var fatigue: FatigueBouclier = _combat.fatigue_bouclier
+	if not _combat.bouclier_impose and fatigue.arreter_un_coup(coup.degats):
+		_recul = coup.direction * maxf(coup.force_recul, RECUL_BRAS_QUI_CEDE)
+		_arreter_la_potion()
+		_combat.annuler_attaque()
+		Rythme.secouer(SECOUSSE_BLESSE)
+		Sons.jouer("bouclier_cede")
+		_animation.jouer_bras_qui_cede()
+		_animation.encaisser(coup.direction, 1.4)
+		GelDeCoup.figer([self, coup.attaquant] if coup.attaquant is Ennemi else [self], ARRET_BRAS_QUI_CEDE)
+		coup.degats = maxi(1, roundi(coup.degats * multiplicateur_degats_recus * PART_QUI_PASSE))
+		coup.est_venu_bras_a_bout = true
+		return _perdre_de_la_vie(coup)
+	Rythme.secouer(SECOUSSE_BLESSE * 0.5)
+	Sons.jouer("bouclier_fatigue" if fatigue.est_presque_a_bout else "bouclier")
+	_animation.jouer_choc_sur_le_bouclier(coup.degats / float(DEGATS_COUP_SEC))
+	return false
+
+
+# Répond vrai s'il en tombe.
+func _perdre_de_la_vie(coup: Coup) -> bool:
 	points_de_vie = maxi(0, points_de_vie - coup.degats)
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 	Evenements.heros_blesse.emit(coup)
-
 	if points_de_vie == 0:
 		_tomber()
 		return true
@@ -603,6 +638,7 @@ func immobiliser() -> void:
 	velocity = Vector3.ZERO
 	_recul = Vector3.ZERO
 	_combat.annuler_attaque()
+	_combat.fatigue_bouclier.oublier()
 	est_en_esquive = false
 	est_intouchable = false
 	_temps_esquive = 0.0
@@ -664,13 +700,16 @@ func _lire_direction() -> Vector3:
 
 
 func _deplacer_au_sol(direction: Vector3, delta: float) -> void:
+	var a_le_bras_a_bout: bool = _combat.fatigue_bouclier.est_ouvert
 	est_en_sprint = _veut_sprinter() and not direction.is_zero_approx() \
-			and not _arc.vise and not est_en_train_de_boire()
+			and not _arc.vise and not est_en_train_de_boire() and not a_le_bras_a_bout
 	var vitesse: float = VITESSE_SPRINT if est_en_sprint else VITESSE_MARCHE
 	# Le héros ralentit pendant un coup (45 %) et pendant la garde (30 %).
 	vitesse *= multiplicateur_vitesse * _combat.facteur_vitesse()
 	if est_en_train_de_boire():
 		vitesse *= VITESSE_EN_BUVANT
+	if a_le_bras_a_bout:
+		vitesse *= VITESSE_BRAS_A_BOUT
 
 	var acceleration: float = ACCELERATION_SOL if is_on_floor() else ACCELERATION_AIR
 	# Le recul d'un coup reçu s'ajoute, puis s'éteint peu à peu.
@@ -867,6 +906,7 @@ func _mettre_a_jour_modele(direction: Vector3, delta: float) -> void:
 		_modele.rotation.y = _angle_modele
 
 	# Les animations : le héros dit ce qu'il fait, l'arbre d'animation choisit le geste.
+	_animation.montrer_la_fatigue(_combat.fatigue_bouclier)
 	_animation.mettre_a_jour(Vector2(velocity.x, velocity.z).length(), is_on_floor(),
 			est_en_sprint, _combat.leve_le_bouclier, _combat.arme.nom == CombatHeros.NOM_DE_L_EPEE)
 

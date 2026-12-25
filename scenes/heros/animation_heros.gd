@@ -97,6 +97,8 @@ const OS_DU_BRAS_BOUCLIER: Array[StringName] = [
 ]
 const GESTE_DU_BOUCLIER: StringName = &"ual2/Idle_Shield"
 const VITESSE_BRAS_BOUCLIER: float = 5.0
+## Quand le bras cède, il chancelle plus lentement que sous un coup reçu.
+const VITESSE_BRAS_QUI_CEDE: float = 0.75
 ## Le bouclier passe du dos au bras quand le bras est levé à ce point (0 à 1).
 const BOUCLIER_PRIS: float = 0.3
 const GESTES_BRAS_ARME: Array[StringName] = [&"Walk", &"Jog_Fwd", &"Sprint", &"Jump", &"Jump_Land"]
@@ -174,7 +176,7 @@ var _joueur: AnimationPlayer = null
 var _squelette: Skeleton3D = null
 var _bras_arme: BrasArme = null
 var _lame_basse: TenueDeLame = null
-var _bras_bouclier: BrasArme = null
+var _bras_bouclier: BrasBouclier = null
 ## Fait participer tout le corps à un coup de poing (voir `elan_du_corps.gd`).
 var _elan: ElanDuCorps = null
 # Le geste du fourreau (voir « LE FOURREAU »).
@@ -291,6 +293,7 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 		_temps_depuis_le_combat = 0.0
 	_bras_bouclier.influence = move_toward(_bras_bouclier.influence,
 			1.0 if tient_le_bouclier else 0.0, VITESSE_BRAS_BOUCLIER * delta)
+	_bras_bouclier.avancer(delta)
 	# Le bouclier quitte le dos dès que le bras a commencé à se lever, et y
 	# retourne quand le bras est presque retombé.
 	var est_au_bras: bool = _bras_bouclier.influence > BOUCLIER_PRIS
@@ -451,9 +454,23 @@ func jouer_projete() -> void:
 	_lancer_geste(&"ual2/Hit_Knockback_RM", 1.0, 0.8, &"ual2/LayToIdle")
 
 
-## Un coup vient de taper sur le bouclier : le héros reste en garde.
-func jouer_choc_sur_le_bouclier() -> void:
+## Un coup vient de taper sur le bouclier : le héros reste en garde, mais son bras
+## est repoussé. `force` : 1 pour un gros coup.
+func jouer_choc_sur_le_bouclier(force: float = 1.0) -> void:
 	_temps_depuis_le_combat = 0.0
+	_bras_bouclier.recevoir_un_choc(force)
+
+
+## Son bras a cédé (voir `FatigueBouclier`) : il chancelle, la garde ouverte.
+func jouer_bras_qui_cede() -> void:
+	arreter_la_potion()
+	_temps_depuis_le_combat = 0.0
+	_lancer_geste(&"Hit_Head", VITESSE_BRAS_QUI_CEDE, FatigueBouclier.OUVERT_AVANT_D_ESQUIVER)
+
+
+## Le bras du bouclier descend, puis tremble, quand il fatigue.
+func montrer_la_fatigue(bras: FatigueBouclier) -> void:
+	_bras_bouclier.montrer_la_fatigue(bras)
 
 
 ## Il porte un fruit à sa bouche.
@@ -709,7 +726,7 @@ func _preparer_le_bras_arme() -> void:
 	_bras_arme.influence = 0.0
 	squelette.add_child(_bras_arme)
 	_bras_arme.apprendre_la_pose(_joueur.get_animation(&"Sword_Idle"), OS_DU_BRAS_ARME)
-	_bras_bouclier = BrasArme.new()
+	_bras_bouclier = BrasBouclier.new()
 	_bras_bouclier.name = "BrasBouclier"
 	_bras_bouclier.influence = 0.0
 	squelette.add_child(_bras_bouclier)
