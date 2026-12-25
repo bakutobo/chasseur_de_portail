@@ -157,7 +157,8 @@ func _anneau(blocs: BlocsGris, nom: String, de: float, a: float, dedans: float, 
 # plat à chaque bout. `breches` : les angles où son garde-corps manque.
 func _corniche(blocs: BlocsGris, de: float, a: float, bas: float, haut: float, breches: Array = []) -> void:
 	const PALIER: float = 9.0
-	_anneau(blocs, "Corniche", de - PALIER, de, CORNICHE_DEDANS, CORNICHE_DEHORS, bas, BOIS_MORT)
+	# 3 cm au-dessus du sol : deux faces au même endroit clignoteraient.
+	_anneau(blocs, "Corniche", de - PALIER, de, CORNICHE_DEDANS, CORNICHE_DEHORS, bas + 0.03, BOIS_MORT)
 	_anneau(blocs, "Corniche", a, a + PALIER, CORNICHE_DEDANS, CORNICHE_DEHORS, haut, BOIS_MORT)
 	var parts: int = ceili((a - de) / 5.0)
 	var largeur: float = CORNICHE_DEHORS - CORNICHE_DEDANS
