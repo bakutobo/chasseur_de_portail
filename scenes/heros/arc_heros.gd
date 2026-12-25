@@ -455,7 +455,7 @@ func _on_creature_touchee(ennemi: Ennemi, os: String, point: Vector3, direction:
 # la fiole : le héros boit de la main gauche.
 func _sortir_ou_ranger(delta: float) -> void:
 	var le_veut: bool = _arc_en_main() and not _combat.leve_le_bouclier and not _heros.est_mort \
-			and not _heros.a_la_fiole_en_main()
+			and not _combat.fatigue_bouclier.est_ouvert and not _heros.a_la_fiole_en_main()
 	if le_veut and _geste.sortie == 0.0:
 		Sons.jouer("arc_sortir")
 	_geste.sortie = move_toward(_geste.sortie, 1.0 if le_veut else 0.0,
