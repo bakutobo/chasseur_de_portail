@@ -31,7 +31,7 @@ const IMAGES: Array[Array] = [
 	["03_les_ronces", Vector3(-3, 3.4, -53), Vector3(4.5, 1.5, -64)],
 	["04_la_montee", Vector3(16, 9.6, -33), Vector3(-6, 8, -58)],
 	["05_le_pont_de_ronce", Vector3(3, 10.8, -25), Vector3(-2, 10, -62)],
-	["06_la_branche_morte", Vector3(20, 18, -42), Vector3(58, 14, -52)],
+	["06_la_branche_morte", Vector3(16.5, 17, -45.5), Vector3(58, 14, -52)],
 	["07_retour_vers_l_arbre", Vector3(62, 21, -46), Vector3(5, 24, -58)],
 	["08_le_coeur", Vector3(12, 26.5, -59), Vector3(-8, 23.5, -36)],
 	["09_le_jardin", Vector3(13, 37, -61), Vector3(-5, 32, -38)],
@@ -136,7 +136,7 @@ func _attirer_le_colosse(ronce: RonceACasser, place: Vector3, numero: int) -> vo
 func _tomber_de(nom: String, depart: Vector3, sens: Vector3) -> void:
 	_heros.teleporter(depart, sens)
 	await _attendre_d_etre_au_sol()
-	await _patienter(20)
+	await _patienter(12)
 	var hauteur: float = _heros.global_position.y
 	var plus_bas: float = hauteur
 	_regarder(sens)
@@ -150,7 +150,7 @@ func _tomber_de(nom: String, depart: Vector3, sens: Vector3) -> void:
 				break
 	_avancer(false)
 	await _attendre_d_etre_au_sol()
-	await _patienter(20)
+	await _patienter(12)
 	_verifier("%s : tombé à y = %.1f, ramené à %s" % [nom, plus_bas, _heros.global_position.snappedf(0.1)],
 			plus_bas < hauteur - 5.0 and absf(_heros.global_position.y - hauteur) < 3.5 and _heros.is_on_floor())
 
@@ -177,7 +177,7 @@ func _faire_les_captures() -> void:
 		if voulues != "" and not image[0].left(2) in voulues.split(","):
 			continue
 		camera.look_at_from_position(image[1], image[2])
-		await _patienter(8)
+		await _patienter(12)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg(DOSSIER + String(image[0]) + ".jpg", 0.9)
 		print("[images] ", image[0])

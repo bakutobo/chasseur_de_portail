@@ -12,7 +12,8 @@ class_name RonceACasser
 signal casse
 
 const GROUPE: StringName = &"ronces_a_casser"
-const COULEUR: Color = Color(0.17, 0.11, 0.13)
+const MODELE: PackedScene = preload("res://assets/modeles/decor/ronciere/mur_de_ronces.glb")
+const LARGEUR_DU_MODELE: float = 6.8
 const EPAISSEUR: float = 1.6
 ## Les ronces brisées tombent et s'effacent en tant de secondes.
 const DUREE_DE_LA_CHUTE: float = 1.1
@@ -48,21 +49,13 @@ func _ready() -> void:
 	_dessiner()
 
 
-# Des tiges épaisses qui se croisent d'un bord à l'autre (maquette).
+# Les dix morceaux du modèle, fabriqué pour `LARGEUR_DU_MODELE` mètres.
 func _dessiner() -> void:
-	var hasard := RandomNumberGenerator.new()
-	hasard.seed = hash(position)
-	var blocs := BlocsGris.new(self)
-	var demi: float = _taille.x / 2.0
-	for i: int in 9:
-		var sens: float = 1.0 if i % 2 == 0 else -1.0
-		var haut: float = _taille.y * (i + 0.5) / 9.0
-		blocs.tube("Tige", [
-				Vector3(-demi * sens, hasard.randf_range(-0.3, 0.5), hasard.randf_range(-0.5, 0.5)),
-				Vector3(-demi * 0.4 * sens, haut, hasard.randf_range(-0.8, 0.8)),
-				Vector3(demi * 0.4 * sens, _taille.y - haut * 0.6, hasard.randf_range(-0.8, 0.8)),
-				Vector3(demi * sens, hasard.randf_range(0.2, _taille.y), hasard.randf_range(-0.5, 0.5))],
-				[0.42, 0.3, 0.3, 0.2], COULEUR, false)
+	var modele: Node3D = MODELE.instantiate()
+	modele.name = "Ronces"
+	modele.scale.x = _taille.x / LARGEUR_DU_MODELE
+	add_child(modele)
+	MatieresRonciere.habiller(modele)
 
 
 ## Une bête lourde vient de frapper le sol en `point`, sur `rayon` mètres.
@@ -86,7 +79,11 @@ func casser() -> void:
 	Sons.jouer("herse", global_position)
 	Apparitions._poussiere(get_parent(), global_position + Vector3.UP * _taille.y / 2.0, _taille.x / 2.0, 60)
 	var chute: Tween = create_tween().set_parallel()
-	for tige: Node3D in find_children("Tige*", "MeshInstance3D", false, false):
-		chute.tween_property(tige, "position:y", -_taille.y, DUREE_DE_LA_CHUTE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for tige: Node3D in find_children("Tige*", "MeshInstance3D", true, false):
+		# Les morceaux portent leur numéro : chacun penche et tombe à son moment.
+		var numero: int = String(tige.name).get_slice("_", 1).to_int()
+		var retard: float = 0.04 * (numero % 5)
+		chute.tween_property(tige, "position:y", -_taille.y - 1.0, DUREE_DE_LA_CHUTE).set_delay(retard).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		chute.tween_property(tige, "rotation:x", 0.25 if numero % 2 == 0 else -0.25, DUREE_DE_LA_CHUTE).set_delay(retard)
 	chute.chain().tween_callback(queue_free)
 	casse.emit()
