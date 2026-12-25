@@ -635,12 +635,22 @@ func renaitre(est_debout: bool = false) -> void:
 	if est_debout:
 		_animation.reprendre()
 		immobiliser()
+		_oublier_les_demandes()
 	else:
 		_animation.jouer_releve()
 	_temps_intouchable = INTOUCHABLE_APRES_RENAISSANCE
 	est_intouchable = true
 	Evenements.heros_vie_changee.emit(points_de_vie, points_de_vie_max)
 	Evenements.heros_renait.emit()
+
+
+# Un appui donné pendant sa chute ne doit rien faire une fois debout : Espace
+# passe le ralenti, et c'est aussi la touche du saut.
+func _oublier_les_demandes() -> void:
+	_temps_depuis_demande_saut = 999.0
+	_temps_depuis_demande_potion = 999.0
+	_esquive_demandee = false
+	_est_appui_clavier_court = false
 
 
 # --- Déplacement -----------------------------------------------------------
