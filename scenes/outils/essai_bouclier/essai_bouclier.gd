@@ -13,6 +13,7 @@ extends Node
 ##     `--duel=3` pour un seul duel (0 à 4) : on peut les lancer côte à côte.
 ## `-- --essai=film --duel=4` : le même duel en plus court, pour le filmer (ajouter
 ##     `--write-movie film.avi` avant `--path`). Il dit à quelles images couper.
+##     `--de-cote` : filmé de côté, pour voir le bras ; seulement bouclier toujours levé.
 ## `-- --photos=/un/dossier` : (avec une fenêtre) une image de chaque moment des règles.
 ##
 ## Le programme répond 1 si une vérification échoue.
@@ -47,6 +48,8 @@ var _echecs: int = 0
 var _dossier_photos: String = ""
 var _est_sans_fatigue: bool = false
 var _un_seul_duel: int = -1
+var _est_filme_de_cote: bool = false
+var _camera_de_cote: Camera3D = null
 var _duree_d_un_duel: float = DUREE_D_UN_DUEL
 var _pv_perdus: int = 0
 var _bouclier_tenu: bool = false
@@ -65,6 +68,8 @@ func _ready() -> void:
 			_dossier_photos = argument.get_slice("=", 1)
 		if argument.begins_with("--duel="):
 			_un_seul_duel = int(argument.get_slice("=", 1))
+		if argument == "--de-cote":
+			_est_filme_de_cote = true
 		if argument == "--sans-fatigue":
 			_est_sans_fatigue = true
 	get_viewport().disable_3d = _dossier_photos != "" or essai == "film"
@@ -235,7 +240,7 @@ func _essayer_les_duels() -> void:
 	for duel: Array in DUELS:
 		if _un_seul_duel >= 0 and duel != DUELS[_un_seul_duel]:
 			continue
-		for baisse_le_bouclier: bool in [false, true]:
+		for baisse_le_bouclier: bool in ([false] if _est_filme_de_cote else [false, true]):
 			await _un_duel(duel, baisse_le_bouclier)
 
 
@@ -278,6 +283,8 @@ func _un_duel(duel: Array, baisse_le_bouclier: bool) -> void:
 			if _est_menacante(creature):
 				menace = creature
 		_regarder(menace if menace != null else creatures[0])
+		if _est_filme_de_cote:
+			_filmer_de_cote(creatures[0], pas)
 		depuis_le_signe = depuis_le_signe + pas if menace != null else 0.0
 		_tenir_le_bouclier(not baisse_le_bouclier or depuis_le_signe >= REACTION)
 		if _fatigue.est_ouvert and not etait_ouvert:
@@ -290,6 +297,22 @@ func _un_duel(duel: Array, baisse_le_bouclier: bool) -> void:
 	for creature: Creature in creatures:
 		creature.queue_free()
 	await _patienter(0.5)
+
+
+# Une caméra sur la gauche du héros, du côté du bouclier, qui suit sans à-coups.
+func _filmer_de_cote(creature: Node3D, pas: float) -> void:
+	var vers: Vector3 = _heros.global_position.direction_to(creature.global_position)
+	var gauche: Vector3 = Vector3.UP.cross(vers).normalized()
+	var place: Vector3 = _heros.global_position + gauche * 4.6 + vers * 1.2 + Vector3.UP * 1.6
+	var regard: Vector3 = _heros.global_position + vers * 1.2 + Vector3.UP * 1.3
+	if _camera_de_cote == null:
+		_camera_de_cote = Camera3D.new()
+		_camera_de_cote.fov = 50.0
+		_zone.add_child(_camera_de_cote)
+		_camera_de_cote.global_position = place
+		_camera_de_cote.make_current()
+	_camera_de_cote.global_position = _camera_de_cote.global_position.lerp(place, minf(1.0, 4.0 * pas))
+	_camera_de_cote.look_at(regard)
 
 
 func _est_menacante(creature: Creature) -> bool:
