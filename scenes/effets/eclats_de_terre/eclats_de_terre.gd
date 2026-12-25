@@ -5,7 +5,7 @@ class_name EclatsDeTerre
 ##     EclatsDeTerre.lancer(parent, position_au_sol, 1.0)
 
 static var _motte: BoxMesh = null
-static var _feuille: QuadMesh = null
+static var _feuille: ArrayMesh = null
 
 
 static func lancer(parent: Node, place: Vector3, taille: float = 1.0) -> void:
@@ -22,13 +22,18 @@ static func _preparer() -> void:
 	terre.albedo_color = Color(0.09, 0.065, 0.045)
 	terre.roughness = 1.0
 	_motte.material = terre
-	_feuille = QuadMesh.new()
-	_feuille.size = Vector2(0.09, 0.13)
+	# Une feuille morte : un losange, plié sur sa nervure.
+	var dessin := SurfaceTool.new()
+	dessin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point: Vector3 in [Vector3(0, -0.06, 0), Vector3(-0.03, 0.0, 0.014), Vector3(0, 0.07, 0), Vector3(0, -0.06, 0), Vector3(0, 0.07, 0), Vector3(0.03, 0.0, 0.014)]:
+		dessin.add_vertex(point)
+	dessin.generate_normals()
+	_feuille = dessin.commit()
 	var feuille := StandardMaterial3D.new()
 	feuille.albedo_color = Color(0.42, 0.2, 0.06)
 	feuille.cull_mode = BaseMaterial3D.CULL_DISABLED
 	feuille.roughness = 0.9
-	_feuille.material = feuille
+	_feuille.surface_set_material(0, feuille)
 
 
 static func _gerbe(parent: Node, place: Vector3, dessin: Mesh, nombre: int, vitesse: float, poids: float, rayon: float, duree: float) -> void:

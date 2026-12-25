@@ -88,7 +88,7 @@ const ECORCES_DES_BETES: Dictionary = {
 const COULEURS_DES_BETES: Dictionary = {
 	# nom : [couleur, rugosité, métal]
 	"Champignon": [Color(0.42, 0.3, 0.17), 0.8, 0.0],
-	"Fer": [Color(0.2, 0.17, 0.15), 0.42, 0.85],
+	"Fer": [Color(0.62, 0.56, 0.5), 0.36, 0.8],
 	"Noir": [Color(0.02, 0.015, 0.012), 1.0, 0.0],
 }
 ## Pour les éclaircir ou les assombrir toutes ensemble.
@@ -139,5 +139,6 @@ static func _matiere_de_bete(nom: String) -> Material:
 		m.albedo_color = fiche[0]
 		m.roughness = fiche[1]
 		m.metallic = fiche[2]
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED if nom == "Fer" else BaseMaterial3D.CULL_BACK
 	_des_betes[nom] = m
 	return m

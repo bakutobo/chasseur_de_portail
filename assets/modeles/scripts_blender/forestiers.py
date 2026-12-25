@@ -190,9 +190,9 @@ def epine(pied, sens, longueur, rayon, os_, matiere="Ronce"):
     brin([pied - sens * rayon, pied + sens * longueur * 0.5 + creux, pied + sens * longueur], [rayon, rayon * 0.55, 0.002], os_, matiere, cotes=6, pas=longueur / 3, relief=0.05)
 
 
-def tour(profil, centre, os_, matiere, cotes=28, relief=0.0, forme=None, clarte=None, uv=0.35):
+def tour(profil, centre, os_, matiere, cotes=28, relief=0.0, forme=None, clarte=None, uv=0.35, a_plat=False):
     """Une forme tournée autour de Z : `profil` = [(rayon, hauteur)...] de bas en
-    haut. `forme(angle, k)` multiplie le rayon."""
+    haut. `forme(angle, k)` multiplie le rayon. `a_plat` : l'image est posée de dessus."""
     centre = Vector(centre)
     pts, faces, uvs, couleurs, poids = [], [], [], [], []
     n1 = cotes + 1
@@ -212,8 +212,23 @@ def tour(profil, centre, os_, matiere, cotes=28, relief=0.0, forme=None, clarte=
         for i in range(cotes):
             q = k * n1 + i
             faces.append((q, q + 1, q + n1 + 1, q + n1))
-            uvs.append([((i + di) / cotes * math.tau * uv, longs[k + dk]) for di, dk in ((0, 0), (1, 0), (1, 1), (0, 1))])
+            if a_plat:
+                uvs.append([(pts[j].x, pts[j].y) for j in faces[-1]])
+            else:
+                uvs.append([((i + di) / cotes * math.tau * uv, longs[k + dk]) for di, dk in ((0, 0), (1, 0), (1, 1), (0, 1))])
     MORCEAUX.append((pts, faces, uvs, couleurs, poids, matiere, True))
+
+
+def cernes(bord, haut, centre, os_, forme, creux=0.012, dedans=0.001, clarte=0.8):
+    """Le dessus d'un bois coupé : ses cernes, et les fentes qui partent du cœur."""
+    n = 26
+
+    def ombre(a, t):
+        cerne = 0.74 + 0.26 * math.sin(t * 58 + 2.2 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, 0))))
+        fente = min(1.0, 0.35 + 9 * abs(math.sin(a * 2.5 + 0.7 * noise.noise(Vector((t * 4, a, 5))))) + (0.0 if t < 0.75 else 1.0))
+        return clarte * cerne * fente * (0.75 + 0.25 * t)
+    tour([(bord + (dedans - bord) * k / n, haut + creux * math.sin(math.pi * k / n * 0.6)) for k in range(n + 1)], centre, os_, "BoisClair", 64, 0.0,
+         lambda a, t: forme(a, 1.0), ombre, a_plat=True)
 
 
 def boule(centre, rayons, os_, matiere, cotes=14, relief=0.0):
@@ -241,10 +256,20 @@ def carte(pied, sens, cote, normale_, taille, os_, quart, matiere="Feuilles", cl
 
 
 def assembler(squelette):
-    """Tous les morceaux dans un seul maillage, attaché au squelette."""
-    maillage = bpy.data.meshes.new("Corps")
+    """Le corps, et ses feuilles à part : `Creature` ne pose pas son voile de couleur
+    sur ce qui s'appelle « Franges », sinon on verrait les rectangles entiers."""
+    des_feuilles = [m for m in MORCEAUX if m[5] == "Feuilles"]
+    objets = [un_maillage("Corps", [m for m in MORCEAUX if m[5] != "Feuilles"], squelette)]
+    if des_feuilles:
+        objets.append(un_maillage("Franges", des_feuilles, squelette))
+    return objets
+
+
+def un_maillage(nom_, morceaux, squelette):
+    """Des morceaux dans un seul maillage, attaché au squelette."""
+    maillage = bpy.data.meshes.new(nom_)
     pts, faces, matieres, uvs, couleurs, poids = [], [], [], [], [], []
-    for p, f, u, c, w, matiere, _ in MORCEAUX:
+    for p, f, u, c, w, matiere, _ in morceaux:
         base = len(pts)
         pts += p
         faces += [tuple(i + base for i in face) for face in f]
@@ -263,7 +288,7 @@ def assembler(squelette):
     couleur = maillage.color_attributes.new("Couleur", 'BYTE_COLOR', 'POINT')
     couleur.data.foreach_set("color", [x for c in couleurs for x in (c, c, c, 1.0)])
     maillage.validate()
-    objet = bpy.data.objects.new("Corps", maillage)
+    objet = bpy.data.objects.new(nom_, maillage)
     bpy.context.scene.collection.objects.link(objet)
     groupes = {}
     for i, liste in enumerate(poids):
@@ -359,8 +384,7 @@ def la_souche(monte):
         etapes = 14
         tour([(r, pied + (haut - pied) * k / etapes) for k in range(etapes + 1)], (0, 0.02, 0), tete, "BoisMort", 40, 0.0, cotes_du_bois,
              lambda a, t: 0.62 + 0.38 * abs(math.sin(a * 3.5)) ** 0.5, uv=r)
-        tour([(r * 0.985, haut), (r * 0.9, haut + 0.012), (r * 0.5, haut + 0.004), (0.001, haut - 0.004)], (0, 0.02, 0), tete, "BoisClair", 40, 0.0,
-             lambda a, t: cotes_du_bois(a, 1.0), uv=0.3)
+        cernes(r * 0.985, haut, (0, 0.02, 0), tete, cotes_du_bois)
         tour([(0.001, pied + 0.02), (r * 0.95, pied + 0.01)], (0, 0.02, 0), tete, "Noir", 24)
         # Ses racines tombent sur ses épaules, comme une crinière.
         for i in range(9):
@@ -450,6 +474,201 @@ def le_semeur(monte):
             epine((s * x, 0.02, 1.455), (s * 0.3, random.uniform(-0.6, 0.6), 1), random.uniform(0.04, 0.09), 0.01, ["DEF-shoulder" + (".L" if s > 0 else ".R")] + bras(".L" if s > 0 else ".R"))
 
 
+# --- Le Jardinier ------------------------------------------------------------------------
+
+def lame(dos, fil, epaisseur, os_, matiere="Fer"):
+    """Une lame : épaisse côté `dos`, à rien côté `fil` (deux listes de points)."""
+    for sens in (1, -1):
+        pts, faces, uvs, couleurs = [], [], [], []
+        for d, f in zip(dos, fil):
+            for k in range(4):
+                t = k / 3
+                p = Vector(d).lerp(Vector(f), t)
+                pts.append(p + Vector((0, 0, sens * epaisseur * (1 - t))))
+                couleurs.append((0.3, 0.36, 0.42, 1.0)[k] * random.uniform(0.8, 1.0))      # Seul le fil est aiguisé.
+        for i in range(len(dos) - 1):
+            for k in range(3):
+                q = i * 4 + k
+                face = (q, q + 1, q + 5, q + 4)
+                faces.append(face if sens > 0 else face[::-1])
+                uvs.append([(pts[j].x, pts[j].y) for j in faces[-1]])
+        MORCEAUX.append((pts, faces, uvs, couleurs, [poids_de(p, os_) for p in pts], matiere, True))
+    bord = [Vector(d) for d in dos]
+    brin(bord, [epaisseur * 1.3] * (len(bord) - 1) + [0.003], os_, matiere, cotes=6, pas=0.05, relief=0.1, clarte=0.32)
+
+
+def la_faux():
+    """La faux, dans son poing droit : le manche part devant, la lame vers le dehors."""
+    main, x, z = ["DEF-hand.R"], OS["DEF-hand.R"][1].x + 0.015, OS["DEF-hand.R"][0].z - 0.035
+    manche = [(x + 0.03, 0.62, z + 0.03), (x, 0.3, z), (x, 0.0, z), (x - 0.02, -0.4, z), (x + 0.03, -0.85, z - 0.01), (x, -1.28, z)]
+    brin(manche, [0.034, 0.027, 0.024, 0.029, 0.031, 0.036], main, "BoisMort", cotes=10, pas=0.05, relief=0.28)
+    # Une ronce s'enroule autour du manche et tient la lame.
+    tresse([Vector(m) for m in manche[3:]], [0.034, 0.038, 0.045], main, 2, 0.011, 3.2, ("Ronce",), pas=0.03, cotes=6)
+    for i in range(12):
+        a = i * 2.4
+        epine((x + 0.02, -0.42 - 0.07 * i, z), (math.cos(a), 0.2, math.sin(a)), 0.07, 0.008, main)
+    # La lame : un croissant d'un mètre, ébréché par les siècles.
+    n, dos, fil = 22, [], []
+    for i in range(n + 1):
+        t = i / n
+        creux = 0.34 * t ** 1.9
+        dos.append((x + 0.05 - 1.12 * t, -1.30 - 0.10 * math.sin(math.pi * t) + creux, z))
+        large = 0.17 * (1 - t) ** 0.7 * min(1.0, 0.55 + t * 4)
+        breche = 0.022 * max(0.0, math.sin(i * 2.7)) if 2 < i < n - 3 else 0.0
+        fil.append((x + 0.05 - 1.12 * t + 0.05 * t, dos[-1][1] + large - breche, z))
+    lame(dos, fil, 0.013, main)
+    boule((x, -1.27, z), (0.05, 0.05, 0.05), main, "Fer", 10)
+    for i in range(5):      # La sève qu'il a fauchée perle encore sur le dos de la lame.
+        boule(Vector(dos[2 + 3 * i]) + Vector((0, 0.03, 0.004)), (0.012, 0.012, 0.014), main, "Seve", 6)
+
+
+def plaque(points, large, os_, clarte=1.0):
+    """Un copeau d'écorce, large et plat, posé sur le corps comme une armure."""
+    brin(points, [large * 0.55] + [large] * (len(points) - 2) + [large * 0.35], os_, "BoisMort", cotes=12, pas=0.05, relief=0.3, clarte=clarte, plat=0.3)
+
+
+def le_jardinier(monte):
+    random.seed(63)
+    mele = ("BoisMort", "BoisMort", "Ronce")
+    for c, s in ((".L", 1), (".R", -1)):
+        une_jambe(c, 0.088, 8, 0.041, 5, 0.27)
+        hanche, genou = OS["DEF-thigh" + c]
+        cheville = OS["DEF-shin" + c][1]
+        for devant, a, b in ((-0.12, hanche, genou), (-0.115, genou, cheville)):
+            plaque([a.lerp(b, 0.12) + Vector((s * 0.03, devant * 0.9, 0)), a.lerp(b, 0.5) + Vector((s * 0.035, devant * 1.25, 0)), a.lerp(b, 0.92) + Vector((s * 0.03, devant, 0))], 0.085, jambe(c), 0.95)
+    # Le bras de la faux, en écorce ; l'autre n'est plus qu'une racine, qui boit.
+    un_bras(".R", 0.082, 7, 0.04, 0.05)
+    un_bras(".L", 0.10, 9, 0.042, 0.26, mele, avant_bras=1.55, matiere_griffe="Ronce")
+    coude, poignet = OS["DEF-forearm.L"]
+    boule(coude.lerp(poignet, 0.52), ((poignet - coude).length * 0.36, 0.075, 0.075), bras(".L"), "Seve")
+    for i in range(16):
+        q, a = coude.lerp(poignet, 0.04 + 0.058 * i), i * 2.4
+        epine(q + Vector((0, math.cos(a), math.sin(a))) * 0.13, (0.5, math.cos(a), math.sin(a)), random.uniform(0.07, 0.14), 0.016, bras(".L"))
+    for i in range(10):
+        q = coude.lerp(poignet, 0.05 + 0.1 * i)
+        brin([q + Vector((0, 0.06, -0.05)), q + Vector((0, 0.12, -0.16)), q + Vector((0.04, 0.10, -0.32 - 0.06 * (i % 3)))], [0.022, 0.013, 0.002], bras(".L"), cotes=6, pas=0.05)
+    la_faux()
+    with plus_haut(monte):
+        axe = [(0, 0.02, 0.84), (0, 0.03, 1.0), (0, 0.02, 1.18), (0, 0.02, 1.36), (0, 0.03, 1.52)]
+        tresse(axe, [0.19, 0.19, 0.235, 0.28, 0.21], TRONC, 15, 0.052, 0.12, ecrase=0.8, cotes=10, trou=(math.pi, 0.36))
+        tresse(axe, [0.14, 0.14, 0.18, 0.21, 0.16], TRONC, 9, 0.06, -0.3, ecrase=0.78, clarte=0.4, trou=(math.pi, 0.45))
+        # Son cœur : une boule de sève, derrière des côtes de bois clair.
+        boule((0, -0.035, 1.27), (0.15, 0.15, 0.2), ["DEF-spine.002", "DEF-spine.003"], "Seve", 18)
+        for i in range(4):
+            z = 1.13 + 0.09 * i
+            for s in (-1, 1):
+                brin([(s * 0.23, -0.10, z + 0.05), (s * 0.15, -0.235, z + 0.02), (s * 0.025, -0.245, z - 0.035)], [0.026, 0.021, 0.006], TRONC, "BoisClair", cotes=7, pas=0.035)
+        # La bosse de son dos, où l'arbre a repris racine.
+        for i in range(11):
+            x = -0.26 + 0.052 * i
+            gros = 1 - (x / 0.34) ** 2
+            brin([(x * 0.7, 0.17, 0.98), (x, 0.24 + 0.12 * gros, 1.25), (x * 1.05, 0.22 + 0.16 * gros, 1.5), (x * 0.9, 0.10 + 0.04 * gros, 1.60 + 0.06 * gros), (x * 0.8, -0.02, 1.52)],
+                 [0.03, 0.055, 0.062, 0.05, 0.02], TRONC, "BoisMort", cotes=9, coeur=lambda p: Vector((0, 0.05, 1.35)))
+        # Des arbrisseaux morts ont poussé dessus : c'est sa silhouette de loin.
+        for x, y, haut, penche in ((-0.17, 0.28, 0.52, -0.5), (0.03, 0.33, 0.70, 0.1), (0.2, 0.26, 0.46, 0.6), (-0.06, 0.22, 0.38, -0.2)):
+            pied = Vector((x, y, 1.54))
+            bout = pied + Vector((penche * haut * 0.55, 0.12, haut))
+            mi = pied.lerp(bout, 0.5) + Vector((-penche * 0.09, 0.05, 0))
+            brin([pied - Vector((0, 0.02, 0.1)), pied, mi, bout], [0.034, 0.03, 0.018, 0.003], ["DEF-spine.003"], "BoisMort", cotes=7, pas=0.05)
+            for k in range(5):
+                q = pied.lerp(mi, 0.5 + 0.5 * k / 4) if k < 3 else mi.lerp(bout, 0.3 * (k - 2))
+                d = Vector((math.cos(k * 2.3 + x * 9), math.sin(k * 2.3) * 0.7, 0.75)).normalized()
+                l = haut * random.uniform(0.28, 0.42)
+                brin([q, q + d * l * 0.5 + Vector((0, 0, -0.012)), q + d * l], [0.012, 0.008, 0.002], ["DEF-spine.003"], "BoisMort", cotes=5, pas=0.05)
+                if k % 2:
+                    carte(q + d * l * 0.7, (d.x, d.y, -0.7), (-d.y, d.x, 0.2), d, 0.17, ["DEF-spine.003"], random.randrange(4))
+        for x, y, z, t in ((-0.24, 0.2, 1.42, 0.10), (-0.27, 0.12, 1.3, 0.08), (0.25, 0.24, 1.36, 0.11), (0.28, 0.14, 1.24, 0.07), (0.1, 0.37, 1.3, 0.09)):
+            tour([(0.001, -0.026), (t * 0.7, -0.017), (t, 0.0), (t * 0.75, 0.014), (0.001, 0.024)], (x, y, z), TRONC, "Champignon", 16)
+        # Ses épaulières : des copeaux d'écorce qui se couvrent.
+        for s, c in ((1, ".L"), (-1, ".R")):
+            os_ = ["DEF-shoulder" + c, "DEF-upper_arm" + c]
+            for k in range(3):
+                x = 0.17 + 0.095 * k
+                plaque([(s * x, -0.17, 1.40), (s * (x + 0.03), -0.09, 1.545 - 0.012 * k), (s * (x + 0.03), 0.06, 1.56 - 0.014 * k), (s * x, 0.18, 1.42)], 0.1, os_, 1.05 - 0.1 * k)
+        # Le manteau : des feuilles mortes en quatre rangs, ouvert devant sur le cœur.
+        for rang, (z, r, taille, n, ouvre) in enumerate(((1.50, 0.27, 0.36, 17, 0.35), (1.30, 0.30, 0.42, 17, 0.3), (1.08, 0.28, 0.46, 16, 0.3), (0.88, 0.27, 0.56, 15, 0.26))):
+            for i in range(n):
+                a = math.tau * (i + 0.5 * (rang % 2)) / n + random.uniform(-0.08, 0.08)
+                d = Vector((math.cos(a), math.sin(a), 0))
+                if d.y < (-0.35 if rang else -0.15):
+                    continue
+                os_ = TRONC if rang < 3 else ["DEF-hips", "DEF-thigh.L" if d.x > 0 else "DEF-thigh.R"]
+                dos_ = 0.13 if rang < 2 and d.y > 0.4 else 0.0
+                carte(Vector((d.x * r, d.y * (r * 0.8 + dos_) + 0.03, z)), Vector((d.x * ouvre, d.y * ouvre, -1)), Vector((-d.y, d.x, random.uniform(-0.25, 0.25))), d, taille * random.uniform(0.85, 1.15), os_,
+                      random.randrange(4), clarte=random.uniform(0.65, 1.0))
+        # Sa tête, basse et en avant : un masque de vieux bois, deux yeux, une barbe de racines.
+        tete, cou = ["DEF-head"], ["DEF-spine.003", "DEF-neck", "DEF-head"]
+        for i in range(6):
+            a = math.tau * i / 6
+            d = Vector((math.cos(a), math.sin(a) * 0.8, 0))
+            brin([d * 0.13 + Vector((0, 0.03, 1.44)), d * 0.085 + Vector((0, -0.04, 1.56)), d * 0.07 + Vector((0, -0.09, 1.68))], [0.045, 0.036, 0.03], cou, "BoisMort", cotes=8, pas=0.04, clarte=0.7)
+        visage = Vector((0, -0.13, 1.66))
+        boule(visage, (0.105, 0.115, 0.16), tete, "BoisMort", 22, 0.18)
+        for s in (-1, 1):
+            boule(visage + Vector((s * 0.047, -0.106, 0.022)), (0.033, 0.026, 0.021), tete, "Seve", 12)
+            brin([visage + Vector(q) for q in ((s * 0.008, -0.125, 0.03), (s * 0.05, -0.128, 0.052), (s * 0.1, -0.075, 0.05))], [0.014, 0.02, 0.012], tete, cotes=8, pas=0.02)
+            brin([visage + Vector(q) for q in ((s * 0.02, -0.12, -0.01), (s * 0.06, -0.105, -0.02), (s * 0.095, -0.05, 0.0))], [0.012, 0.018, 0.008], tete, cotes=8, pas=0.02)
+        brin([visage + Vector(q) for q in ((0, -0.115, 0.06), (0, -0.15, 0.0), (0.004, -0.165, -0.05), (0, -0.125, -0.07))], [0.014, 0.019, 0.022, 0.008], tete, cotes=9, pas=0.02)
+        for i in range(19):
+            x = -0.095 + 0.19 * i / 18
+            l = random.uniform(0.22, 0.42) * (1.15 - abs(x) * 5)
+            p = visage + Vector((x, -0.105 + 5 * x * x, -0.085))
+            brin([p + Vector((0, 0.02, 0.03)), p + Vector((x * 0.3, -0.03, -l * 0.35)), p + Vector((x * 0.5 + random.uniform(-0.03, 0.03), -0.025, -l * 0.7)), p + Vector((x * 0.4 + random.uniform(-0.05, 0.05), 0.0, -l))],
+                 [0.015, 0.014, 0.009, 0.002], tete, mele[i % 3] if i % 4 == 0 else "BoisMort", cotes=6, pas=0.035)
+        # Une crinière de racines, du chapeau à la bosse.
+        for i in range(17):
+            a = math.pi * (i / 16) * 1.16 - 0.08 * math.pi
+            d = Vector((math.cos(a), math.sin(a), 0))
+            l = random.uniform(0.9, 1.15)
+            brin([visage + Vector((d.x * 0.08, 0.05 + d.y * 0.08, 0.13)), visage + Vector((d.x * 0.17, 0.06 + d.y * 0.15, 0.02)), visage + Vector((d.x * 0.21, 0.06 + d.y * 0.2, -0.12 * l)), visage + Vector((d.x * 0.25, 0.04 + d.y * 0.24, -0.27 * l))],
+                 [0.034, 0.036, 0.026, 0.003], ["DEF-head", "DEF-neck", "DEF-spine.003"], mele[i % 3] if i % 5 == 0 else "BoisMort", cotes=8, pas=0.045, durete=2.5, clarte=0.8)
+        # Son chapeau : une tranche de tronc, avec son écorce et ses cernes, inclinée devant.
+        premier = len(MORCEAUX)
+
+        def bord_du_bois(a, t):
+            # Une tranche mal coupée : bosselée, et fendue sur le côté.
+            fente = math.exp(-((a - 0.55) / 0.10) ** 2)
+            return 1 + 0.17 * noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, 3))) - 0.04 * abs(math.sin(a * 8.5)) ** 0.6 - 0.3 * fente
+
+        def creux_(a, t):
+            return 0.5 + 0.4 * abs(math.sin(a * 8.5)) ** 0.5
+
+        def cassee(a, t):
+            return 1.0 + 0.10 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, 9))) - 0.06 * abs(math.sin(a * 5.5)) ** 0.6 + 0.5 * (1 - t) ** 3
+        R = 0.41
+        tour([(R * 0.95, -0.05), (R * 1.02, -0.022), (R * 1.03, 0.018), (R * 0.96, 0.05)], (0, 0, 0), tete, "BoisMort", 72, 0.05, bord_du_bois, creux_, uv=R)
+        cernes(R * 0.965, 0.048, (0, 0, 0), tete, bord_du_bois, 0.03, 0.15, 0.6)
+        tour([(0.1, -0.03), (R * 0.6, -0.045), (R * 0.95, -0.05)], (0, 0, 0), tete, "Noir", 72, 0.0, bord_du_bois)
+        # Le dessus : ce qui reste du tronc, cassé net, hérissé d'éclats.
+        tour([(0.165, 0.05), (0.162, 0.075), (0.16, 0.105), (0.155, 0.14), (0.15, 0.165)], (0.01, 0.02, 0), tete, "BoisMort", 44, 0.12, cassee, creux_, uv=0.16)
+        tour([(0.15, 0.165), (0.1, 0.12), (0.001, 0.10)], (0.01, 0.02, 0), tete, "BoisClair", 44, 0.4, lambda a, t: cassee(a, 1.0), lambda a, t: 0.5 - 0.3 * t, a_plat=True)
+        for i in range(24):
+            a = math.tau * i / 24
+            d = Vector((math.cos(a), math.sin(a), 0))
+            pic = 0.03 + 0.15 * max(0.0, noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, 21))) + 0.25) + random.uniform(0, 0.03)
+            p = Vector((0.01, 0.02, 0.12)) + d * 0.142
+            brin([p, p + Vector((0, 0, 0.05)), p + d * 0.012 + Vector((0, 0, 0.05 + pic))], [0.026, 0.022, 0.002], tete, "BoisClair" if i % 3 == 0 else "BoisMort", cotes=6, pas=0.03, clarte=0.75)
+        brin([(0.01 + math.cos(math.tau * i / 20) * 0.19, 0.02 + math.sin(math.tau * i / 20) * 0.19, 0.082 + 0.012 * math.sin(i * 2.1)) for i in range(21)], [0.017] * 21, tete, "Ronce", cotes=7, pas=0.03)
+        for i in range(9):
+            a = math.tau * i / 9 + 0.2
+            epine((0.01 + math.cos(a) * 0.2, 0.02 + math.sin(a) * 0.2, 0.085), (math.cos(a), math.sin(a), 0.6), 0.055, 0.008, tete)
+        for a, r, t in ((1.0, 0.3, 0.16), (2.2, 0.33, 0.2), (2.6, 0.27, 0.14), (4.1, 0.31, 0.13), (5.5, 0.33, 0.17), (0.1, 0.34, 0.14)):
+            d = Vector((math.cos(a), math.sin(a), 0))
+            carte(d * r + Vector((0, 0, 0.066)), (d.x, d.y, -0.12), (-d.y, d.x, 0.1), (0, 0, 1), t, tete, random.randrange(4), clarte=0.8)
+        for i in range(34):
+            a = math.tau * i / 34 + random.uniform(-0.05, 0.05)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            if d.y < -0.75 and i % 2:
+                continue            # Devant, on doit voir ses yeux.
+            l = random.uniform(0.08, 0.17) if d.y < -0.6 else random.uniform(0.14, 0.36)
+            p = d * R * random.uniform(0.82, 0.98) - Vector((0, 0, 0.03))
+            brin([p + Vector((0, 0, 0.03)), p + d * 0.012 - Vector((0, 0, l * 0.5)), p - d * 0.01 - Vector((random.uniform(-0.03, 0.03), 0, l))], [0.012, 0.008, 0.0015], tete, cotes=5, pas=0.05)
+        pose = Matrix.Translation(visage + Vector((0, 0.045, 0.12))) @ Matrix.Rotation(math.radians(1), 4, 'X') @ Matrix.Rotation(math.radians(-4), 4, 'Y')
+        for morceau in MORCEAUX[premier:]:
+            for i, p in enumerate(morceau[0]):
+                morceau[0][i] = pose @ p
+
+
 # --- Les ronces semées --------------------------------------------------------------------------
 # Un buisson de tiges épineuses, pied au sol : pas de squelette, Godot le fait grandir.
 
@@ -470,6 +689,40 @@ def la_ronce_semee():
             epine(q, (math.cos(b), math.sin(b), random.uniform(0.1, 0.8)), 0.06 + r * 1.6, 0.012 + r * 0.16, os_)
 
 
+# --- Les racines où le Jardinier boit --------------------------------------------------------------
+# Une racine énorme qui sort de terre et y replonge, gonflée de sève ; et ce qu'il
+# en reste une fois tranchée.
+
+def la_racine_nourriciere():
+    random.seed(23)
+    OS["Racine"] = (Vector((0, 0, 0)), Vector((0, 0, 1)))
+    os_ = ["Racine"]
+    axe = [(0.75, 0, -0.5), (0.62, 0.05, 0.5), (0.35, 0.02, 1.5), (-0.12, -0.05, 1.95), (-0.55, 0.0, 1.45), (-0.8, 0.05, 0.5), (-0.95, 0, -0.5)]
+    tresse(axe, [0.44, 0.38, 0.33, 0.36, 0.32, 0.36, 0.42], os_, 7, 0.115, 0.9, ("BoisMort", "BoisMort", "Ronce"), pas=0.11, cotes=9)
+    brin(axe, [0.36, 0.31, 0.27, 0.31, 0.27, 0.3, 0.34], os_, "Seve", cotes=10, pas=0.14, relief=0.1)
+    for q, r in courbe(axe, [0.4] * 7, 0.42)[2:-2]:
+        b = random.uniform(0, math.tau)
+        epine(q + Vector((math.cos(b), math.sin(b), 0.2)) * 0.36, (math.cos(b), math.sin(b), 0.35), random.uniform(0.2, 0.4), 0.05, os_)
+    for i in range(9):
+        a = math.tau * i / 9
+        d = Vector((math.cos(a), math.sin(a) * 0.7, 0))
+        brin([d * 0.5 + Vector((0, 0, 0.25)), d * 1.0 + Vector((0, 0, 0.12)), d * 1.6 + Vector((0, 0, -0.12))], [0.11, 0.08, 0.02], os_, cotes=7, pas=0.12)
+
+
+def la_racine_tranchee():
+    random.seed(24)
+    OS["Racine"] = (Vector((0, 0, 0)), Vector((0, 0, 1)))
+    os_ = ["Racine"]
+    for x, penche, haut in ((0.68, -0.12, 0.62), (-0.86, 0.1, 0.45)):
+        axe = [(x, 0, -0.5), (x + penche * 0.4, 0, 0.0), (x + penche, 0, haut)]
+        tresse(axe, [0.42, 0.38, 0.36], os_, 7, 0.115, 0.3, ("BoisMort", "BoisMort", "Ronce"), pas=0.11, cotes=9)
+        tour([(0.4, haut - 0.12), (0.36, haut - 0.03), (0.2, haut - 0.08), (0.001, haut - 0.1)], (x + penche, 0, 0), os_, "BoisClair", 18, 0.3, clarte=lambda a, t: 0.7 - 0.45 * t, a_plat=True)
+    for i in range(9):
+        a = math.tau * i / 9
+        d = Vector((math.cos(a), math.sin(a) * 0.7, 0))
+        brin([d * 0.5 + Vector((0, 0, 0.2)), d * 1.0 + Vector((0, 0, 0.1)), d * 1.6 + Vector((0, 0, -0.12))], [0.11, 0.08, 0.02], os_, cotes=7, pas=0.12)
+
+
 # --- Les gestes ------------------------------------------------------------------------------
 # Ceux des packs, faits par un animateur : (nom, pack, geste, première image, dernière).
 
@@ -486,14 +739,21 @@ GESTES = {
         ("touche", 1, "Hit_Chest", 0, 8), ("etourdi-loop", 2, "Idle_Shield_Break", 0, 25), ("mort", 1, "Death01", 0, 57),
         ("apparition", 1, "Walk_Loop", 0, 32), ("planter", 2, "Farm_PlantSeed", 0, None),
     ],
+    "jardinier": [
+        ("repos", 2, "Idle_Rail_Call", 14, 42), ("moisson", 2, "Sword_Regular_Combo", 0, None),
+        ("grande_fauche", 1, "Sword_Attack", 0, None), ("semer_vise", 1, "Spell_Simple_Enter", 0, None), ("semer", 1, "Spell_Simple_Shoot", 0, None), ("rugissement", 1, "Sword_Attack", 0, 9),
+        ("genoux_chute", 2, "Farm_PlantSeed", 0, 24), ("genoux-loop", 1, "Fixing_Kneeling", 24, 96), ("genoux_lever", 2, "Farm_PlantSeed", 42, None),
+        ("etourdi-loop", 2, "Idle_Shield_Break", 0, None), ("mort", 1, "Death01", 0, None),
+    ],
 }
 # La longueur des os, comparée au corps des packs.
 TAILLES = {
     "souche": {"DEF-upper_arm": 1.25, "DEF-forearm": 1.45, "DEF-thigh": 0.78, "DEF-shin": 0.8},
     "semeur": {"DEF-upper_arm": 1.15, "DEF-forearm": 1.3, "DEF-thigh": 1.12, "DEF-shin": 1.16},
+    "jardinier": {"DEF-upper_arm": 1.1, "DEF-forearm.R": 1.15, "DEF-forearm.L": 1.6, "DEF-thigh": 0.86, "DEF-shin": 0.88},
 }
-OBJETS = {"ronce_semee": la_ronce_semee}
-FORMES = {"souche": la_souche, "semeur": le_semeur}
+OBJETS = {"ronce_semee": la_ronce_semee, "racine_nourriciere": la_racine_nourriciere, "racine_tranchee": la_racine_tranchee}
+FORMES = {"souche": la_souche, "semeur": le_semeur, "jardinier": le_jardinier}
 
 
 def fabriquer(nom):
@@ -520,7 +780,7 @@ def fabriquer(nom):
     for modele, _, _ in packs.values():
         bpy.data.objects.remove(modele)
     bpy.ops.object.select_all(action='DESELECT')
-    for objet in (squelette, corps):
+    for objet in [squelette] + corps:
         objet.select_set(True)
     chemin = os.path.join(SORTIE, nom + ".glb")
     bpy.ops.export_scene.gltf(filepath=chemin, export_format='GLB', use_selection=True, export_yup=True, export_animations=True, export_animation_mode='ACTIONS',
@@ -535,8 +795,8 @@ def fabriquer_un_objet(nom):
     OS.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     OBJETS[nom]()
-    objet = assembler(None)
-    objet.select_set(True)
+    for objet in assembler(None):
+        objet.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(SORTIE, nom + ".glb"), export_format='GLB', use_selection=True, export_yup=True, export_animations=False,
                               export_skins=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 

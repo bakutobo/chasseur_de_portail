@@ -21,6 +21,9 @@ class_name Ronciere
 ## TOMBER : dès que le héros est `CHUTE_MAXIMUM` plus bas que son dernier sol,
 ## il revient sur le repère de `BORDS` le plus proche de ce sol. Une bête aussi.
 ##
+## LE BOSS attend dans le jardin (voir `EntreeDuJardinier`). À sa mort, le portail du
+## retour monte jusqu'à lui : on ne redescend pas tout l'arbre.
+##
 ## LE DÉCOR vient de Blender (`assets/modeles/scripts_blender/ronciere.py`), avec
 ## ses murs invisibles ; `AmbianceRonciere` l'habille et l'éclaire.
 ##
@@ -84,6 +87,8 @@ var maudits: Array[Creature] = []
 ## Le premier et le deuxième mur de ronces.
 var ronces: Array[RonceACasser] = []
 
+var _etape: int = 0                   # Celle où l'on a repris en arrivant.
+var _entree_du_boss: EntreeDuJardinier = null
 var _colosses: Array[Creature] = []
 var _bords: Array[Transform3D] = []
 var _derniers_sols: Dictionary = {}   # numéro du corps → son dernier sol
@@ -103,6 +108,25 @@ func _ready() -> void:
 	_navigation.bake_navigation_mesh(true)
 	_poser_les_ronces(etape)
 	_poser_les_maudits(etape)
+	_etape = etape
+	_entree_du_boss = EntreeDuJardinier.new()
+	_entree_du_boss.name = "EntreeDuJardinier"
+	add_child(_entree_du_boss)
+
+
+func entree_du_boss() -> EntreeDuJardinier:
+	return _entree_du_boss
+
+
+## Vrai si l'on recommence le combat du boss après y être tombé.
+func est_une_revanche() -> bool:
+	return _etape == EntreeDuJardinier.ETAPE_DU_BOSS
+
+
+## Le portail du retour change de place (dans le monde). Un seul portail dans tout
+## le donjon : deux liraient la même ville en même temps.
+func deplacer_le_portail(place: Transform3D) -> void:
+	($PortailDuRetour as Node3D).global_transform = place
 
 
 ## On rentre sans avoir fini : la ville où aller (voir `EcranDefaite`).

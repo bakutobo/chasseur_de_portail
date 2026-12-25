@@ -36,6 +36,14 @@ const COUPS: Dictionary = {
 		"Le bouclier l'arrête, un pilier aussi : se mettre à l'abri derrière."],
 	&"CouleeMetal": ["Le métal fondu",
 		"Il coule le long des murs : rester au milieu de la salle."],
+	&"Jardinier/grande_fauche": ["La grande fauche du Jardinier",
+		"Elle passe large et loin : lever le bouclier, puis frapper pendant qu'il se redresse."],
+	&"Jardinier/abattre": ["La faux plantée du Jardinier",
+		"Elle tombe tout droit : un pas de côté, et sa lame reste coincée dans le sol."],
+	&"Jardinier/moisson": ["La moisson du Jardinier",
+		"Trois fauches puis un coup droit : garder le bouclier levé jusqu'au bout."],
+	&"Jardinier/semer": ["Les ronces du Jardinier",
+		"Elles sortent dans les cercles rouges : ne pas rester devant lui."],
 	# Les créatures du Néant.
 	&"Rodeur": ["Le bond d'un Rôdeur",
 		"Il bondit tout droit : une roulade de côté suffit."],
@@ -56,6 +64,11 @@ const COUPS: Dictionary = {
 		"Un pas de côté suffit, et sa pioche reste plantée : c'est le moment de frapper."],
 	&"PorteLanterne": ["Le crochet d'un Porte-lanterne",
 		"Sa lumière protège les autres maudits : l'abattre en premier."],
+	# Les maudits de la Roncière.
+	&"Souche": ["Les griffes d'une Souche",
+		"Elle se cache parmi les vraies souches : la frapper la première la sonne."],
+	&"Semeur/ronces": ["Les ronces d'un Semeur",
+		"Sortir du cercle rouge, puis l'abattre : ses ronces sèchent avec lui."],
 	# La salle d'essai.
 	&"Mannequin": ["Le coup d'un mannequin", "Reculer quand il lève les bras."],
 }

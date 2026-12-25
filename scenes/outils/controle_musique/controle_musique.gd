@@ -1,19 +1,21 @@
 extends Node
-## ControleMusique : vérifie tout seul les musiques de Brumefer, de la mine et de Vertombre.
+## ControleMusique : vérifie tout seul les musiques de Brumefer, de la mine, de Vertombre et de la Roncière.
 ##
 ## Il annonce de fausses zones, puis regarde ce que `Sons` joue :
 ##   1. Brumefer éteinte, Brumefer rallumée, Vertombre étouffée puis délivrée, la mine ;
 ##   2. un combat de salle dans la mine, puis son retour au calme ;
 ##   3. le Contremaître, puis sa défaite ;
-##   4. le château garde ses musiques à lui ;
-##   5. chaque musique, arrivée au bout, reprend à son `loop_offset`.
+##   4. la Roncière, le Jardinier, puis sa défaite ;
+##   5. le château garde ses musiques à lui ;
+##   6. chaque musique, arrivée au bout, reprend à son `loop_offset`.
 ##
 ## LANCER, sans fenêtre et sans son, depuis le dossier du jeu :
 ##     godot --headless --audio-driver Dummy --path . res://scenes/outils/controle_musique/controle_musique.tscn
 
 const DOSSIER: String = "res://assets/musique/"
 const A_REPRISE: Array[String] = ["brumefer_eteinte", "brumefer_rallumee",
-		"mine_exploration", "mine_combat", "boss_contremaitre", "vertombre_etouffee", "vertombre_delivree"]
+		"mine_exploration", "mine_combat", "boss_contremaitre", "vertombre_etouffee", "vertombre_delivree",
+		"ronciere_exploration", "boss_jardinier"]
 ## On écoute la fin de chaque musique à partir de tant de secondes du bout.
 const AVANT_LA_FIN: float = 1.0
 const ECOUTE: float = 2.0
@@ -50,6 +52,13 @@ func _ready() -> void:
 	_verifier("le Contremaître", "boss_contremaitre")
 	Evenements.boss_vaincu.emit()
 	_verifier("le Contremaître vaincu", "mine_exploration")
+
+	_entrer("Ronciere")
+	_verifier("la Roncière", "ronciere_exploration")
+	Evenements.boss_apparu.emit("Jardinier", "", 100)
+	_verifier("le Jardinier", "boss_jardinier")
+	Evenements.boss_vaincu.emit()
+	_verifier("le Jardinier vaincu", "ronciere_exploration")
 
 	_entrer("Chateau")
 	_verifier("le château", "chateau_exploration" if Sons.musique_existe("chateau_exploration") else "donjon")

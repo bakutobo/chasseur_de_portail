@@ -67,7 +67,7 @@ const MUSIQUES: Dictionary = {
 	"Brumefer": "brumefer_eteinte",
 	"Vertombre": "vertombre_etouffee",
 	"Mine": "mine_exploration",
-	"Ronciere": "vertombre_etouffee",
+	"Ronciere": "ronciere_exploration",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
 ## Les musiques faites avec Suno remplacent celles du calcul dès que leur
@@ -88,6 +88,7 @@ const MUSIQUES_DE_SALLE: Dictionary = {
 const MUSIQUES_DE_BOSS: Dictionary = {
 	"Chevalier du Néant": "boss_chevalier",
 	"Contremaître": "boss_contremaitre",
+	"Jardinier": "boss_jardinier",
 }
 ## Les petites différences d'une fois sur l'autre.
 const VARIATION_DE_HAUTEUR: float = 0.04

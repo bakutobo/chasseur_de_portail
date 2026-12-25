@@ -43,7 +43,7 @@ const VILLE_QUI_REMPLIT_LE_CARQUOIS: String = "VilleAccueil"
 const PREMIER_FRUIT: String = "braise"
 ## Les fruits qui appartiennent à un autre donjon : le coffre du château ne les
 ## donne jamais. Chaque donjon a le sien (voir `Coffre.fruit_du_donjon`).
-const FRUITS_DES_AUTRES_DONJONS: Array[String] = ["givre"]
+const FRUITS_DES_AUTRES_DONJONS: Array[String] = ["givre", "ronce"]
 ## Une élite lâche trois fois plus d'or.
 const OR_ELITE: int = 3
 ## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
