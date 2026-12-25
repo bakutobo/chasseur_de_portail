@@ -102,6 +102,8 @@ var _conteneur_zone: Node3D = null
 # Les zones lues en arrière-plan (`precharger`), et le numéro du dernier
 # changement de zone demandé.
 var _prechargements: Array[String] = []
+# Celles qui attendent que la lecture en cours soit finie.
+var _a_precharger: Array[String] = []
 var _derniere_demande: int = 0
 
 
@@ -165,8 +167,23 @@ func recommencer() -> void:
 ## Commence à lire le fichier d'une zone en arrière-plan (sur un autre fil
 ## du processeur), pour qu'il soit prêt quand on y entrera : le jeu ne se
 ## fige pas pendant la lecture. Par exemple dès que le portail de sortie
-## apparaît.
+## apparaît. Si une autre zone se lit déjà, celle-ci attend son tour : deux
+## lectures à la fois peuvent figer Godot (voir `_changer_zone_maintenant`).
 func precharger(chemin_scene: String) -> void:
+	if not _a_precharger.has(chemin_scene):
+		_a_precharger.append(chemin_scene)
+	_lire_la_zone_suivante()
+
+
+func _process(_delta: float) -> void:
+	if not _a_precharger.is_empty():
+		_lire_la_zone_suivante()
+
+
+func _lire_la_zone_suivante() -> void:
+	if _a_precharger.is_empty() or _une_zone_se_lit():
+		return
+	var chemin_scene: String = _a_precharger.pop_front()
 	if ResourceLoader.load_threaded_get_status(chemin_scene) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(chemin_scene)
 		if not _prechargements.has(chemin_scene):
@@ -189,6 +206,7 @@ func _changer_zone_maintenant(chemin_scene: String, pour_recommencer: bool = fal
 	# scripts, chacune attend l'autre). On laisse finir la première.
 	_derniere_demande += 1
 	var demande: int = _derniere_demande
+	_a_precharger.clear()   # les portails de la zone qu'on quitte ne servent plus
 	while _une_zone_se_lit():
 		await get_tree().process_frame
 	if demande != _derniere_demande or not is_instance_valid(_conteneur_zone):
