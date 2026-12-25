@@ -786,8 +786,8 @@ galerie noire, grande veine, fonderie). La fonderie attend son boss : le repère
 
 La ville des bûcherons, au pied du Grand Chêne et dans ses branches. Elle se
 construit comme Brumefer (section 19) : un décor sorti de Blender, une scène
-Godot pour ce qui vit et ce qui se joue. Son donjon, la Roncière, n'existe pas
-encore : on s'arrête devant sa bouche.
+Godot pour ce qui vit et ce qui se joue. Son donjon est la
+Roncière (section 23), derrière le portail de la clairière.
 
 - **Les lieux** : la porte au sud, la rue entre les racines, le Grand Chêne au
   centre, des plateformes à 9 m reliées par des ponts, le ravin, puis la clairière
@@ -829,3 +829,24 @@ puis ouvrir Godot, qui réimporte le modèle.
   garde-corps, tombe dans le ravin. `-- --captures` fait les images.
 - `film_vertombre` : `--partie=visite` filme chaque lieu quelques secondes.
 - `controle_portes` fait aussi le voyage vers Vertombre.
+
+## 23. La Roncière, le donjon de Vertombre (maquette grise)
+
+La zone `scenes/zones/ronciere/` est pour l'instant une **maquette en blocs
+gris** : l'intérieur d'un arbre géant mort, où l'on monte de 32 mètres. Les
+combats et le boss n'y sont pas encore ; des pancartes disent où ils iront.
+
+- **Les lieux** : la bouche, le pied du tronc, la montée le long de l'écorce, la
+  branche morte (dehors, au-dessus de la forêt), le cœur, puis le jardin, à ciel
+  ouvert, où le boss attendra. Toutes les mesures sont en haut de `ronciere.gd`,
+  en angles autour de l'axe du tronc.
+- **Les ronces** (`RonceACasser`) ferment deux passages. L'épée n'y peut rien. Une
+  bête lourde annonce son coup au groupe `RonceACasser.GROUPE`, avec
+  `recevoir_un_coup_lourd(point, rayon)`, et le mur cède s'il est touché. Le
+  Colosse le fait déjà. S'il meurt avant, un autre vient.
+- **Tomber** : à plus de 6 m sous son dernier sol, on est ramené au bord. Les
+  repères du cœur évitent qu'une chute fasse sauter les ronces.
+- **Reprendre** : cinq étapes, notées par des seuils (`Ronciere.LIEUX`).
+- **Les outils** : `scenes/outils/essai_ronciere` (F6, `-- --etape=4` pour partir du
+  cœur), `controle_ronciere` (ronces, chemin, chutes, aller et retour vers
+  Vertombre) et `film_ronciere`.

@@ -15,6 +15,7 @@
 [ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/foule_boucle.ogg" id="30_foule"]
 [ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/oiseaux_boucle.ogg" id="31_oiseaux"]
 [ext_resource type="AudioStream" path="res://assets/sons/elevenlabs/vent_ruines_boucle.ogg" id="32_vent"]
+[ext_resource type="PackedScene" path="res://scenes/zones/portail_zone/portail_zone.tscn" id="90_portail"]
 
 [sub_resource type="NavigationMesh" id="Carte_chemins"]
 geometry_parsed_geometry_type = 1
@@ -359,6 +360,11 @@ stream = ExtResource("30_foule")
 volume_db = -24
 autoplay = true
 bus = &"Ambiances"
+
+[node name="PortailDeLaRonciere" parent="." instance=ExtResource("90_portail")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 2, -66.5)
+zone = "res://scenes/zones/ronciere/ronciere.tscn"
+titre = "La Roncière"
 
 [node name="PorteDeVille" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 57.8)

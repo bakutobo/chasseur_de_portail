@@ -49,7 +49,7 @@ const OR_ELITE: int = 3
 ## Les zones où l'or des créatures est mis de côté, puis donné en une fois à
 ## la fin, dans le coffre près du portail de sortie (nom du nœud racine).
 ## Ailleurs (arène de test), il est donné tout de suite.
-const DONJONS: Array[String] = ["Chateau", "DonjonVille", "Mine"]
+const DONJONS: Array[String] = ["Chateau", "DonjonVille", "Mine", "Ronciere"]
 
 ## Le niveau du héros et l'XP gagnée depuis le début de ce niveau.
 var niveau: int = 1

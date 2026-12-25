@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/outils/film_ronciere/film_ronciere.gd" id="1_script"]
+
+[node name="FilmRonciere" type="Node"]
+script = ExtResource("1_script")

@@ -67,6 +67,7 @@ const MUSIQUES: Dictionary = {
 	"Brumefer": "brumefer_eteinte",
 	"Vertombre": "vertombre_etouffee",
 	"Mine": "mine_exploration",
+	"Ronciere": "vertombre_etouffee",
 }
 const MUSIQUE_DE_BOSS: String = "combat"
 ## Les musiques faites avec Suno remplacent celles du calcul dès que leur
