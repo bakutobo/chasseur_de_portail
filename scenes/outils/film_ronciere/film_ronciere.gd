@@ -5,6 +5,7 @@ extends "res://scenes/outils/film_vertombre/film_vertombre.gd"
 ##     godot --path . --audio-driver Dummy --write-movie captures/ronciere/pied.avi --fixed-fps 24 res://scenes/outils/film_ronciere/film_ronciere.tscn -- --sprint --partie=pied
 ## `--partie=pied` : la bouche et le pied du tronc ;
 ## `--partie=colosse` : le Colosse qui arrache les ronces, vu de côté ;
+## `--partie=maudits` : le héros se bat contre deux Souches et un Semeur, au pied ;
 ## `--partie=montee` : la corniche, le pont de ronce et la branche morte ;
 ## `--partie=cime` : le cœur, la dernière corniche et le jardin ;
 ## `--partie=boss` : l'entrée du Jardinier, le combat, la victoire et le coffre.
@@ -16,6 +17,7 @@ const PATIENCE_POUR_LE_COLOSSE: int = 60 * 20
 const FORCE_DU_FILM: float = 3.5
 const PATIENCE_DU_COMBAT: int = 60 * 110
 const DISTANCE_POUR_FRAPPER: float = 2.7
+const DISTANCE_D_UNE_RACINE: float = 1.9
 const REACTION: float = 0.3
 
 var _appuyees: Array[StringName] = []
@@ -34,6 +36,10 @@ func _controler() -> void:
 	var zone := Partie.zone_actuelle as Ronciere
 	_heros.points_de_vie_max = 100000
 	_heros.points_de_vie = 100000
+	if partie == "maudits":
+		for bete: Node in zone.find_children("*", "Creature", true, false):
+			if not bete is Boss and (not (bete is Souche or bete is Semeur) or (bete as Node3D).global_position.y > 1.5):
+				bete.queue_free()
 	if partie in ["montee", "cime", "boss"]:
 		for ronce: RonceACasser in zone.ronces:
 			ronce.queue_free()
@@ -49,6 +55,8 @@ func _controler() -> void:
 			await _marcher_jusqu_a("la bouche → les ronces", _devant(zone.ronces[0], 3.0))
 		"colosse":
 			await _montrer_le_colosse(zone)
+		"maudits":
+			await _battre_les_maudits()
 		"montee":
 			_heros.teleporter(Ronciere._point(-88, Ronciere.CORNICHE_MILIEU, 0.1), Ronciere._sens(-80))
 			await _patienter(20)
@@ -87,16 +95,54 @@ func _montrer_le_colosse(zone: Ronciere) -> void:
 	await _marcher_jusqu_a("les ronces → la corniche", Ronciere._point(-55, Ronciere.CORNICHE_MILIEU, 1.0))
 
 
+# --- Les maudits -----------------------------------------------------------------
+
+# Il va de l'un à l'autre, le plus proche d'abord, et frappe quand il est assez près.
+func _battre_les_maudits() -> void:
+	_preparer_le_heros()
+	_heros.combat().multiplicateur_degats = 1.0
+	_heros.teleporter(Ronciere._point(96, 13.0, 0.1), Ronciere._sens(96))
+	(_jeu.get_node("Interface") as CanvasLayer).visible = true
+	await _patienter(20)
+	for image: int in 60 * 45:
+		var but: Creature = null
+		# Une Souche cachée n'est pas encore dans le groupe des ennemis : on cherche dans la zone.
+		for noeud: Node in Partie.zone_actuelle.find_children("*", "Creature", true, false):
+			var bete := noeud as Creature
+			if (bete is Souche or bete is Semeur) and not bete.est_mort and bete.global_position.y < 1.5 and (but == null
+					or bete.global_position.distance_to(_heros.global_position) < but.global_position.distance_to(_heros.global_position)):
+				but = bete
+		if but == null:
+			break
+		var vers: Vector3 = _a_plat(but.global_position - _heros.global_position)
+		_tourner_la_camera(vers)
+		var sens: Vector3 = _sortie_des_cercles()
+		var frappe: bool = vers.length() < 2.0 and sens.is_zero_approx()
+		var pare: bool = but.etat == Creature.Etat.PREPARATION and but is Souche and vers.length() < 3.0
+		if sens.is_zero_approx() and not frappe and not pare:
+			sens = vers
+		_marcher_vers(sens)
+		_tenir(&"contrer", pare)
+		_tenir(&"attaquer", frappe and not pare and image % 14 < 4)
+		_heros.points_de_vie = maxi(_heros.points_de_vie, 45)
+		await get_tree().physics_frame
+	_lacher_tout()
+	await _patienter(60)
+
+
+func _preparer_le_heros() -> void:
+	_heros.combat().equiper(CombatHeros.NUMERO_EPEE)
+	_heros.combat().multiplicateur_degats = FORCE_DU_FILM
+	_heros.points_de_vie_max = 100
+	_heros.points_de_vie = 100
+
+
 # --- Le boss -------------------------------------------------------------------
 
 func _battre_le_jardinier(zone: Ronciere) -> void:
 	var entree: EntreeDuJardinier = zone.entree_du_boss()
 	var boss: Jardinier = entree.boss()
-	var combat: CombatHeros = _heros.combat()
-	combat.equiper(CombatHeros.NUMERO_EPEE)
-	combat.multiplicateur_degats = FORCE_DU_FILM
-	_heros.points_de_vie_max = 100
-	_heros.points_de_vie = 100
+	_preparer_le_heros()
 	_heros.teleporter(Ronciere._point(283, Ronciere.CORNICHE_MILIEU, Ronciere.HAUT_JARDIN + 0.1), Ronciere._sens(283))
 	await _patienter(30)
 	while not entree.est_en_scene():
@@ -155,7 +201,7 @@ func _se_battre(boss: Jardinier, entree: EntreeDuJardinier, images: int) -> void
 	var temps: float = boss.get("_temps_moment")
 	var sens: Vector3 = Vector3.ZERO
 	var pare: bool = false
-	var frappe: bool = vers.length() < DISTANCE_POUR_FRAPPER + (0.3 if but != boss else 0.0)
+	var frappe: bool = vers.length() < (DISTANCE_POUR_FRAPPER if but == boss else DISTANCE_D_UNE_RACINE)
 	match attaque:
 		&"grande_fauche", &"moisson":
 			var fin: float = 1.4 if attaque == &"grande_fauche" else 4.6
