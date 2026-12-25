@@ -79,9 +79,9 @@ static func _champignon_qui_luit() -> StandardMaterial3D:
 
 const ECORCES_DES_BETES: Dictionary = {
 	# nom : [photo, mètres par image, teinte, relief]
-	"BoisMort": ["ecorce_morte", 0.95, Color(0.72, 0.6, 0.5), 2.0],
+	"BoisMort": ["ecorce_morte", 0.95, Color(0.84, 0.77, 0.72), 2.0],
 	"Ronce": ["ronce", 0.4, Color(1.7, 0.95, 0.9), 1.6],
-	"BoisClair": ["ecorce_morte", 0.5, Color(1.15, 0.86, 0.55), 0.8],
+	"BoisClair": ["ecorce_morte", 0.5, Color(1.0, 0.82, 0.62), 0.8],
 	"Capsule": ["ecorce_morte", 0.6, Color(0.8, 0.55, 0.32), 1.0],
 	"Osier": ["ecorce_morte", 0.4, Color(0.75, 0.52, 0.3), 1.0],
 }

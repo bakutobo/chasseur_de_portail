@@ -44,7 +44,11 @@ func est_cachee() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if plantee and is_on_floor():
+	if plantee:
+		if not is_on_floor():
+			velocity.y -= GRAVITE * delta
+			move_and_slide()
+			return
 		var heros: Node3D = get_tree().get_first_node_in_group(&"heros") as Node3D
 		if heros != null and heros.get("est_mort") != true and heros.global_position.distance_to(global_position) < distance_de_reveil:
 			sortir_de_terre(heros.global_position - global_position)
