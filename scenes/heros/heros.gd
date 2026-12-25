@@ -610,6 +610,7 @@ func _arreter_au_bouclier(coup: Coup) -> bool:
 	Rythme.secouer(SECOUSSE_BLESSE * 0.5)
 	Sons.jouer("bouclier_fatigue" if fatigue.est_presque_a_bout else "bouclier")
 	_animation.jouer_choc_sur_le_bouclier(coup.degats / float(DEGATS_COUP_SEC))
+	_animation.encaisser(coup.direction, 0.6 * minf(1.0, coup.degats / float(DEGATS_COUP_SEC)))
 	return false
 
 

@@ -11,6 +11,8 @@ extends Node
 ##     Il tient son bouclier levé sans arrêt, puis il recommence en le baissant
 ##     entre deux attaques. Ajouter `--sans-fatigue` pour mesurer comme avant, et
 ##     `--duel=3` pour un seul duel (0 à 4) : on peut les lancer côte à côte.
+## `-- --essai=film --duel=4` : le même duel en plus court, pour le filmer (ajouter
+##     `--write-movie film.avi` avant `--path`). Il dit à quelles images couper.
 ## `-- --photos=/un/dossier` : (avec une fenêtre) une image de chaque moment des règles.
 ##
 ## Le programme répond 1 si une vérification échoue.
@@ -26,6 +28,7 @@ const COMBO_DU_CHEVALIER: Array[int] = [18, 18, 27]
 const COUP_D_UNE_OMBRE: int = 10
 
 const DUREE_D_UN_DUEL: float = 40.0
+const DUREE_D_UN_DUEL_FILME: float = 13.0
 ## Le temps que met un joueur à lever le bouclier quand l'ennemi prévient.
 const REACTION: float = 0.35
 ## [nom, les créatures, la phase du boss]
@@ -44,6 +47,7 @@ var _echecs: int = 0
 var _dossier_photos: String = ""
 var _est_sans_fatigue: bool = false
 var _un_seul_duel: int = -1
+var _duree_d_un_duel: float = DUREE_D_UN_DUEL
 var _pv_perdus: int = 0
 var _bouclier_tenu: bool = false
 var _blessures: Array[String] = []
@@ -51,6 +55,7 @@ var _blessures: Array[String] = []
 
 func _ready() -> void:
 	Heros.renait_tout_seul = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	seed(7)
 	var essai: String = "regles"
 	for argument: String in OS.get_cmdline_user_args():
@@ -62,9 +67,12 @@ func _ready() -> void:
 			_un_seul_duel = int(argument.get_slice("=", 1))
 		if argument == "--sans-fatigue":
 			_est_sans_fatigue = true
+	get_viewport().disable_3d = _dossier_photos != "" or essai == "film"
 	# Les arrêts sur image durent de vraies secondes, comme les ralentis : pas ici.
 	Rythme.force_arret_image = 0.0
-	add_child(PRINCIPAL.instantiate())
+	var jeu: Node = PRINCIPAL.instantiate()
+	jeu.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(jeu)
 	await _patienter(2.0)
 	Partie.changer_zone(SALLE)
 	await _patienter(2.0)
@@ -77,7 +85,10 @@ func _ready() -> void:
 	Evenements.heros_blesse.connect(func(coup: Coup) -> void:
 		_pv_perdus += coup.degats
 		_blessures.append("%s %d" % [coup.nom, coup.degats]))
-	if essai == "duels":
+	if essai == "film":
+		_duree_d_un_duel = DUREE_D_UN_DUEL_FILME
+		await _essayer_les_duels()
+	elif essai == "duels":
 		await _essayer_les_duels()
 	else:
 		await _essayer_les_regles()
@@ -115,8 +126,10 @@ func _essayer_les_regles() -> void:
 	_verifier(_fatigue.est_ouvert and _pv_perdus == COUP_DU_CONTREMAITRE / 2,
 			"au troisième, le bras cède et la moitié du coup passe (%d PV)" % _pv_perdus)
 	_verifier(not _heros.combat().leve_le_bouclier, "le bouclier retombe, même bouton enfoncé")
-	await _patienter(0.25)
+	await _patienter(0.1)
 	await _photographier("4_bras_cede")
+	await _patienter(0.15)
+	await _photographier("5_garde_ouverte")
 
 	# Pendant ce temps-là : ni attaque, ni pouvoir. L'esquive revient avant le reste.
 	_verifier(not _heros.peut_agir() and not _heros.combat().peut_attaquer, "le bras à bout, il ne peut ni frapper ni lancer un pouvoir")
@@ -129,6 +142,7 @@ func _essayer_les_regles() -> void:
 	while not _heros.est_en_esquive and attente < 1.0:
 		await get_tree().physics_frame
 		attente += 1.0 / 60.0
+	await _photographier("6_esquive")
 	_verifier(not est_parti_trop_tot and _heros.est_en_esquive and _fatigue.est_ouvert,
 			"une esquive demandée trop tôt part dès qu'il a repris ses appuis")
 
@@ -243,11 +257,18 @@ func _un_duel(duel: Array, baisse_le_bouclier: bool) -> void:
 			boss.phase = duel[2]
 	_pv_perdus = 0
 	_blessures.clear()
+	if _duree_d_un_duel == DUREE_D_UN_DUEL_FILME:
+		# Le héros cible la créature : la caméra regarde le combat.
+		_appuyer(&"cibler", true)
+		await _patienter(0.1)
+		_appuyer(&"cibler", false)
+		get_viewport().disable_3d = false
+		print("[bouclier] film : image %d" % Engine.get_frames_drawn())
 	var ruptures: int = 0
 	var etait_ouvert: bool = false
 	var temps: float = 0.0
 	var depuis_le_signe: float = 0.0
-	while temps < DUREE_D_UN_DUEL:
+	while temps < _duree_d_un_duel:
 		await get_tree().physics_frame
 		var pas: float = get_physics_process_delta_time()
 		temps += pas
@@ -263,8 +284,9 @@ func _un_duel(duel: Array, baisse_le_bouclier: bool) -> void:
 			ruptures += 1
 		etait_ouvert = _fatigue.est_ouvert
 	print("[bouclier] %-26s bouclier %-28s : %3d PV perdus en %d s, le bras a cédé %d fois%s" % [duel[0],
-			"baissé entre deux attaques" if baisse_le_bouclier else "toujours levé", _pv_perdus, DUREE_D_UN_DUEL, ruptures,
+			"baissé entre deux attaques" if baisse_le_bouclier else "toujours levé", _pv_perdus, _duree_d_un_duel, ruptures,
 			"" if _blessures.is_empty() else " (%s)" % ", ".join(_blessures)])
+	get_viewport().disable_3d = _duree_d_un_duel == DUREE_D_UN_DUEL_FILME
 	for creature: Creature in creatures:
 		creature.queue_free()
 	await _patienter(0.5)
@@ -291,11 +313,15 @@ func _verifier(est_bon: bool, quoi: String) -> void:
 	print("[bouclier] ", "bon   " if est_bon else "ÉCHEC ", quoi)
 
 
-# Deux images : comme le joueur le voit, puis de trois quarts devant.
+# Deux images, le jeu en pause : comme le joueur le voit, puis de trois quarts
+# devant. Entre deux photos, le décor n'est pas dessiné : c'est bien plus rapide.
 func _photographier(nom: String) -> void:
 	if _dossier_photos == "":
 		return
-	await RenderingServer.frame_post_draw
+	get_tree().paused = true
+	get_viewport().disable_3d = false
+	for _i: int in 3:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dossier_photos.path_join(nom + "_jeu.png"))
 	var camera := Camera3D.new()
 	_zone.add_child(camera)
@@ -309,6 +335,8 @@ func _photographier(nom: String) -> void:
 	get_viewport().get_texture().get_image().save_png(_dossier_photos.path_join(nom + "_devant.png"))
 	_heros.camera().make_current()
 	camera.queue_free()
+	get_viewport().disable_3d = true
+	get_tree().paused = false
 
 
 # Répond combien de secondes il a fallu attendre (au plus 10).

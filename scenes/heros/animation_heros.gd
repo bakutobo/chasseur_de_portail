@@ -177,6 +177,7 @@ var _squelette: Skeleton3D = null
 var _bras_arme: BrasArme = null
 var _lame_basse: TenueDeLame = null
 var _bras_bouclier: BrasBouclier = null
+var _a_le_bras_a_bout: bool = false
 ## Fait participer tout le corps à un coup de poing (voir `elan_du_corps.gd`).
 var _elan: ElanDuCorps = null
 # Le geste du fourreau (voir « LE FOURREAU »).
@@ -288,7 +289,8 @@ func mettre_a_jour(vitesse_sol: float, est_au_sol: bool, est_en_sprint: bool,
 	_avancer_la_percee(delta)
 
 	# Bouclier levé : le bras gauche le tient devant lui, et il reste en garde.
-	var tient_le_bouclier: bool = bouclier_leve and etat != Etat.KO
+	# Quand le bras vient de céder, le bouclier y pend encore.
+	var tient_le_bouclier: bool = (bouclier_leve or _a_le_bras_a_bout) and etat != Etat.KO
 	if tient_le_bouclier:
 		_temps_depuis_le_combat = 0.0
 	_bras_bouclier.influence = move_toward(_bras_bouclier.influence,
@@ -471,6 +473,7 @@ func jouer_bras_qui_cede() -> void:
 ## Le bras du bouclier descend, puis tremble, quand il fatigue.
 func montrer_la_fatigue(bras: FatigueBouclier) -> void:
 	_bras_bouclier.montrer_la_fatigue(bras)
+	_a_le_bras_a_bout = bras.est_ouvert
 
 
 ## Il porte un fruit à sa bouche.

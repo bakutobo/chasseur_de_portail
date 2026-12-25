@@ -45,9 +45,9 @@ vertical_alignment = 1
 [node name="LigneBouclier" type="ProgressBar" parent="."]
 layout_mode = 0
 offset_left = 48.0
-offset_top = 71.0
+offset_top = 69.0
 offset_right = 278.0
-offset_bottom = 75.0
+offset_bottom = 72.0
 max_value = 1.0
 value = 1.0
 show_percentage = false
