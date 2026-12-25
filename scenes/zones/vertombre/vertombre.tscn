@@ -290,8 +290,8 @@ vitesse = 0.95
 taille = 1.02
 
 [node name="VoisineAuPuits" type="Node3D" parent="Habitants/SiDelivree"]
-position = Vector3(-21.8, 0, 35.3)
-rotation = Vector3(0, 1.5708, 0)
+position = Vector3(-20.2, 0, 35.8)
+rotation = Vector3(0, 0.12, 0)
 script = ExtResource("10_habitant")
 modele = ExtResource("21_paysanne")
 facon_de_vivre = 1
@@ -299,8 +299,8 @@ geste_sur_place = &"Idle"
 taille = 0.93
 
 [node name="VoisinAuPuits" type="Node3D" parent="Habitants/SiDelivree"]
-position = Vector3(-22.4, 0, 33.6)
-rotation = Vector3(0, 2.4435, 0)
+position = Vector3(-20.8, 0, 34.3)
+rotation = Vector3(0, 3.26, 0)
 script = ExtResource("10_habitant")
 modele = ExtResource("20_paysan")
 facon_de_vivre = 1
