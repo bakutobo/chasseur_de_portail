@@ -116,6 +116,7 @@ func lancer(heros: Heros, est_courte: bool = false) -> void:
 	_camera.fov = 55.0
 	_camera.far = FOND_DU_CHAMP
 	add_child(_camera)
+	_placer_la_camera(0.0, PLAN_RONCES)   # Sinon une image est prise du milieu du jardin, dans le boss.
 	_camera.make_current()
 	var lampe := OmniLight3D.new()
 	lampe.light_color = COULEUR_DE_LA_LAMPE
@@ -195,10 +196,14 @@ func _filmer(plan: Array[Vector3], duree: float) -> void:
 	if _plan != null:
 		_plan.kill()
 	_plan = create_tween()
-	_plan.tween_method(func(part: float) -> void:
-		_camera.look_at_from_position(global_transform * plan[0].lerp(plan[1], part),
-				global_transform * plan[2].lerp(plan[3], part)), 0.0, 1.0, duree).set_trans(Tween.TRANS_SINE)
+	_plan.tween_method(_placer_la_camera.bind(plan), 0.0, 1.0, duree).set_trans(Tween.TRANS_SINE)
+	_placer_la_camera(0.0, plan)
 	_camera.reset_physics_interpolation()
+
+
+func _placer_la_camera(part: float, plan: Array[Vector3]) -> void:
+	_camera.look_at_from_position(global_transform * plan[0].lerp(plan[1], part),
+			global_transform * plan[2].lerp(plan[3], part))
 
 
 func _commencer_le_combat() -> void:
@@ -253,6 +258,7 @@ func _fermer_la_corniche() -> void:
 
 func _on_boss_mort() -> void:
 	Partie.oublier_l_etape()   # Le donjon est fini : il repartira du début.
+	(_ronciere.get_node("Ambiance") as AmbianceRonciere).delivrer()
 	await get_tree().create_timer(DELAI_DE_LA_SORTIE, false).timeout
 	if _barriere != null:
 		_barriere.casser()

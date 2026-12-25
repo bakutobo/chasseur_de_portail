@@ -76,23 +76,24 @@ static func matiere(ancienne: Material) -> Material:
 	return _faites[nom]
 
 
-## La saison : faux = l'automne étouffé, vrai = la forêt délivrée.
-static func reverdir(oui: bool) -> void:
+## La saison : 0 = l'automne étouffé, 1 = la forêt délivrée. Entre les deux, tout
+## reverdit peu à peu (la mort du Jardinier).
+static func reverdir(part: float) -> void:
 	for nom: String in _faites:
 		var m: ShaderMaterial = _faites[nom] as ShaderMaterial
 		if m == null:
 			continue
 		if m.shader == SHADER_ECORCE or m.shader == SHADER_SOL:
-			m.set_shader_parameter(&"verdure", 1.0 if oui else 0.0)
+			m.set_shader_parameter(&"verdure", part)
 		elif FEUILLES.has(nom):
-			var palette: Array = FEUILLES[nom][1 if oui else 0]
 			for i: int in 4:
-				m.set_shader_parameter([&"teinte_sombre", &"teinte_moyenne", &"teinte_claire", &"transparence"][i], palette[i])
+				m.set_shader_parameter([&"teinte_sombre", &"teinte_moyenne", &"teinte_claire", &"transparence"][i],
+						(FEUILLES[nom][0][i] as Color).lerp(FEUILLES[nom][1][i], part))
 		elif PLANTES_DU_VILLAGE.has(nom):
-			var teintes: Array = PLANTES_DU_VILLAGE[nom][1 if oui else 0]
-			m.set_shader_parameter(&"teinte_claire", teintes[0])
-			m.set_shader_parameter(&"teinte_sombre", teintes[1])
-	MatieresVille.eclairer_les_fenetres(0.45 if oui else 0.7)
+			for i: int in 2:
+				m.set_shader_parameter([&"teinte_claire", &"teinte_sombre"][i],
+						lerp(PLANTES_DU_VILLAGE[nom][0][i], PLANTES_DU_VILLAGE[nom][1][i], part))
+	MatieresVille.eclairer_les_fenetres(lerpf(0.7, 0.45, part))
 
 
 # Ombres et distance d'affichage selon le genre de morceau (voir `vertombre.py`).

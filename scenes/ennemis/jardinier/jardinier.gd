@@ -164,7 +164,8 @@ func _attaques_possibles(distance: float) -> Array[StringName]:
 	if distance <= FAUCHE_DISTANCE_MAX:
 		liste.append(&"grande_fauche")
 		if phase >= 2:
-			liste.append(&"moisson")
+			# Deux fois dans le chapeau : en rage, c'est elle qu'on doit voir le plus.
+			liste.append_array([&"moisson", &"moisson"])
 	if distance <= ABATTRE_DISTANCE_MAX:
 		liste.append(&"abattre")
 	if distance >= SEMER_DISTANCE_MIN and distance <= SEMER_PORTEE and _repos_de_semer <= 0.0:
@@ -277,6 +278,12 @@ func boire() -> void:
 
 
 # --- Réactions ---------------------------------------------------------------
+
+# Tant que la terre le nourrit, rien ne le fait plier : il faut couper une racine.
+func _remplir_la_jauge(poids: float) -> void:
+	if not _boit:
+		super(poids)
+
 
 func _on_racine_tranchee() -> void:
 	if not _boit or est_mort:

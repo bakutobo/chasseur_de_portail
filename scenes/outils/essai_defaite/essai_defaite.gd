@@ -4,7 +4,7 @@ extends Node
 ##
 ##     godot --headless --audio-driver Dummy --fixed-fps 60 --path . res://scenes/outils/essai_defaite/essai_defaite.tscn -- --donjon=Chateau --etape=2 --chutes=20
 ##
-## `--donjon=` : Chateau ou Mine. `--etape=` : la salle (1 à 4) ou le boss (5).
+## `--donjon=` : Chateau, Mine ou Ronciere (toute seule, sans autre option). `--etape=` : la salle (1 à 4) ou le boss (5).
 ## À chaque chute, le héros passe la porte, attend d'être frappé, et tombe pour
 ## de vrai. On appuie sur « Recommencer », puis on vérifie : debout à la porte,
 ## toute sa vie, les potions et les flèches de la porte, l'or gardé, personne des
@@ -31,6 +31,7 @@ const PRINCIPAL: PackedScene = preload("res://scenes/principal/principal.tscn")
 const DONJONS: Dictionary = {
 	"Chateau": "res://scenes/zones/chateau/chateau.tscn",
 	"Mine": "res://scenes/zones/mine/mine.tscn",
+	"Ronciere": "res://scenes/zones/ronciere/ronciere.tscn",
 }
 const DUREE_MAX_D_UNE_CHUTE: float = 60.0
 ## Avec `--partout`.
@@ -79,7 +80,9 @@ func _ready() -> void:
 	Evenements.heros_blesse.connect(func(coup: Coup) -> void: _coup_mortel = coup)
 	await _attendre_la_zone("VilleAccueil")
 	Partie.portail_de_la_ville_a_surgi = true
-	if options.get("essai", "") == "parcours":
+	if _donjon == "Ronciere":
+		await _le_jardin()   # Pas de salles fermées dans l'arbre : son essai est à part.
+	elif options.get("essai", "") == "parcours":
 		await _parcours()
 	else:
 		await _chutes(int(options.get("etape", "1")), int(options.get("chutes", "20")))
@@ -367,6 +370,74 @@ func _parcours() -> void:
 		DirAccess.remove_absolute(_fichier + fin)
 
 
+# La Roncière : on tombe à chaque étape, puis devant le boss, puis on gagne.
+func _le_jardin() -> void:
+	Sauvegarde.chemin = _fichier
+	Sauvegarde.est_active = true
+	for etape: int in [0, 2, 3, 4]:
+		await _entrer(etape)
+		_heros.points_de_vie = 1
+		_blesser(&"Souche")
+		_verifier(await _attendre_que(_ecran.attend_un_choix, 10.0), "étape %d : il tombe, l'écran s'ouvre" % etape)
+		await _reprendre()
+		_verifier_le_retour(etape)
+	await _entrer(5)
+	_verifier(await _tomber(5, "le Jardinier"), "le Jardinier l'abat (%s)" % _coups)
+	_verifier(Partie.etape_du_donjon(_donjon) == 5, "on reprendra au jardin")
+	await _reprendre()
+	_verifier_le_retour(5)
+	_verifier(_boss().moment == Boss.Moment.ENTREE and _boss().points_de_vie == _boss().points_de_vie_max, "le Jardinier boit, reposé")
+	_heros.teleporter(_au_dela_du_seuil(5), Vector3.FORWARD)
+	var attente: int = Engine.get_physics_frames()
+	await _attendre_que(func() -> bool: return _boss().moment == Boss.Moment.MARCHE, 30.0)
+	var duree: float = (Engine.get_physics_frames() - attente) / 60.0
+	_verifier(duree < 2.0, "il reprend le combat en %.1f s" % duree)
+	_heros.points_de_vie = 1
+	_blesser(&"Souche")
+	_verifier(_heros.est_mort, "le héros tombe...")
+	_abattre(_boss())
+	await _attendre_que(func() -> bool: return not _heros.est_mort, 10.0)
+	_verifier(not _heros.est_mort and not get_tree().paused and not _ecran.attend_un_choix(), "... le boss aussi : le héros se relève, sans écran de défaite")
+	_verifier(Partie.donjons_liberes.has(_donjon) and Partie.etape_du_donjon(_donjon) == 0, "la victoire compte, l'arbre repartira du début")
+	var coffres: Array[Node] = []
+	for i: int in 60 * 12:
+		await _images(1)
+		coffres = Partie.zone_actuelle.find_children("*", "Coffre", true, false)
+		if not coffres.is_empty():
+			break
+	_verifier(coffres.size() == 1, "le coffre est là")
+	(coffres[0] as Coffre).ouvrir()
+	await _images(90)
+	_verifier("ronce" in Partie.fruits_trouves, "il donne le Fruit de Ronce")
+	Sauvegarde.ecrire()
+	var lue: Dictionary = Sauvegarde.lire()["partie"]
+	_verifier(_donjon in (lue["donjons_liberes"] as Array) and "ronce" in (lue["fruits_trouves"] as Array), "tout est dans la sauvegarde")
+	for fin: String in ["", ".copie", ".brouillon"]:
+		DirAccess.remove_absolute(_fichier + fin)
+
+
+func _reprendre() -> void:
+	_appuyer(&"ui_accept")
+	await _attendre_que(func() -> bool: return not get_tree().paused and not _heros.est_mort, 10.0)
+	await _images(45)
+
+
+func _verifier_le_retour(etape: int) -> void:
+	var porte: Vector3 = _depart()
+	_verifier(Partie.zone_actuelle is Ronciere and _heros.global_position.distance_to(porte) < 1.0 and _heros.is_on_floor(),
+			"étape %d : il se relève à la porte (%s, voulu %s)" % [etape, _heros.global_position.snappedf(0.1), porte.snappedf(0.1)])
+	_verifier(_heros.points_de_vie == _heros.points_de_vie_max and _heros.peut_agir() and not _heros.est_en_cinematique,
+			"étape %d : toute sa vie, et la main" % etape)
+
+
+func _blesser(nom: StringName) -> void:
+	var coup := Coup.new()
+	coup.degats = 99
+	coup.nom = nom
+	_heros.set("est_intouchable", false)
+	_heros.recevoir_coup(coup)
+
+
 # Entre dans la salle et abat tout le monde, jusqu'à ce qu'elle s'ouvre.
 func _nettoyer(numero: int) -> void:
 	var salle: SalleChateau = _salles()[numero - 1]
@@ -425,6 +496,8 @@ func _depart() -> Vector3:
 # Juste après la bande qui ferme la salle.
 func _au_dela_du_seuil(etape: int) -> Vector3:
 	var fiches: Dictionary = Partie.zone_actuelle.get_script().get_script_constant_map()
+	if _donjon == "Ronciere":
+		return (Partie.zone_actuelle as Ronciere).milieu_du_jardin() + Vector3(0, 0.05, 9)
 	if etape == 5:
 		return Vector3(24, -27, -170.0) if _donjon == "Mine" else Chateau.SEUIL_DU_TRONE + Vector3(0, -2, -0.5)
 	var salles: Array = fiches["SALLES"] if fiches.has("SALLES") else (Partie.zone_actuelle as Chateau).SALLES

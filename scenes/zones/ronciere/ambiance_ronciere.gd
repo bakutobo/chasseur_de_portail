@@ -7,7 +7,8 @@ class_name AmbianceRonciere
 ##   Blender (`ronciere.py`) a laissé des repères ;
 ## - règle la lumière du ciel : faible dans le tronc, vraie dehors, sur la
 ##   branche et dans le jardin. Le passage se fait en douceur, comme l'œil ;
-## - fait flotter des spores dans le vide, et tomber des feuilles dehors.
+## - fait flotter des spores dans le vide, et tomber des feuilles dehors ;
+## - reverdit tout, sous les yeux du héros, quand le Jardinier tombe (`delivrer`).
 ##
 ## Trois couleurs, trois sens : l'ambre de la sève (l'arbre souffre), le jour
 ## pâle des fentes (la sortie), l'orange des lanternes (des gens sont passés).
@@ -26,6 +27,10 @@ const VOILE_DEHORS: float = 0.0016
 ## Le soleil : ses rayons se voient dans la poussière du tronc, pas dehors.
 const RAYONS_DEDANS: float = 3.0
 const RAYONS_DEHORS: float = 0.5
+## Le soleil, avant puis après la mort du Jardinier : la fin de l'automne, puis l'or.
+const SOLEIL_COULEUR: Array[Color] = [Color(1.0, 0.9, 0.76), Color(1.0, 0.86, 0.6)]
+const SOLEIL_FORCE: Array[float] = [3.2, 3.9]
+const DUREE_DE_LA_DELIVRANCE: float = 7.0
 const VITESSE_DE_L_OEIL: float = 1.2
 const SAUT_DE_CAMERA: float = 4.0
 ## Les spores : [centre, taille, nombre].
@@ -43,6 +48,7 @@ const FEUILLES: Array = [
 @export var environnement: WorldEnvironment
 @export var soleil: DirectionalLight3D
 
+var _est_delivree: bool = false
 var _dehors: float = 0.0
 var _dernier_oeil: Vector3 = Vector3.ZERO
 # Une faible lueur suit le héros : on voit toujours le sol et l'ennemi devant soi.
@@ -53,7 +59,8 @@ var _temps: float = 0.0
 
 func _ready() -> void:
 	MatieresRonciere.habiller(decor)
-	MatieresVertombre.reverdir(Vertombre.DONJON_A_LIBERER in Partie.donjons_liberes)
+	_est_delivree = Vertombre.DONJON_A_LIBERER in Partie.donjons_liberes
+	_changer_de_saison(1.0 if _est_delivree else 0.0)
 	for repere: Node3D in decor.find_children("*_*", "Node3D", true, false):
 		if repere is VisualInstance3D or repere is CollisionObject3D:
 			continue
@@ -91,6 +98,20 @@ func _process(delta: float) -> void:
 		_dehors = but if saut else move_toward(_dehors, but, delta * VITESSE_DE_L_OEIL)
 		_regler()
 	_dernier_oeil = _oeil()
+
+
+## La forêt respire à nouveau : les feuilles et la mousse passent au vert, le soleil à l'or.
+func delivrer() -> void:
+	if _est_delivree:
+		return
+	_est_delivree = true
+	create_tween().tween_method(_changer_de_saison, 0.0, 1.0, DUREE_DE_LA_DELIVRANCE).set_trans(Tween.TRANS_SINE)
+
+
+func _changer_de_saison(part: float) -> void:
+	MatieresVertombre.reverdir(part)
+	soleil.light_color = SOLEIL_COULEUR[0].lerp(SOLEIL_COULEUR[1], part)
+	soleil.light_energy = lerpf(SOLEIL_FORCE[0], SOLEIL_FORCE[1], part)
 
 
 func _oeil() -> Vector3:

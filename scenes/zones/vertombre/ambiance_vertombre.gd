@@ -64,7 +64,7 @@ func _process(_delta: float) -> void:
 ## La ville étouffée, en automne (faux), ou délivrée, verte et dorée (vrai).
 func regler(est_delivree: bool) -> void:
 	var i: int = 1 if est_delivree else 0
-	MatieresVertombre.reverdir(est_delivree)
+	MatieresVertombre.reverdir(1.0 if est_delivree else 0.0)
 	soleil.light_color = SAISONS["soleil_couleur"][i]
 	soleil.light_energy = SAISONS["soleil_force"][i]
 	var monde: Environment = environnement.environment

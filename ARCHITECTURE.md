@@ -446,6 +446,7 @@ Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`), l
 
 - **Un donjon, un fruit** : la règle voulue par Patron (24 décembre 2026). Un donjon qui a le sien le nomme sur son coffre (`Coffre.fruit_du_donjon`) et l'ajoute à `Partie.FRUITS_DES_AUTRES_DONJONS`, pour que le château ne le donne pas.
 - **Le coffre du Contremaître** (mine de Brumefer) : le Fruit de Givre, la première fois.
+- **Le coffre du Jardinier** (la Roncière) : le Fruit de Ronce, la première fois.
 - **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand ses cinq fruits sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
 - **La ville d'accueil** : un fruit sorti du coffre compte comme trouvé, même pas mangé. Il attend sur son autel ; l'autel d'un fruit pas trouvé, ou de celui que le héros porte, est vide.
 - La liste est dans `Partie.fruits_trouves`. Elle est dans la sauvegarde.
@@ -830,16 +831,19 @@ puis ouvrir Godot, qui réimporte le modèle.
 - `film_vertombre` : `--partie=visite` filme chaque lieu quelques secondes.
 - `controle_portes` fait aussi le voyage vers Vertombre.
 
-## 23. La Roncière, le donjon de Vertombre (maquette grise)
+## 23. La Roncière, le donjon de Vertombre
 
-La zone `scenes/zones/ronciere/` est pour l'instant une **maquette en blocs
-gris** : l'intérieur d'un arbre géant mort, où l'on monte de 32 mètres. Les
-combats et le boss n'y sont pas encore ; des pancartes disent où ils iront.
+La zone `scenes/zones/ronciere/` : l'intérieur d'un arbre géant mort, où l'on monte
+de 32 mètres.
 
 - **Les lieux** : la bouche, le pied du tronc, la montée le long de l'écorce, la
   branche morte (dehors, au-dessus de la forêt), le cœur, puis le jardin, à ciel
-  ouvert, où le boss attendra. Toutes les mesures sont en haut de `ronciere.gd`,
+  ouvert, où attend le Jardinier. Toutes les mesures sont en haut de `ronciere.gd`,
   en angles autour de l'axe du tronc.
+- **Le décor** vient de `assets/modeles/scripts_blender/ronciere.py`. `MatieresRonciere`
+  l'habille (avec les matières de Vertombre), `AmbianceRonciere` l'éclaire : faible
+  dans le tronc, clair dehors. À la mort du boss, `delivrer()` fait passer toute la
+  forêt de l'automne au vert, en quelques secondes (`MatieresVertombre.reverdir(part)`).
 - **Les ronces** (`RonceACasser`) ferment deux passages. L'épée n'y peut rien. Une
   bête lourde annonce son coup au groupe `RonceACasser.GROUPE`, avec
   `recevoir_un_coup_lourd(point, rayon)`, et le mur cède s'il est touché. Le
@@ -847,6 +851,21 @@ combats et le boss n'y sont pas encore ; des pancartes disent où ils iront.
 - **Tomber** : à plus de 6 m sous son dernier sol, on est ramené au bord. Les
   repères du cœur évitent qu'une chute fasse sauter les ronces.
 - **Reprendre** : cinq étapes, notées par des seuils (`Ronciere.LIEUX`).
-- **Les outils** : `scenes/outils/essai_ronciere` (F6, `-- --etape=4` pour partir du
-  cœur), `controle_ronciere` (ronces, chemin, chutes, aller et retour vers
-  Vertombre) et `film_ronciere`.
+- **Les maudits** (`Ronciere.MAUDITS`, modèles et gestes : `forestiers.py`) :
+  - la **Souche** attend plantée parmi les vraies souches ; la frapper la première
+    la sonne ;
+  - le **Semeur** reste loin et sème des `RonceSemee` : un cercle rouge, puis un
+    buisson qui pique tant qu'il reste. Elles sèchent quand il meurt.
+- **Le Jardinier** (`scenes/ennemis/jardinier/`) est un `Boss`. Cinq attaques : grande
+  fauche, abattre (sa lame reste plantée), moisson (en rage), semer, boire. Quand il
+  boit, quatre `RacineNourriciere` sortent autour du jardin : il se soigne, et rien ne
+  le sonne, sauf en trancher une. Une racine tranchée ne revient pas.
+- **`EntreeDuJardinier`** fait la petite scène, ferme la corniche, puis, à la victoire,
+  rouvre, déplace le portail du retour et pose le coffre (`fruit_du_donjon = "ronce"`).
+  Un donjon n'a qu'UN `PortailZone` : on déplace celui qui existe
+  (`Ronciere.deplacer_le_portail`), deux portails peuvent figer le jeu.
+- **Les outils** : `essai_ronciere` (F6, `-- --etape=5` pour partir devant le jardin),
+  `controle_ronciere` (ronces, chemin, chutes, maudits, aller et retour),
+  `controle_jardinier` (tout le combat, `-- --captures` pour des images),
+  `essai_defaite -- --donjon=Ronciere`, `essai_conseils -- --seulement=Jardinier`
+  et `film_ronciere` (`--partie=boss` : un héros qui se bat tout seul).

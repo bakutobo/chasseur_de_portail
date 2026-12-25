@@ -43,7 +43,7 @@ const COUPS: Dictionary = {
 	&"Jardinier/moisson": ["La moisson du Jardinier",
 		"Trois fauches puis un coup droit : garder le bouclier levé jusqu'au bout."],
 	&"Jardinier/semer": ["Les ronces du Jardinier",
-		"Elles sortent dans les cercles rouges : ne pas rester devant lui."],
+		"Elles sortent dans les cercles rouges : se glisser entre deux cercles."],
 	# Les créatures du Néant.
 	&"Rodeur": ["Le bond d'un Rôdeur",
 		"Il bondit tout droit : une roulade de côté suffit."],

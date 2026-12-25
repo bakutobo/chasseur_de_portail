@@ -6,10 +6,19 @@ extends "res://scenes/outils/film_vertombre/film_vertombre.gd"
 ## `--partie=pied` : la bouche et le pied du tronc ;
 ## `--partie=colosse` : le Colosse qui arrache les ronces, vu de côté ;
 ## `--partie=montee` : la corniche, le pont de ronce et la branche morte ;
-## `--partie=cime` : le cœur, la dernière corniche et le jardin.
+## `--partie=cime` : le cœur, la dernière corniche et le jardin ;
+## `--partie=boss` : l'entrée du Jardinier, le combat, la victoire et le coffre.
+## Le héros se bat tout seul avec les vraies touches ; ses coups font plus mal
+## (`FORCE_DU_FILM`), sinon le film durerait trop longtemps.
 
 const ESSAI_RONCIERE: PackedScene = preload("res://scenes/outils/essai_ronciere/essai_ronciere.tscn")
 const PATIENCE_POUR_LE_COLOSSE: int = 60 * 20
+const FORCE_DU_FILM: float = 3.5
+const PATIENCE_DU_COMBAT: int = 60 * 110
+const DISTANCE_POUR_FRAPPER: float = 2.7
+const REACTION: float = 0.3
+
+var _appuyees: Array[StringName] = []
 
 
 func _controler() -> void:
@@ -25,14 +34,17 @@ func _controler() -> void:
 	var zone := Partie.zone_actuelle as Ronciere
 	_heros.points_de_vie_max = 100000
 	_heros.points_de_vie = 100000
-	if partie in ["montee", "cime"]:
+	if partie in ["montee", "cime", "boss"]:
 		for ronce: RonceACasser in zone.ronces:
 			ronce.queue_free()
 		await _patienter(5)
 		for bete: Node in get_tree().get_nodes_in_group(&"ennemis"):
-			bete.queue_free()
+			if not bete is Boss:
+				bete.queue_free()
 	print("[film] debut a l'image ", Engine.get_frames_drawn())
 	match partie:
+		"boss":
+			await _battre_le_jardinier(zone)
 		"pied":
 			await _marcher_jusqu_a("la bouche → les ronces", _devant(zone.ronces[0], 3.0))
 		"colosse":
@@ -73,3 +85,142 @@ func _montrer_le_colosse(zone: Ronciere) -> void:
 		await get_tree().physics_frame
 	await _patienter(75)
 	await _marcher_jusqu_a("les ronces → la corniche", Ronciere._point(-55, Ronciere.CORNICHE_MILIEU, 1.0))
+
+
+# --- Le boss -------------------------------------------------------------------
+
+func _battre_le_jardinier(zone: Ronciere) -> void:
+	var entree: EntreeDuJardinier = zone.entree_du_boss()
+	var boss: Jardinier = entree.boss()
+	var combat: CombatHeros = _heros.combat()
+	combat.equiper(CombatHeros.NUMERO_EPEE)
+	combat.multiplicateur_degats = FORCE_DU_FILM
+	_heros.points_de_vie_max = 100
+	_heros.points_de_vie = 100
+	_heros.teleporter(Ronciere._point(283, Ronciere.CORNICHE_MILIEU, Ronciere.HAUT_JARDIN + 0.1), Ronciere._sens(283))
+	await _patienter(30)
+	while not entree.est_en_scene():
+		_marcher_vers(zone.milieu_du_jardin() - _heros.global_position if _heros.global_position.distance_to(zone.milieu_du_jardin()) < 13.0
+				else Ronciere._sens(_angle_du_heros()))
+		await get_tree().physics_frame
+	_lacher_tout()
+	print("[film] entree a l'image ", Engine.get_frames_drawn())
+	while entree.est_en_scene():
+		await get_tree().physics_frame
+	(_jeu.get_node("Interface") as CanvasLayer).visible = true
+	print("[film] combat a l'image ", Engine.get_frames_drawn())
+	var images: int = 0
+	while not boss.est_mort and images < PATIENCE_DU_COMBAT:
+		_se_battre(boss, entree, images)
+		_heros.points_de_vie = maxi(_heros.points_de_vie, 45)   # il ne doit pas tomber au milieu du film
+		await get_tree().physics_frame
+		images += 1
+	_lacher_tout()
+	print("[film] fin du combat a l'image %d, boss mort : %s, %d PV" % [Engine.get_frames_drawn(), boss.est_mort, boss.points_de_vie])
+	await entree.sortie_ouverte
+	await _patienter(60)
+	var coffre: Coffre = entree.find_children("*", "Coffre", true, false)[0]
+	var devant: Vector3 = coffre.global_position + coffre.global_basis.z * 1.7
+	for _image: int in 60 * 12:
+		var reste: Vector3 = _a_plat(devant - _heros.global_position)
+		if reste.length() < 0.5:
+			break
+		_tourner_la_camera(coffre.global_position - _heros.global_position)
+		_marcher_vers(reste)
+		await get_tree().physics_frame
+	_lacher_tout()
+	await _patienter(20)
+	_tenir(&"interagir", true)
+	await _patienter(5)
+	_tenir(&"interagir", false)
+	await _patienter(60 * 6)
+
+
+# L'angle du héros autour du tronc, en degrés.
+func _angle_du_heros() -> float:
+	var p: Vector3 = _heros.global_position - Ronciere.AXE
+	return rad_to_deg(atan2(p.z, p.x))
+
+
+func _se_battre(boss: Jardinier, entree: EntreeDuJardinier, images: int) -> void:
+	var but: Node3D = boss
+	if boss.est_en_train_de_boire():
+		for racine: RacineNourriciere in entree.racines():
+			if racine.est_sortie and not racine.est_mort and (but == boss
+					or racine.global_position.distance_to(_heros.global_position) < but.global_position.distance_to(_heros.global_position)):
+				but = racine
+	var vers: Vector3 = _a_plat(but.global_position - _heros.global_position)
+	_tourner_la_camera(vers)
+	var attaque: StringName = boss.get("_derniere_attaque") if boss.moment == Boss.Moment.ATTAQUE else &""
+	var temps: float = boss.get("_temps_moment")
+	var sens: Vector3 = Vector3.ZERO
+	var pare: bool = false
+	var frappe: bool = vers.length() < DISTANCE_POUR_FRAPPER + (0.3 if but != boss else 0.0)
+	match attaque:
+		&"grande_fauche", &"moisson":
+			var fin: float = 1.4 if attaque == &"grande_fauche" else 4.6
+			pare = temps > REACTION and temps < fin
+			frappe = frappe and temps > fin
+		&"abattre":
+			if temps < 1.3:
+				frappe = false
+				sens = vers.cross(Vector3.UP).normalized() if temps > REACTION else Vector3.ZERO
+		&"semer":
+			sens = _sortie_des_cercles()
+			frappe = frappe and sens.is_zero_approx()
+	if sens.is_zero_approx() and not pare and not frappe:
+		sens = vers.normalized()
+	_marcher_vers(sens)
+	_tenir(&"contrer", pare)
+	_tenir(&"attaquer", frappe and images % 14 < 4)
+
+
+# Le premier sens où l'on sort des cercles des ronces.
+func _sortie_des_cercles() -> Vector3:
+	var cercles: Array[Node] = Partie.zone_actuelle.find_children("*", "RonceSemee", true, false).filter(
+			func(r: Node) -> bool: return r.get("_temps") > REACTION)
+	var libre: Callable = func(point: Vector3) -> bool:
+		return cercles.all(func(r: Node3D) -> bool: return _a_plat(r.global_position - point).length() > RonceSemee.RAYON + 0.35)
+	if libre.call(_heros.global_position):
+		return Vector3.ZERO
+	for loin: float in [0.6, 1.2, 1.8, 2.6]:
+		for i: int in 16:
+			var sens: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0)
+			if libre.call(_heros.global_position + sens * loin):
+				return sens
+	return Vector3.RIGHT
+
+
+func _tourner_la_camera(vers: Vector3) -> void:
+	_heros.set("_angle_horizontal", lerp_angle(_heros.get("_angle_horizontal"), atan2(-vers.x, -vers.z), DOUCEUR_DE_LA_CAMERA))
+
+
+# Pousse le joystick vers cette direction du monde (zéro : il le lâche).
+func _marcher_vers(direction: Vector3) -> void:
+	var pousse: Vector3 = Basis(Vector3.UP, _heros.get("_angle_horizontal")).inverse() * _a_plat(direction).normalized()
+	for axe: Array in [[&"bouger_droite", pousse.x], [&"bouger_gauche", -pousse.x],
+			[&"bouger_arriere", pousse.z], [&"bouger_avant", -pousse.z]]:
+		if axe[1] > 0.01:
+			Input.action_press(axe[0], axe[1])
+		else:
+			Input.action_release(axe[0])
+
+
+# Garde une touche enfoncée, ou la relâche, comme un vrai doigt.
+func _tenir(touche: StringName, est_enfoncee: bool) -> void:
+	if est_enfoncee == (touche in _appuyees):
+		return
+	if est_enfoncee:
+		_appuyees.append(touche)
+	else:
+		_appuyees.erase(touche)
+	var appui := InputEventAction.new()
+	appui.action = touche
+	appui.pressed = est_enfoncee
+	Input.parse_input_event(appui)
+
+
+func _lacher_tout() -> void:
+	_marcher_vers(Vector3.ZERO)
+	for touche: StringName in _appuyees.duplicate():
+		_tenir(touche, false)

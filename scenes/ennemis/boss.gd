@@ -614,10 +614,12 @@ func _fondre_modele(taille: Vector3, duree: float) -> void:
 ## Le point où l'on peut marcher le plus proche de `point` (pour ne pas
 ## retomber dans un mur après un saut ou une téléportation).
 func _point_praticable(point: Vector3) -> Vector3:
-	var proche: Vector3 = NavigationServer3D.map_get_closest_point(
-			_navigation.get_navigation_map(), point)
-	if proche.distance_to(point) > 40.0:
+	var carte: RID = _navigation.get_navigation_map()
+	if NavigationServer3D.map_get_regions(carte).is_empty():
 		return point  # Pas de carte des chemins dans cette zone.
+	var proche: Vector3 = NavigationServer3D.map_get_closest_point(carte, point)
+	if proche.distance_to(point) > 40.0:
+		return point
 	return Vector3(proche.x, global_position.y, proche.z)
 
 

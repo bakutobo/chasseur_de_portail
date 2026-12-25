@@ -24,7 +24,7 @@ const PAUSE_EN_PLUS: float = 1.4
 ## Le vol d'une graine, puis l'attente avant que les ronces jaillissent.
 const DUREE_DU_VOL: float = 0.6
 const HAUTEUR_DU_VOL: float = 2.6
-const ANNONCE: float = 0.75
+const ANNONCE: float = 0.95
 const DUREE_DES_RONCES: float = 6.0
 ## Il vise là où le héros sera dans tant de secondes.
 const ANTICIPATION: float = 0.9

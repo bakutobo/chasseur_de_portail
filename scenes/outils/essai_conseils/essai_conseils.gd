@@ -53,6 +53,12 @@ const CAS: Array[Array] = [
 	["Contremaitre/coup_de_masse", "contremaitre/contremaitre", 3.7, "recule", [1, 2]],
 	["Contremaitre/balayage", "contremaitre/contremaitre", 3.0, "recule", [1, 2]],
 	["Contremaitre/lancer_chaine", "contremaitre/contremaitre", 9.0, "bouclier", [1, 2]],
+	["Semeur/ronces", "semeur/semeur", 8.0, "sort_des_cercles", [0]],
+	["Jardinier/grande_fauche", "jardinier/jardinier", 4.0, "bouclier", [1, 2]],
+	["Jardinier/abattre", "jardinier/jardinier", 4.5, "cote", [1, 2]],
+	["Jardinier/moisson", "jardinier/jardinier", 4.0, "bouclier", [2]],
+	["Jardinier/semer", "jardinier/jardinier", 9.0, "cote", [1]],
+	["Jardinier/semer", "jardinier/jardinier", 9.0, "sort_des_cercles", [1, 2]],
 ]
 
 var _heros: Heros
@@ -60,6 +66,7 @@ var _zone: Node3D
 var _echecs: int = 0
 var _blessures: Array[StringName] = []
 var _parades: int = 0
+var _reaction: float = 0.0
 var _appuyees: Array[StringName] = []
 
 
@@ -128,6 +135,7 @@ func _essayer(cas: Array, phase: int, fois: int) -> void:
 
 # Un seul coup, du début à la fin. Répond vrai si le héros a été touché.
 func _un_coup(cas: Array, phase: int, action: String, reaction: float) -> bool:
+	_reaction = reaction
 	var chemin: String = ENNEMIS + cas[1] + ".tscn"
 	var ennemi: Creature = (load(chemin) as PackedScene).instantiate() as Creature
 	_zone.add_child(ennemi)
@@ -172,8 +180,9 @@ func _un_coup(cas: Array, phase: int, action: String, reaction: float) -> bool:
 			_agir(action, ennemi, temps - reaction)
 	_lacher_tout()
 	ennemi.queue_free()
-	for boule: Node in _zone.find_children("*", "BouleNeant", true, false):
-		boule.queue_free()
+	for sorte: String in ["BouleNeant", "RonceSemee"]:
+		for reste: Node in _zone.find_children("*", sorte, true, false):
+			reste.queue_free()
 	var touche: bool = not _blessures.is_empty()
 	await _patienter(1.2)
 	return touche
@@ -219,6 +228,8 @@ func _agir(action: String, ennemi: Node3D, depuis: float) -> void:
 			_tenir(&"esquiver", depuis > 0.4 and depuis < 0.5)
 		"parade":
 			_tenir(&"contrer", _temps_du_projectile() < AVANT_LE_PROJECTILE)
+		"sort_des_cercles":
+			_marcher(_sortie_des_cercles())
 		"roule_au_travers":
 			var arrive: bool = _temps_du_projectile() < AVANT_LE_PROJECTILE
 			_marcher(vers if arrive or _temps_du_projectile() < 0.3 else Vector3.ZERO)
@@ -237,6 +248,25 @@ func _temps_du_projectile() -> float:
 		if direction.dot(vers.normalized()) > 0.95:
 			plus_tot = minf(plus_tot, (vers.length() - 0.6) / BouleNeant.VITESSE)
 	return plus_tot
+
+
+# Vers où marcher pour quitter les cercles des ronces, sans entrer dans un autre.
+# Un cercle ne compte qu'après le temps de réaction du joueur.
+func _sortie_des_cercles() -> Vector3:
+	var cercles: Array[Vector3] = []
+	for ronce: Node in _zone.find_children("*", "RonceSemee", true, false):
+		if ronce.get("_temps") >= _reaction:
+			cercles.append((ronce as Node3D).global_position)
+	var libre: Callable = func(point: Vector3) -> bool:
+		return cercles.all(func(c: Vector3) -> bool: return Vector2(c.x - point.x, c.z - point.z).length() > RonceSemee.RAYON + 0.25)
+	if libre.call(_heros.global_position):
+		return Vector3.ZERO
+	for loin: float in [0.6, 1.0, 1.4, 1.8, 2.4, 3.0]:
+		for i: int in 16:
+			var sens: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0)
+			if libre.call(_heros.global_position + sens * loin):
+				return sens
+	return Vector3.RIGHT
 
 
 # Pousse le joystick vers cette direction du monde.
