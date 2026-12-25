@@ -28,6 +28,8 @@ class_name Ronciere
 ## autour de l'axe du tronc ; 0° est à l'est (+X), 90° au sud (+Z, la bouche),
 ## 180° à l'ouest, 270° au nord. On tourne toujours dans le même sens en montant.
 
+const SOUCHE: PackedScene = preload("res://scenes/ennemis/souche/souche.tscn")
+const SEMEUR: PackedScene = preload("res://scenes/ennemis/semeur/semeur.tscn")
 const COLOSSE: PackedScene = preload("res://scenes/ennemis/colosse/colosse.tscn")
 
 # --- Le plan ------------------------------------------------------------------
@@ -64,6 +66,21 @@ const DELAI_AVANT_UN_AUTRE_COLOSSE: float = 3.0
 ## du chemin), et le centre du seuil qui les note.
 const LIEUX: Array[String] = ["la bouche de la Roncière", "la corniche", "la branche morte", "le cœur", "le jardin"]
 
+## Les maudits de l'arbre : [qui, angle, distance à l'axe, hauteur, étape]. Si l'on
+## reprend à cette étape ou après, ils ne sont plus là. Les Souches attendent plantées
+## parmi les vraies ; un Semeur guette toujours un peu plus loin sur le chemin.
+const MAUDITS: Array[Array] = [
+	[SOUCHE, 118.0, 12.0, 0.0, 2], [SOUCHE, 58.0, 13.0, 0.0, 2], [SOUCHE, 228.0, 14.5, 0.0, 2], [SEMEUR, 262.0, 12.0, 0.0, 2],
+	[SOUCHE, -22.0, 19.6, 2.5, 3], [SEMEUR, 42.0, 19.2, 5.4, 3], [SOUCHE, 74.0, 18.8, 6.9, 3],
+	[SOUCHE, 298.0, 19.4, 10.9, 3], [SEMEUR, 334.0, 19.4, 13.3, 3],
+	[SOUCHE, 85.0, 12.5, HAUT_COEUR, 5], [SOUCHE, 262.0, 12.5, HAUT_COEUR, 5], [SEMEUR, 178.0, 11.5, HAUT_COEUR, 5],
+	[SOUCHE, 168.0, 19.4, 24.7, 5], [SEMEUR, 212.0, 19.2, 27.2, 5], [SOUCHE, 252.0, 19.4, 29.4, 5],
+]
+## Ceux de la fourche, dehors : [qui, écart au milieu, étape].
+const MAUDITS_DE_LA_FOURCHE: Array[Array] = [[SEMEUR, Vector3(2.5, 0.0, -3.0), 4], [SOUCHE, Vector3(-2.0, 0.0, 3.4), 4]]
+
+## Les Souches et les Semeurs (certains sont peut-être déjà morts).
+var maudits: Array[Creature] = []
 ## Le premier et le deuxième mur de ronces.
 var ronces: Array[RonceACasser] = []
 
@@ -85,6 +102,7 @@ func _ready() -> void:
 	# Les chemins sont calculés sans les ronces : une fois cassées, ils sont bons.
 	_navigation.bake_navigation_mesh(true)
 	_poser_les_ronces(etape)
+	_poser_les_maudits(etape)
 
 
 ## On rentre sans avoir fini : la ville où aller (voir `EcranDefaite`).
@@ -118,6 +136,26 @@ static func _sens(angle: float) -> Vector3:
 
 static func _tourne_vers(place: Vector3, sens: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-sens.x, -sens.z)), place)
+
+
+# --- Les Souches et les Semeurs -------------------------------------------------------
+
+func _poser_les_maudits(etape: int) -> void:
+	for fiche: Array in MAUDITS:
+		if etape < int(fiche[4]):
+			_poser_un_maudit(fiche[0], _point(fiche[1], fiche[2], fiche[3]), -_sens(fiche[1]))
+	for fiche: Array in MAUDITS_DE_LA_FOURCHE:
+		if etape < int(fiche[2]):
+			_poser_un_maudit(fiche[0], FOURCHE + fiche[1], AXE - FOURCHE)
+
+
+func _poser_un_maudit(scene: PackedScene, place: Vector3, regard: Vector3) -> void:
+	var maudit: Creature = scene.instantiate() as Creature
+	if maudit is Souche:
+		(maudit as Souche).plantee = true
+	add_child(maudit)
+	maudit.global_transform = _tourne_vers(place + Vector3.UP * 0.3, regard * Vector3(1, 0, 1))
+	maudits.append(maudit)
 
 
 # --- Les ronces et les Colosses -----------------------------------------------------

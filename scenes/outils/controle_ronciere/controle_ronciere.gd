@@ -3,6 +3,9 @@ extends "res://scenes/outils/controle_brumefer/controle_brumefer.gd"
 ##
 ## Il pilote le VRAI héros avec les vraies commandes, comme `controle_brumefer`,
 ## dont il reprend la marche :
+##   0. les maudits : la Souche attend, sort de terre et frappe ; frappée la
+##      première, elle est sonnée ; les ronces du Semeur piquent, et sèchent avec lui
+##      (`-- --maudits` s'arrête là) ;
 ##   1. les ronces : le héros force, saute, frappe, et reste arrêté. Il attire
 ##      ensuite un Colosse, qui les arrache en frappant ;
 ##   2. tout le chemin, de la bouche au jardin, puis le retour au portail ;
@@ -35,6 +38,8 @@ const IMAGES: Array[Array] = [
 	["07_retour_vers_l_arbre", Vector3(62, 21, -46), Vector3(5, 24, -58)],
 	["08_le_coeur", Vector3(12, 26.5, -59), Vector3(-8, 23.5, -36)],
 	["09_le_jardin", Vector3(13, 37, -61), Vector3(-5, 32, -38)],
+	["11_les_souches", Vector3(-3.5, 1.9, -29.5), Vector3(-6.2, 0.4, -35.0)],
+	["12_le_semeur", Vector3(-6.0, 2.0, -53.5), Vector3(-1.7, 1.2, -57.0)],
 	["10_vue_de_dehors", Vector3(88, 46, 18), Vector3(14, 16, -48)],
 ]
 
@@ -49,6 +54,11 @@ func _controler() -> void:
 	_heros.points_de_vie_max = 100000
 	_heros.points_de_vie = 100000
 	_verifier("le héros part de la bouche", _heros.global_position.distance_to(Vector3.ZERO) < 1.0)
+
+	await _controler_les_maudits(zone)
+	if "--maudits" in OS.get_cmdline_user_args():
+		print("[controle] fini : ", "TOUT EST BON" if _echecs == 0 else "%d ÉCHEC(S)" % _echecs)
+		return
 
 	# 1. Les ronces.
 	for i: int in 2:
@@ -94,6 +104,60 @@ func _controler() -> void:
 	await _attendre_la_zone(&"Ronciere")
 	_verifier("le portail de Vertombre mène à la Roncière", _zone() == &"Ronciere")
 	print("[controle] fini : ", "TOUT EST BON" if _echecs == 0 else "%d ÉCHEC(S)" % _echecs)
+
+
+func _controler_les_maudits(zone: Ronciere) -> void:
+	for colosse: Variant in zone.get("_colosses"):
+		if is_instance_valid(colosse):
+			(colosse as Creature).process_mode = Node.PROCESS_MODE_DISABLED
+	var souches: Array = zone.maudits.filter(func(m: Creature) -> bool: return m is Souche)
+	var semeurs: Array = zone.maudits.filter(func(m: Creature) -> bool: return m is Semeur)
+	await _patienter(60)
+	_verifier("%d Souches attendent, cachées et invisibles au ciblage" % souches.size(),
+			souches.all(func(s: Souche) -> bool: return s.est_cachee() and s.is_on_floor() and not s.is_in_group(&"ennemis")))
+	var premiere: Souche = souches[0]
+	_heros.teleporter(premiere.global_position + Vector3(5.5, 0.2, 0), Vector3.LEFT)
+	await _attendre_d_etre_au_sol()
+	await _patienter(60)
+	_verifier("à 5,5 m, la Souche ne bouge pas", premiere.est_cachee())
+	_heros.teleporter(premiere.global_position + Vector3(3.0, 0.2, 0), Vector3.LEFT)
+	var vie: int = _heros.points_de_vie
+	await _patienter(5)
+	_verifier("à 3 m, elle sort de terre", not premiere.est_cachee() and premiere.is_in_group(&"ennemis"))
+	var images: int = 0
+	while _heros.points_de_vie == vie and images < 60 * 10:
+		await get_tree().physics_frame
+		images += 1
+	_verifier("elle frappe le héros (%d PV en %.1f s)" % [vie - _heros.points_de_vie, images / PAR_SECONDE], _heros.points_de_vie < vie)
+	premiere.recevoir_coup(_coup_mortel())
+	var deuxieme: Souche = souches[1]
+	var coup := Coup.new()
+	coup.degats = 1
+	coup.direction = Vector3.LEFT
+	deuxieme.recevoir_coup(coup)
+	_verifier("frappée la première : coup double (%d PV perdus) et sonnée" % (deuxieme.points_de_vie_max - deuxieme.points_de_vie),
+			deuxieme.points_de_vie_max - deuxieme.points_de_vie == Souche.COUP_SURPRISE and deuxieme.est_etourdi)
+	deuxieme.recevoir_coup(_coup_mortel())
+	var semeur: Semeur = semeurs[0]
+	_verifier("le Semeur guette sans bouger", not semeur.est_eveille)
+	_heros.teleporter(semeur.global_position + (Ronciere.AXE - semeur.global_position) * Vector3(1, 0, 1) * 0.75 + Vector3.UP * 0.2, semeur.global_position)
+	vie = _heros.points_de_vie
+	images = 0
+	while _heros.points_de_vie == vie and images < 60 * 14:
+		await get_tree().physics_frame
+		images += 1
+	var ronces_semees: Array[Node] = zone.find_children("*", "RonceSemee", true, false)
+	_verifier("ses ronces piquent le héros immobile (%d PV en %.1f s, %d buissons)" % [vie - _heros.points_de_vie, images / PAR_SECONDE, ronces_semees.size()],
+			_heros.points_de_vie < vie and not ronces_semees.is_empty())
+	semeur.recevoir_coup(_coup_mortel())
+	await _patienter(60)
+	_verifier("à sa mort, ses ronces sèchent", zone.find_children("*", "RonceSemee", true, false).is_empty())
+	for maudit: Variant in zone.maudits:
+		if is_instance_valid(maudit):
+			(maudit as Creature).queue_free()
+	for colosse: Variant in zone.get("_colosses"):
+		if is_instance_valid(colosse):
+			(colosse as Creature).process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _coup_mortel() -> Coup:

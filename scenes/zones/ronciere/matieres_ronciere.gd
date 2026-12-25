@@ -73,3 +73,71 @@ static func _champignon_qui_luit() -> StandardMaterial3D:
 		_champignon.rim_enabled = true
 		_champignon.rim = 0.4
 	return _champignon
+
+
+# --- Les maudits de l'arbre (`forestiers.py`) -----------------------------------------
+
+const ECORCES_DES_BETES: Dictionary = {
+	# nom : [photo, mètres par image, teinte, relief]
+	"BoisMort": ["ecorce_morte", 0.95, Color(0.72, 0.6, 0.5), 2.0],
+	"Ronce": ["ronce", 0.4, Color(1.7, 0.95, 0.9), 1.6],
+	"BoisClair": ["ecorce_morte", 0.5, Color(1.15, 0.86, 0.55), 0.8],
+	"Capsule": ["ecorce_morte", 0.6, Color(0.8, 0.55, 0.32), 1.0],
+	"Osier": ["ecorce_morte", 0.4, Color(0.75, 0.52, 0.3), 1.0],
+}
+const COULEURS_DES_BETES: Dictionary = {
+	# nom : [couleur, rugosité, métal]
+	"Champignon": [Color(0.42, 0.3, 0.17), 0.8, 0.0],
+	"Fer": [Color(0.2, 0.17, 0.15), 0.42, 0.85],
+	"Noir": [Color(0.02, 0.015, 0.012), 1.0, 0.0],
+}
+## Pour les éclaircir ou les assombrir toutes ensemble.
+const CLARTE_DES_BETES: float = 1.0
+
+static var _des_betes: Dictionary = {}
+
+
+## Habille une bête. Rend sa sève à elle : on peut l'éteindre (`vie`) sans
+## toucher aux autres.
+static func habiller_une_bete(modele: Node) -> ShaderMaterial:
+	var sa_seve: ShaderMaterial = seve().duplicate()
+	for piece: MeshInstance3D in modele.find_children("*", "MeshInstance3D", true, false):
+		for i: int in piece.mesh.get_surface_count():
+			var ancienne: Material = piece.mesh.surface_get_material(i)
+			if ancienne != null:
+				piece.set_surface_override_material(i, sa_seve if ancienne.resource_name == "Seve" else _matiere_de_bete(ancienne.resource_name))
+	return sa_seve
+
+
+static func _matiere_de_bete(nom: String) -> Material:
+	if _des_betes.has(nom):
+		return _des_betes[nom]
+	var m := StandardMaterial3D.new()
+	m.resource_name = nom
+	m.vertex_color_use_as_albedo = true
+	if ECORCES_DES_BETES.has(nom):
+		var fiche: Array = ECORCES_DES_BETES[nom]
+		var photo: String = MatieresVertombre.DOSSIER + fiche[0]
+		m.albedo_texture = load(photo + "_albedo.jpg")
+		m.normal_enabled = true
+		m.normal_texture = load(photo + "_normal.jpg")
+		m.normal_scale = fiche[3]
+		m.roughness_texture = load(photo + "_rugosite.jpg")
+		m.albedo_color = fiche[2] * CLARTE_DES_BETES
+		m.uv1_scale = Vector3.ONE / float(fiche[1])
+	elif nom == "Feuilles":
+		m.albedo_texture = load(MatieresVertombre.DOSSIER + "rameaux.png")
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.45
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(0.72, 0.5, 0.3)
+		m.roughness = 0.85
+		m.backlight_enabled = true
+		m.backlight = Color(0.25, 0.1, 0.03)
+	else:
+		var fiche: Array = COULEURS_DES_BETES.get(nom, [Color.MAGENTA, 1.0, 0.0])
+		m.albedo_color = fiche[0]
+		m.roughness = fiche[1]
+		m.metallic = fiche[2]
+	_des_betes[nom] = m
+	return m

@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ennemis/souche/souche.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/modeles/monstres/souche.glb" id="2_modele"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_corps"]
+radius = 0.55
+height = 2.0
+
+[node name="Souche" type="CharacterBody3D" groups=["ennemis"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+points_de_vie_max = 6
+facteur_recul = 0.6
+equilibre = 11.0
+degats = 16
+vitesse = 2.4
+portee_attaque = 2.5
+duree_avertissement = 0.75
+experience = 2
+or_lache = 5
+recul_du_coup = 8.0
+duree_attaque = 1.0
+moment_de_la_touche = 0.12
+coups_pour_l_interrompre = 2
+debut_de_l_armure = 0.5
+rayon = 0.7
+vitesse_de_l_animation = 1.4
+bras_armes = Array[String]([])
+gestes_propres = Dictionary[String, float]({
+"marche": 1.3
+})
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+shape = SubResource("Capsule_corps")
+
+[node name="Modele" type="Node3D" parent="."]
+
+[node name="Glb" parent="Modele" instance=ExtResource("2_modele")]
+transform = Transform3D(-1.15, 0, 0, 0, 1.15, 0, 0, 0, -1.15, 0, 0, 0)
+
+[node name="Navigation" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.0
+
+[node name="Alerte" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+visible = false
+pixel_size = 0.01
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.19, 0.13, 1)
+text = "!"
+font_size = 96
+outline_size = 24
