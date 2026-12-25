@@ -2,7 +2,8 @@ extends CanvasLayer
 class_name EcranDefaite
 ## EcranDefaite : ce qui se passe quand le héros tombe.
 ##
-## Il s'écroule, la musique se tait, puis la scène se fige et s'assombrit :
+## Il s'écroule au ralenti, filmé avec celui qui l'a frappé (`ChuteAuRalenti`), la
+## musique se tait, puis la scène se fige et s'assombrit :
 ##   - « VOUS ÊTES TOMBÉ », le nom du coup qui l'a eu (`NomsDesCoups`) ;
 ##   - si c'est contre un boss, la vie qu'il lui restait ;
 ##   - un conseil, un seul, pour éviter ce coup ;
@@ -23,8 +24,6 @@ enum Moment { FERME, CHUTE, OUVERT, DEPART }
 ## Au-dessus de l'interface et de la boutique (40), sous les voyages (100).
 const CALQUE: int = 50
 const SHADER_SCENE: Shader = preload("res://ui/ecran_defaite/scene_assombrie.gdshader")
-## Le temps de voir le héros tomber, en vraies secondes (il tombe au ralenti).
-const DELAI_AVANT_L_ECRAN: float = 1.6
 const DUREE_DE_L_APPARITION: float = 0.7
 const DELAI_AVANT_DE_CHOISIR: float = 0.5
 ## Le noir entre deux essais.
@@ -48,6 +47,7 @@ const MARGE: float = 44.0
 var _moment: Moment = Moment.FERME
 var _dernier_coup: Coup = null
 var _boss_est_vaincu: bool = false
+var _chute: ChuteAuRalenti = null
 var _souris_avant: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
 var _tout: Control = null
@@ -110,12 +110,19 @@ func _on_heros_mort() -> void:
 	if not _boss_est_vaincu:
 		Sons.jouer_musique("")
 	Sons.jouer("defaite")
-	await get_tree().create_timer(DELAI_AVANT_L_ECRAN, true, false, true).timeout
+	_souris_avant = Input.mouse_mode
+	_montrer_l_interface(false)
+	# Pas tout de suite : on est au milieu d'un coup, la physique n'a pas fini.
+	await get_tree().process_frame
+	_chute = ChuteAuRalenti.lancer(self, _heros(), _dernier_coup)
+	await _chute.finie
 	if _moment != Moment.CHUTE:
 		return   # Il a changé de zone en tombant.
 	if _boss_est_vaincu:
 		await get_tree().create_timer(DELAI_DU_RELEVE, true, false, true).timeout
 		_moment = Moment.FERME
+		_rendre_la_camera()
+		_montrer_l_interface(true)
 		_heros().renaitre()
 		return
 	_ouvrir()
@@ -124,9 +131,7 @@ func _on_heros_mort() -> void:
 func _ouvrir() -> void:
 	_moment = Moment.OUVERT
 	get_tree().paused = true
-	_souris_avant = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_montrer_l_interface(false)
 	_coup.text = NomsDesCoups.nom(_dernier_coup)
 	_conseil.text = NomsDesCoups.conseil(_dernier_coup)
 	_reste.text = _vie_du_boss()
@@ -159,12 +164,13 @@ func _on_zone_changee(_zone: Node3D) -> void:
 		return
 	var etait_ouvert: bool = _moment != Moment.CHUTE
 	_moment = Moment.FERME
+	_rendre_la_camera()
+	_montrer_l_interface(true)
 	_heros().renaitre(true)
 	if not etait_ouvert:
 		return
 	get_tree().paused = false
 	Input.mouse_mode = _souris_avant
-	_montrer_l_interface(true)
 	_textes.modulate.a = 0.0
 	_scene.set_shader_parameter(&"part", 0.0)
 	for i: int in IMAGES_AVANT_DE_MONTRER:
@@ -211,6 +217,12 @@ func _heros() -> Heros:
 # Un fondu en vraies secondes, même si la chute est encore au ralenti.
 func _nouveau_fondu() -> Tween:
 	return create_tween().set_ignore_time_scale(true)
+
+
+func _rendre_la_camera() -> void:
+	if _chute != null:
+		_chute.arreter()
+		_chute = null
 
 
 func _montrer_l_interface(est_visible: bool) -> void:

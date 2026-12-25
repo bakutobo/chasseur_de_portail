@@ -3,5 +3,6 @@
 [ext_resource type="Script" path="res://scenes/effets/trace_coup/trace_coup.gd" id="1_script"]
 
 [node name="TraceCoup" type="MeshInstance3D"]
+layers = 4
 top_level = true
 script = ExtResource("1_script")

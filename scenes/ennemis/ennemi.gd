@@ -26,6 +26,8 @@ signal blesse(coup: Coup)
 signal mort
 
 const GRAVITE: float = 28.0
+## La taille d'une créature dont on ne trouve pas la forme de collision.
+const TAILLE_SANS_COLLISION: float = 1.8
 ## Plus ce chiffre est grand, plus le recul s'arrête vite.
 const FREINAGE_RECUL: float = 8.0
 ## Une créature projetée en l'air reste sonnée un peu après être retombée.
@@ -128,6 +130,22 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= _gravite_actuelle * delta
 	move_and_slide()
+
+
+## Sa hauteur, lue sur sa forme de collision.
+func taille_du_corps() -> float:
+	for enfant: Node in get_children():
+		var collision: CollisionShape3D = enfant as CollisionShape3D
+		if collision == null:
+			continue
+		var forme: Shape3D = collision.shape
+		if forme is CapsuleShape3D:
+			return collision.position.y + (forme as CapsuleShape3D).height * 0.5
+		if forme is CylinderShape3D:
+			return collision.position.y + (forme as CylinderShape3D).height * 0.5
+		if forme is BoxShape3D:
+			return collision.position.y + (forme as BoxShape3D).size.y * 0.5
+	return TAILLE_SANS_COLLISION
 
 
 ## Encaisse un coup. Répond vrai si ce coup a achevé la créature.

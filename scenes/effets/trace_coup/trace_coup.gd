@@ -8,7 +8,8 @@ class_name TraceCoup
 ##
 ## Celui qui la crée la pose au bon endroit, tournée dans le sens du coup
 ## (l'avant est -Z), puis appelle `montrer_cone` ou `montrer_ligne`.
-## Elle se supprime toute seule.
+## Elle se supprime toute seule. Comme les zones rouges au sol, elle est sur le
+## calque des signes, absent du ralenti de la chute (voir `ChuteAuRalenti`).
 
 ## Durée de vie, en secondes.
 const DUREE: float = 0.2

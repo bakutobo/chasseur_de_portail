@@ -29,14 +29,12 @@ const DISTANCE_DE_RELAIS: float = 12.0
 const TAILLE_DE_LA_MARQUE: float = 0.11
 const HAUTEUR_DE_LA_MARQUE: float = 0.4
 const TOURS_PAR_SECONDE: float = 0.5
-## La taille d'un ennemi quand on ne trouve pas sa forme de collision.
-const TAILLE_PAR_DEFAUT: float = 1.8
 
 ## L'ennemi ciblé, ou `null`.
 var cible: Ennemi = null
 
 var _marque: MeshInstance3D = null
-var _hauteur_de_la_cible: float = TAILLE_PAR_DEFAUT
+var _hauteur_de_la_cible: float = 1.8
 
 @onready var _heros: Node3D = get_parent() as Node3D
 
@@ -135,24 +133,8 @@ func _changer_de_cible(nouvelle: Ennemi) -> void:
 	cible = nouvelle
 	_marque.visible = cible != null
 	if cible != null:
-		_hauteur_de_la_cible = _mesurer(cible)
+		_hauteur_de_la_cible = cible.taille_du_corps()
 	cible_changee.emit(cible)
-
-
-# La hauteur d'un ennemi, lue sur sa forme de collision.
-func _mesurer(ennemi: Ennemi) -> float:
-	for enfant: Node in ennemi.get_children():
-		var collision: CollisionShape3D = enfant as CollisionShape3D
-		if collision == null:
-			continue
-		var forme: Shape3D = collision.shape
-		if forme is CapsuleShape3D:
-			return collision.position.y + (forme as CapsuleShape3D).height * 0.5
-		if forme is CylinderShape3D:
-			return collision.position.y + (forme as CylinderShape3D).height * 0.5
-		if forme is BoxShape3D:
-			return collision.position.y + (forme as BoxShape3D).size.y * 0.5
-	return TAILLE_PAR_DEFAUT
 
 
 # --- La marque -------------------------------------------------------------

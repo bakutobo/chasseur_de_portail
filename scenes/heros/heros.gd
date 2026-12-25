@@ -123,7 +123,7 @@ const RECUL_SUR_LE_BOUCLIER: float = 0.5
 
 ## Vie (cahier des charges : « PV max 100 »).
 const POINTS_DE_VIE_DEPART: int = 100
-## Quand il tombe à 0 PV : un ralenti, puis il se relève.
+## Pour les outils d'essai (`renait_tout_seul`) : il se relève après ce temps.
 const DELAI_RENAISSANCE: float = 2.5
 const RALENTI_MORT: float = 0.8
 const INTOUCHABLE_APRES_RENAISSANCE: float = 1.5
@@ -136,6 +136,8 @@ const INTOUCHABLE_APRES_TELEPORTATION: float = 0.35
 const DISTANCE_SANS_AVANCER: float = 0.9
 ## Le recul d'un coup reçu s'éteint à cette vitesse.
 const FREINAGE_RECUL: float = 30.0
+## Il ne prend pas cette vitesse d'un coup : il parcourt une part du recul (mesurée).
+const PART_DU_RECUL_PARCOURUE: float = 0.6
 const VITESSE_CLIGNOTEMENT: float = 12.0
 ## Le bruit des pas : un pas tous les tant de mètres (en marche, en sprint).
 const LONGUEUR_D_UN_PAS: float = 1.3
@@ -396,6 +398,11 @@ func camera() -> Camera3D:
 	return _camera
 
 
+## Là où il va s'arrêter s'il est en train de reculer sous un coup (sans compter les murs).
+func arret_prevu() -> Vector3:
+	return global_position + _recul * _recul.length() / (2.0 * FREINAGE_RECUL) * PART_DU_RECUL_PARCOURUE
+
+
 ## L'ennemi que le héros cible, ou `null`.
 func cible_verrouillee() -> Ennemi:
 	return _ciblage.cible
@@ -611,6 +618,7 @@ func _tomber() -> void:
 	est_mort = true
 	est_intouchable = true
 	_combat.annuler_attaque()
+	_temps_blesse = 0.0  # Il ne clignote plus : on doit le voir tomber.
 	Rythme.ralentir(RALENTI_MORT)
 	_animation.jouer_ko()
 	Evenements.heros_mort.emit()

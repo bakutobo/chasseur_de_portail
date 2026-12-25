@@ -1,16 +1,22 @@
 extends Node
-## FilmDefaite : filme une chute dans la mine, l'écran de défaite et le retour à
+## FilmDefaite : filme une chute, son ralenti, l'écran de défaite et le retour à
 ## la porte. Le héros est piloté avec les vraies commandes.
 ##
 ##     godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 --write-movie chute.avi --path . res://scenes/outils/film_defaite/film_defaite.tscn -- --etape=4
 ##
-## `--etape=` : la salle (1 à 4) ou le boss (5). Tant que la mine n'est pas prête,
-## l'image est noire ; le film utile commence à l'image annoncée par « début ».
+## `--donjon=` : Mine ou Chateau. `--etape=` : la salle (1 à 4) ou le boss (5). Tant
+## que le combat n'a pas commencé, l'image est noire ; le film utile commence à
+## l'image annoncée par « début ».
 
 const PRINCIPAL: PackedScene = preload("res://scenes/principal/principal.tscn")
-const MINE: String = "res://scenes/zones/mine/mine.tscn"
+const DONJONS: Dictionary = {
+	"Mine": "res://scenes/zones/mine/mine.tscn",
+	"Chateau": "res://scenes/zones/chateau/chateau.tscn",
+}
 const IMAGE: float = 1.0 / 30.0
 const VIE_AVANT_LA_CHUTE: int = 9
+## Il se bat ce temps-là avant que l'on commence à filmer.
+const TEMPS_AVANT_LE_FILM: float = 3.5
 ## La part de vie du boss quand le héros tombe.
 const VIE_DU_BOSS: float = 0.62
 
@@ -21,9 +27,12 @@ var _ralenti: float = 0.0
 
 func _ready() -> void:
 	var etape: int = 4
+	var donjon: String = "Mine"
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--etape="):
 			etape = int(argument.get_slice("=", 1))
+		elif argument.begins_with("--donjon="):
+			donjon = argument.get_slice("=", 1)
 	seed(11)
 	get_viewport().disable_3d = true
 	add_child(PRINCIPAL.instantiate())
@@ -33,13 +42,12 @@ func _ready() -> void:
 	Partie.possede_l_arc = true
 	Partie.potions = 2
 	Partie.fleches = 12
-	Partie.etapes_des_donjons["Mine"] = etape
-	Partie.changer_zone(MINE)
-	while not Partie.zone_actuelle is Mine:
+	Partie.etapes_des_donjons[donjon] = etape
+	Partie.cinematique_du_boss_vue = true
+	Partie.changer_zone(DONJONS[donjon])
+	while Partie.zone_actuelle == null or Partie.zone_actuelle.name != donjon:
 		await get_tree().process_frame
 	await _attendre(3.0)
-	get_viewport().disable_3d = false
-	print("[film] début : image ", Engine.get_process_frames())
 	await _attendre(0.7)
 	await _se_battre(etape)
 	print("[film] il tombe : image ", Engine.get_process_frames())
@@ -69,6 +77,9 @@ func _se_battre(etape: int) -> void:
 	while not _heros.est_mort and temps < 40.0:
 		await get_tree().process_frame
 		temps += IMAGE
+		if get_viewport().disable_3d and temps > TEMPS_AVANT_LE_FILM:
+			get_viewport().disable_3d = false
+			print("[film] début : image ", Engine.get_process_frames())
 		var ennemi: Ennemi = _le_plus_proche()
 		if ennemi == null:
 			continue

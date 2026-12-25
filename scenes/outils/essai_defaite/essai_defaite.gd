@@ -11,6 +11,14 @@ extends Node
 ## salles d'avant, celles-ci ouvertes, le boss reposé, la bonne musique, et des
 ## objets qui ne s'accumulent pas.
 ##
+## Il vérifie aussi le ralenti de la chute (`ChuteAuRalenti`) : le héros et celui
+## qui l'a frappé sont à l'image, la caméra n'est pas dans un mur, et le joueur
+## retrouve sa caméra, son interface et la vitesse normale. `--photos=/dossier`
+## (sans `--headless`) en garde des images, pour les regarder : le coup, la chute, la fin.
+##
+## `--partout` : il tombe n'importe où dans la salle, pas seulement près de la porte
+## (dans un coin, contre un mur, derrière un pilier).
+##
 ## `--essai=parcours` : tout le reste, dans un seul donjon : la porte notée quand
 ## une salle est nettoyée, la rentrée en ville et le retour à la même porte, la
 ## partie sauvegardée et relue, le coffre qui attend si l'on quitte avant de
@@ -25,9 +33,19 @@ const DONJONS: Dictionary = {
 	"Mine": "res://scenes/zones/mine/mine.tscn",
 }
 const DUREE_MAX_D_UNE_CHUTE: float = 60.0
+## Avec `--partout`.
+const ENDROITS_ESSAYES: int = 5
+const DUREE_MAX_A_UN_ENDROIT: float = 15.0
 const POTIONS: int = 4
 const FLECHES: int = 13
 const OR_MIS_DE_COTE: int = 57
+const IMAGE: float = 1.0 / 60.0
+## Cette fois-là, on passe le ralenti.
+const CHUTE_PASSEE: String = "chute 3"
+## Les moments photographiés, en images depuis le coup mortel.
+const PHOTOS: Dictionary = { "1_coup": 20, "2_chute": 145, "3_fin": 215 }
+## Il faut quelques images pour que le brouillard et les ombres se posent.
+const IMAGES_AVANT_LA_PHOTO: int = 4
 
 var _heros: Heros
 var _ecran: EcranDefaite
@@ -37,6 +55,11 @@ var _fichier: String = ""
 var _echecs: int = 0
 var _coups: Dictionary = {}
 var _coup_mortel: Coup = null
+var _ralenti: float = 0.0
+var _dossier_des_photos: String = ""
+var _partout: bool = false
+# Ce que la caméra du ralenti a montré, et combien de fois.
+var _vues: Dictionary = {}
 
 
 func _ready() -> void:
@@ -46,6 +69,9 @@ func _ready() -> void:
 		options[morceaux[0]] = morceaux[1] if morceaux.size() > 1 else ""
 	seed(int(options.get("graine", "7")))
 	_donjon = options.get("donjon", "Chateau")
+	_dossier_des_photos = options.get("photos", "")
+	get_viewport().disable_3d = _dossier_des_photos != ""
+	_partout = options.has("partout")
 	_fichier = "user://essai_defaite_%s.json" % _donjon
 	add_child(PRINCIPAL.instantiate())
 	_heros = get_tree().get_first_node_in_group(&"heros") as Heros
@@ -62,9 +88,10 @@ func _ready() -> void:
 
 
 # Les ralentis durent de vraies secondes : ici le jeu va bien plus vite que
-# l'horloge, ils ne finiraient jamais.
+# l'horloge, ils ne finiraient jamais. On compte le temps en images.
 func _process(_delta: float) -> void:
-	Rythme.set("_temps_ralenti", 0.0)
+	_ralenti = maxf(0.0, maxf(_ralenti, Rythme.get("_temps_ralenti")) - IMAGE)
+	Rythme.set("_temps_ralenti", _ralenti)
 
 
 # --- Les chutes à répétition ---------------------------------------------------
@@ -94,6 +121,7 @@ func _chutes(etape: int, nombre: int) -> void:
 		_verifier(Partie.or_du_donjon == OR_MIS_DE_COTE and Partie.or_ == or_avant, essai + " : l'or n'est ni payé ni perdu", true)
 		objets.append(get_tree().get_node_count())
 	print("[défaite]        coups : ", _coups)
+	print("[défaite]        ralenti : ", _vues)
 	if objets.size() > 2:
 		_verifier(objets[-1] <= objets[1] * 1.05 + 20, "les objets ne s'accumulent pas (%d puis %d)" % [objets[1], objets[-1]])
 	_verifier(_echecs == echecs_avant and objets.size() == nombre,
@@ -110,21 +138,100 @@ func _tomber(etape: int, essai: String) -> bool:
 			return false
 		# Le boss a déjà perdu de la vie : on doit le retrouver entier.
 		_boss().points_de_vie = roundi(_boss().points_de_vie_max * randf_range(0.2, 1.0))
-	await _images(randi_range(1, 200))
+	for i: int in ENDROITS_ESSAYES if _partout else 0:
+		await _images(5)
+		if _heros.est_mort:
+			break
+		_heros.teleporter(_quelque_part_dans_la_salle(etape), Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))
+		_heros.points_de_vie = 1
+		# Trop loin d'eux, personne ne vient : on essaie ailleurs.
+		if await _attendre_que(func() -> bool: return _heros.est_mort, DUREE_MAX_A_UN_ENDROIT):
+			break
+	await _images(0 if _partout else randi_range(1, 200))
 	Partie.potions = 1
 	Partie.fleches = 2
-	_heros.points_de_vie = 1
+	_heros.points_de_vie = 0 if _heros.est_mort else 1
 	if not await _attendre_que(func() -> bool: return _heros.est_mort, DUREE_MAX_D_UNE_CHUTE):
-		_verifier(false, essai + " : personne ne l'a frappé en %d s" % DUREE_MAX_D_UNE_CHUTE)
+		_verifier(false, essai + " : personne ne l'a frappé en %d s, en %s" % [DUREE_MAX_D_UNE_CHUTE, _heros.global_position.snappedf(0.1)])
 		return false
 	var nom: StringName = _coup_mortel.nom
 	_coups[nom] = _coups.get(nom, 0) + 1
 	_verifier(NomsDesCoups.COUPS.has(nom), "%s : le coup « %s » a un nom et un conseil" % [essai, nom], true)
+	await _verifier_le_ralenti(etape, essai)
 	if not await _attendre_que(_ecran.attend_un_choix, 10.0):
 		_verifier(false, essai + " : l'écran de défaite ne s'ouvre pas")
 		return false
 	_verifier(get_tree().paused, essai + " : le jeu est figé", true)
 	return true
+
+
+# Pendant le ralenti : qui est à l'image, et la caméra est-elle à l'air libre ?
+func _verifier_le_ralenti(etape: int, essai: String) -> void:
+	await _images(3)
+	var chutes: Array[Node] = _ecran.find_children("*", "ChuteAuRalenti", false, false)
+	if chutes.is_empty():
+		_verifier(false, essai + " : pas de ralenti")
+		return
+	var chute := chutes[0] as ChuteAuRalenti
+	var vue: String = "caméra du joueur"
+	if chute.est_filmee():
+		vue = "héros et adversaire" if chute.adversaire() != null else "héros seul"
+	_vues[vue] = _vues.get(vue, 0) + 1
+	_verifier(Engine.time_scale < 1.0, essai + " : le temps est ralenti", true)
+	if essai == CHUTE_PASSEE and _dossier_des_photos == "":
+		await _images(40)
+		_appuyer(&"sauter")
+		_verifier(await _attendre_que(_ecran.attend_un_choix, 1.0) and _ecran.attend_un_choix(), essai + " : Espace passe le ralenti", true)
+		return
+	var image: int = 3
+	for moment: String in PHOTOS:
+		while image < PHOTOS[moment]:
+			get_viewport().disable_3d = _dossier_des_photos != "" and image < PHOTOS[moment] - IMAGES_AVANT_LA_PHOTO
+			await get_tree().process_frame
+			image += 1
+		var camera: Camera3D = get_viewport().get_camera_3d()
+		_verifier(not chute.est_filmee() or camera.is_position_in_frustum(_heros.global_position + Vector3.UP * 0.4),
+				"%s : on voit le héros (%s, %s, %s vu de %s)" % [essai, moment, vue, _heros.global_position.snappedf(0.1), camera.global_position.snappedf(0.1)], true)
+		if chute.est_filmee():
+			_verifier(not _touche_un_mur(camera.global_position), "%s : la caméra n'est pas dans un mur (%s)" % [essai, moment], true)
+			_verifier(not _est_cache(camera.global_position, _heros.global_position + Vector3.UP * 0.4),
+					"%s : rien ne cache le héros (%s, %s vu de %s)" % [essai, moment, _heros.global_position.snappedf(0.1), camera.global_position.snappedf(0.1)], true)
+		if _dossier_des_photos != "":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/%s_%d_%s_%s_%s.jpg" % [_dossier_des_photos,
+					_donjon, etape, essai.replace(" ", ""), moment, String(_coup_mortel.nom).replace("/", "-")], 0.85)
+	get_viewport().disable_3d = _dossier_des_photos != ""
+
+
+# Un endroit au hasard où l'on peut marcher, entre la porte de la salle et la suivante.
+func _quelque_part_dans_la_salle(etape: int) -> Vector3:
+	var seuil: Vector3 = _au_dela_du_seuil(etape)
+	var portes: Array = Partie.zone_actuelle.get_script().get_script_constant_map()["PORTES"]
+	var fond: float = portes[etape][0].z + 5.0 if etape < 5 else seuil.z - 24.0
+	var carte: RID = _heros.get_world_3d().navigation_map
+	for i: int in 300:
+		var point: Vector3 = NavigationServer3D.map_get_random_point(carte, 1, true)
+		if point.z > seuil.z or point.z < fond:
+			continue
+		var chemin: PackedVector3Array = NavigationServer3D.map_get_path(carte, seuil, point, true)
+		if not chemin.is_empty() and chemin[-1].distance_to(point) < 0.5:
+			return point + Vector3.UP * 0.1
+	return seuil
+
+
+func _touche_un_mur(point: Vector3) -> bool:
+	var boule := SphereShape3D.new()
+	boule.radius = 0.15
+	var question := PhysicsShapeQueryParameters3D.new()
+	question.shape = boule
+	question.transform.origin = point
+	question.collision_mask = BlocsGris.COUCHE_MONDE | SolDesPieds.COUCHE_CAMERA
+	return not _heros.get_world_3d().direct_space_state.intersect_shape(question, 1).is_empty()
+
+
+func _est_cache(place: Vector3, point: Vector3) -> bool:
+	var rayon := PhysicsRayQueryParameters3D.create(place, point, BlocsGris.COUCHE_MONDE | SolDesPieds.COUCHE_CAMERA)
+	return not _heros.get_world_3d().direct_space_state.intersect_ray(rayon).is_empty()
 
 
 func _verifier_la_porte(etape: int, quand: String) -> void:
@@ -136,6 +243,8 @@ func _verifier_la_porte(etape: int, quand: String) -> void:
 	_verifier(_heros.direction_regard().dot(Vector3.FORWARD) > 0.95, quand + " : tourné vers la salle", true)
 	_verifier(not _heros.est_mort and _heros.points_de_vie == _heros.points_de_vie_max and _heros.peut_agir()
 			and not _heros.est_en_cinematique and not get_tree().paused, quand + " : toute sa vie, et la main", true)
+	_verifier(_heros.camera().is_current() and _ecran.get_parent().get_node(^"Interface").visible,
+			quand + " : sa caméra et son interface", true)
 	_verifier(Partie.potions == POTIONS and Partie.fleches == FLECHES, "%s : les potions et les flèches de la porte (%d, %d)"
 			% [quand, Partie.potions, Partie.fleches], true)
 	_verifier(_ecran.get_parent().get_node("Interface").visible, quand + " : l'interface est là", true)

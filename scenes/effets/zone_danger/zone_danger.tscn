@@ -7,7 +7,9 @@ top_level = true
 script = ExtResource("1_script")
 
 [node name="Fond" type="MeshInstance3D" parent="."]
+layers = 4
 cast_shadow = 0
 
 [node name="Remplissage" type="MeshInstance3D" parent="."]
+layers = 4
 cast_shadow = 0

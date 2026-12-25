@@ -129,6 +129,11 @@ func lancer(direction: Vector3, degats: int, recul: float, lanceur: Node3D, nom:
 	_nom = nom
 
 
+## La créature qui l'a lancée, ou `null` si elle n'est plus là.
+func lanceur() -> Node3D:
+	return _lanceur if is_instance_valid(_lanceur) else null
+
+
 func _on_body_entered(corps: Node3D) -> void:
 	if not corps.has_method("recevoir_coup"):
 		_eclater()  # Un mur, un pilier.

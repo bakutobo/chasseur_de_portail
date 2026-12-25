@@ -67,6 +67,11 @@ static func lancer(parent: Node, position_au_sol: Vector3, degats: int, lanceur:
 	return pilier
 
 
+## La créature qui l'a lancé, ou `null` si elle n'est plus là.
+func lanceur() -> Node3D:
+	return _lanceur if is_instance_valid(_lanceur) else null
+
+
 func _physics_process(delta: float) -> void:
 	if _a_jailli:
 		return

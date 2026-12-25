@@ -15,6 +15,9 @@ class_name ZoneDanger
 ## Celui qui la crée la pose au bon endroit, tournée dans le sens du coup
 ## (l'avant est -Z), puis appelle `montrer_cone`, `montrer_cercle` ou
 ## `montrer_ligne`. Elle ne suit pas le boss et se supprime toute seule.
+##
+## Ses dessins sont sur le calque des signes : on ne les voit pas dans le ralenti
+## de la chute (voir `ChuteAuRalenti.CALQUE_DES_SIGNES`).
 
 ## Un peu au-dessus du sol, pour ne pas se mélanger avec lui.
 const HAUTEUR: float = 0.07

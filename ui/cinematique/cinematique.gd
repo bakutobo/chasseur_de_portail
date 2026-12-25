@@ -15,6 +15,8 @@ class_name Cinematique
 ##     cine.sous_titre("Bienvenue chez moi.", 2.5)
 ##     cine.carton("Le Chevalier du Néant", "Seigneur du château", 2.0)
 ##     cine.cacher_les_bandes()     # puis elle se supprime toute seule
+##
+## Les bandes et l'éclair durent de vraies secondes, même quand le jeu est au ralenti.
 
 ## La hauteur des bandes, en part de l'écran.
 const PART_DES_BANDES: float = 0.12
@@ -70,7 +72,7 @@ func _ready() -> void:
 ## Les bandes noires entrent.
 func montrer_les_bandes(duree: float = DUREE_DES_BANDES) -> void:
 	var hauteur: float = get_viewport().get_visible_rect().size.y * PART_DES_BANDES
-	var anime: Tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var anime: Tween = create_tween().set_ignore_time_scale(true).set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	anime.tween_property(_haut, "offset_bottom", hauteur, duree)
 	anime.tween_property(_bas, "offset_top", -hauteur, duree)
 
@@ -78,7 +80,7 @@ func montrer_les_bandes(duree: float = DUREE_DES_BANDES) -> void:
 ## Les bandes noires sortent, puis la cinématique disparaît.
 func cacher_les_bandes(duree: float = DUREE_DES_BANDES) -> void:
 	_rappel.visible = false
-	var anime: Tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	var anime: Tween = create_tween().set_ignore_time_scale(true).set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	anime.tween_property(_haut, "offset_bottom", 0.0, duree)
 	anime.tween_property(_bas, "offset_top", 0.0, duree)
 	anime.tween_property(_sous_titre, "modulate:a", 0.0, duree * 0.5)
@@ -113,7 +115,7 @@ func carton(nom: String, titre: String, duree: float) -> void:
 ## Un éclair de couleur sur tout l'écran.
 func eclair(couleur: Color, duree: float = 0.35) -> void:
 	_voile.color = couleur
-	var anime: Tween = create_tween()
+	var anime: Tween = create_tween().set_ignore_time_scale(true)
 	anime.tween_property(_voile, "color:a", 0.0, duree).set_ease(Tween.EASE_OUT)
 
 

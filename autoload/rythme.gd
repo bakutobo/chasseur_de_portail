@@ -7,7 +7,7 @@ extends Node
 ## Il sait faire quatre choses, que tout le jeu peut demander :
 ##
 ##     Rythme.figer(0.05)     arrêt sur image : le jeu se fige un court instant
-##     Rythme.ralentir(0.4)   ralenti : le temps passe à 20 % de sa vitesse
+##     Rythme.ralentir(0.4)   ralenti : le temps passe à 20 % de sa vitesse (ou celle qu'on veut)
 ##     Rythme.secouer(0.25)   la caméra tremble
 ##     Rythme.zoomer(0.5)     la caméra « zoome » d'un coup, puis revient
 ##
@@ -44,6 +44,7 @@ var zoom: float = 0.0
 
 var _temps_fige: float = 0.0
 var _temps_ralenti: float = 0.0
+var _vitesse_du_ralenti: float = VITESSE_RALENTI
 var _tremblement: float = 0.0
 var _dernier_instant: int = 0
 
@@ -76,8 +77,10 @@ func figer(duree: float) -> void:
 	_regler_vitesse_du_temps()
 
 
-## Ralenti : pendant `duree` secondes (de vraie horloge), le temps passe à 20 %.
-func ralentir(duree: float) -> void:
+## Ralenti : pendant `duree` secondes (de vraie horloge), le temps passe à
+## `vitesse` (20 % si on ne dit rien). Le dernier ralenti demandé décide.
+func ralentir(duree: float, vitesse: float = VITESSE_RALENTI) -> void:
+	_vitesse_du_ralenti = vitesse
 	_temps_ralenti = maxf(_temps_ralenti, duree)
 	_regler_vitesse_du_temps()
 
@@ -101,6 +104,6 @@ func _regler_vitesse_du_temps() -> void:
 	if _temps_fige > 0.0:
 		Engine.time_scale = 0.0
 	elif _temps_ralenti > 0.0:
-		Engine.time_scale = VITESSE_RALENTI
+		Engine.time_scale = _vitesse_du_ralenti
 	else:
 		Engine.time_scale = 1.0

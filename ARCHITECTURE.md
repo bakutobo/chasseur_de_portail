@@ -251,14 +251,15 @@ Le mannequin affiche sous ses PV le dernier coup, le total de la série et les d
 
 | Morceau | Rôle |
 | --- | --- |
-| `ui/ecran_defaite/` (nœud `EcranDefaite` de la scène principale) | 1,6 s après la chute, il met le jeu en pause et montre le coup mortel, la vie qui restait au boss, un conseil, et deux choix : « Recommencer » ou « Rentrer en ville ». Si le boss tombe en même temps que le héros, le héros se relève sans cet écran. |
+| `ui/ecran_defaite/` (nœud `EcranDefaite` de la scène principale) | Il lance le ralenti de la chute (`ChuteAuRalenti`), puis met le jeu en pause et montre le coup mortel, la vie qui restait au boss, un conseil, et deux choix : « Recommencer » ou « Rentrer en ville ». Si le boss tombe en même temps que le héros, le héros se relève sans cet écran. |
+| `ui/ecran_defaite/chute_au_ralenti.gd` (`ChuteAuRalenti`) | 3,7 s de ralenti sur le coup mortel et la chute, vus par une caméra de cinéma. Elle essaie des dizaines de places et garde celle d'où l'on voit le mieux le héros et celui qui l'a frappé, sans mur entre eux ; dans un recoin, elle ne filme que le héros, ou laisse la caméra du joueur. Espace ou Échap le passe. Les signes de jeu (zones rouges, arcs des coups, textes du décor) sont sur le calque d'affichage 3, qu'elle ne regarde pas. |
 | `scripts/combat/noms_des_coups.gd` (`NomsDesCoups`) | Le nom et le conseil de chaque coup. La clé est `Coup.nom`, remplie par celui qui frappe (`Creature.nom_du_coup`). **Nouvelle attaque = une ligne ici**, et une dans `essai_conseils`. |
 | `Partie.etapes_des_donjons` | Pour chaque donjon commencé, la porte d'où l'on repart. Le donjon l'écrit (`noter_l_etape`) à chaque salle nettoyée et devant le boss ; il l'oublie quand il est fini. Elle est sauvegardée. |
 | `Partie.recommencer()` | Refait le lieu à neuf. Le donjon rouvre les salles déjà nettoyées et pose le héros à la porte (`preparer_le_retour`, `lieu_de_reprise` dans `chateau.gd` et `mine.gd`, tableaux `PORTES`). L'or, l'expérience et les victoires des fruits sont gardés ; les potions et les flèches redeviennent celles de la porte. |
 
 En arrivant à la porte, le héros sort de sa couche de collision pendant 3 images (`_se_cacher_des_seuils`) : la physique le croyait encore à l'endroit de sa chute, et la salle se refermait toute seule.
 
-Deux outils vérifient tout cela, et `film_defaite` le filme : `scenes/outils/essai_defaite/` (des chutes à répétition, puis un donjon entier avec `--essai=parcours`) et `scenes/outils/essai_conseils/` (il suit chaque conseil à la lettre et vérifie que le héros n'est plus touché).
+Deux outils vérifient tout cela, et `film_defaite` le filme : `scenes/outils/essai_defaite/` (des chutes à répétition, n'importe où dans la salle avec `--partout`, puis un donjon entier avec `--essai=parcours`) et `scenes/outils/essai_conseils/` (il suit chaque conseil à la lettre et vérifie que le héros n'est plus touché).
 
 ### Les animations du héros
 
