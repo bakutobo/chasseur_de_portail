@@ -9,6 +9,8 @@ extends "res://scenes/outils/controle_vertombre/controle_vertombre.gd"
 ## `--partie=delivree` (avec `--delivree`) : tout droit sous l'arche ;
 ## `--partie=visite` : quelques secondes dans chaque lieu, bien plus court à
 ## calculer sans carte graphique. `--plans=0,2` n'en filme que certains.
+## La même visite avec `--mesure`, sans `--write-movie`, donne les images par
+## seconde de chaque lieu (en fenêtre, avec `--resolution 1920x1080`).
 
 ## La part du virage que la caméra rattrape à chaque image de physique.
 const DOUCEUR_DE_LA_CAMERA: float = 0.045
@@ -36,6 +38,12 @@ const VISITE_DELIVREE: Array[Array] = [
 	[Vector3(-7.5, 0.1, 31.4), Vector3(-24, 0, 38), 4.5],       # le vieux quartier
 	[Vector3(-8, 2.2, -54), DEVANT_LA_RONCIERE, 4.0],         # la Roncière, éteinte
 ]
+
+var _temps: Array[float] = []   # La durée de chaque image, en ms.
+
+
+func _process(delta: float) -> void:
+	_temps.append(delta * 1000.0)
 
 
 func _controler() -> void:
@@ -75,6 +83,11 @@ func _visiter() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--plans="):
 			voulus = argument.trim_prefix("--plans=")
+	var est_une_mesure: bool = "--mesure" in OS.get_cmdline_user_args()
+	if est_une_mesure:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		await _patienter(180)
 	var carte: RID = get_viewport().find_world_3d().navigation_map
 	for i: int in plans.size():
 		if voulus != "" and not str(i) in voulus.split(","):
@@ -86,6 +99,7 @@ func _visiter() -> void:
 		_heros.set("_angle_horizontal", atan2(-vers.x, -vers.z))
 		await _patienter(10)
 		print("[film] plan %d a l'image %d, heros en %s" % [i, Engine.get_frames_drawn(), _heros.global_position.snappedf(0.1)])
+		_temps.clear()
 		var etape: int = 1
 		for image: int in int(float(plan[2]) * Engine.physics_ticks_per_second):
 			while etape < chemin.size() - 1 and _a_plat(chemin[etape] - _heros.global_position).length() < 0.8:
@@ -97,8 +111,19 @@ func _visiter() -> void:
 				_avancer(false)
 			await get_tree().physics_frame
 		_avancer(false)
+		if est_une_mesure:
+			_dire_la_mesure(i)
 		print("[film] plan %d : arrive en %s" % [i, _heros.global_position.snappedf(0.1)])
 	print("[film] fin a l'image ", Engine.get_frames_drawn())
+
+
+func _dire_la_mesure(plan: int) -> void:
+	var somme: float = 0.0
+	for t: float in _temps:
+		somme += t
+	_temps.sort()
+	print("[mesure] plan %d : %.0f images par seconde, 1 image sur 100 depasse %.1f ms, la plus lente %.1f ms" % [
+			plan, _temps.size() * 1000.0 / somme, _temps[int(_temps.size() * 0.99)], _temps[-1]])
 
 
 func _a_plat(v: Vector3) -> Vector3:
