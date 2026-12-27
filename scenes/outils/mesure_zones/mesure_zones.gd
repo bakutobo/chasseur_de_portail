@@ -1,7 +1,7 @@
 extends Node
 ## MesureZones : mesure ce que coûte chaque zone du vrai jeu, image par image.
 ##
-## Pour chaque zone (ville, château, donjon, arène) :
+## Pour chaque zone (les villes, les donjons, l'arène) :
 ##   1. le temps des images (moyenne, pire, nombre d'images de plus de 20 ms),
 ##      le temps de la carte graphique (GPU) et du processeur (CPU) ;
 ##   2. le même, caméra tournée vers les quatre côtés ;
@@ -21,6 +21,10 @@ const ZONES: Dictionary = {
 	"chateau": "res://scenes/zones/chateau/chateau.tscn",
 	"donjon": "res://scenes/zones/donjon_ville/donjon_ville.tscn",
 	"arene": "res://scenes/zones/arene_test/arene_test.tscn",
+	"brumefer": "res://scenes/zones/brumefer/brumefer.tscn",
+	"mine": "res://scenes/zones/mine/mine.tscn",
+	"vertombre": "res://scenes/zones/vertombre/vertombre.tscn",
+	"ronciere": "res://scenes/zones/ronciere/ronciere.tscn",
 }
 const ATTENTE_ZONE: float = 5.0
 const DUREE_BASE: float = 6.0
