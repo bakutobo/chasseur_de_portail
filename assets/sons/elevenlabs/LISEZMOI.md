@@ -34,8 +34,6 @@ Les 4 sons du bras fatigué (`bouclier_fatigue_1` et `_2`, un choc sourd ; `bouc
 et `_2`, la garde qui s'ouvre) datent du 25 décembre 2026.
 Les 7 sons du Fruit de Ronce (`ronce_*`) datent du 25 décembre 2026 ; `ronce_branche`,
 `ronce_foret` et `ronce_etreinte` mélangent deux à cinq prises (terre, bois, feuilles).
-Les 4 sons du bras fatigué (`bouclier_fatigue_1` et `_2`, un choc sourd ; `bouclier_cede_1`
-et `_2`, la garde qui s'ouvre) datent du 25 décembre 2026.
 Les 9 sons de la Roncière (`souche_eveil_*`, `semeur_lance_*`, `ronces_jaillissent_*`,
 `jardinier_rugit_*`, `jardinier_boit`) datent du 25 décembre 2026, un par un.
 

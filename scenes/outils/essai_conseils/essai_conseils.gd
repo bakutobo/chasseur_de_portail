@@ -56,7 +56,7 @@ const CAS: Array[Array] = [
 	["Semeur/ronces", "semeur/semeur", 8.0, "sort_des_cercles", [0]],
 	["Jardinier/grande_fauche", "jardinier/jardinier", 4.0, "bouclier", [1, 2]],
 	["Jardinier/abattre", "jardinier/jardinier", 4.5, "cote", [1, 2]],
-	["Jardinier/moisson", "jardinier/jardinier", 4.0, "bouclier", [2]],
+	["Jardinier/moisson", "jardinier/jardinier", 4.0, "bouclier_puis_roulade", [2]],
 	["Jardinier/semer", "jardinier/jardinier", 9.0, "cote", [1]],
 	["Jardinier/semer", "jardinier/jardinier", 9.0, "sort_des_cercles", [1, 2]],
 ]
@@ -67,6 +67,7 @@ var _echecs: int = 0
 var _blessures: Array[StringName] = []
 var _parades: int = 0
 var _reaction: float = 0.0
+var _depuis_le_coup_droit: float = 0.0
 var _appuyees: Array[StringName] = []
 
 
@@ -218,6 +219,18 @@ func _agir(action: String, ennemi: Node3D, depuis: float) -> void:
 			_marcher(Vector3.ZERO if est_dans_le_dos else tour.normalized())
 		"bouclier":
 			_tenir(&"contrer", true)
+		"bouclier_puis_roulade":
+			# Le bras ne tient pas le coup droit après les trois fauches : dès que
+			# le joueur le voit venir, il baisse le bouclier et roule de côté.
+			var geste: AnimationPlayer = ennemi.get("_animation")
+			if geste.current_animation_position < Jardinier.ABATTRE_DEBUT:
+				_depuis_le_coup_droit = 0.0
+			else:
+				_depuis_le_coup_droit += get_physics_process_delta_time()
+			var le_voit: bool = _depuis_le_coup_droit > _reaction
+			_tenir(&"contrer", not le_voit)
+			_marcher(cote if le_voit and _depuis_le_coup_droit < _reaction + 0.7 else Vector3.ZERO)
+			_tenir(&"esquiver", _depuis_le_coup_droit > _reaction + 0.05 and _depuis_le_coup_droit < _reaction + 0.15)
 		"se_retourne":
 			# Le boss a disparu 0,35 s, puis il est derrière : on lui fait face, bouclier levé.
 			var est_revenu: bool = depuis > 0.35

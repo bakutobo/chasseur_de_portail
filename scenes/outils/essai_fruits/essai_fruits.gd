@@ -5,9 +5,9 @@ extends Node
 ##   1. salle de test : chaque pouvoir des Fruits de Braise et du Serment, sur
 ##      un rôdeur, un Colosse et le boss ; le changement de fruit et la mort du
 ##      héros pendant un pouvoir ; les deux anciens fruits ; Givre et Ronce ;
-##   2. le coffre du château, ouvert six fois : la Braise d'abord (pas mangée),
-##      puis les quatre autres, puis seulement l'or ; jamais le Givre, que seul
-##      le coffre de la mine donne ;
+##   2. le coffre du château, ouvert cinq fois : la Braise d'abord (pas mangée),
+##      puis les trois autres, puis seulement l'or ; jamais le Givre ni la Ronce,
+##      que seuls les coffres de la mine et de la Roncière donnent ;
 ##   3. les autels de la ville : vides, puis remplis, et le changement de fruit.
 ##
 ## Chaque vérification écrit « [essai] ok » ou « [essai] RATÉ ». Des images de
@@ -577,7 +577,8 @@ func _essayer_le_coffre_et_les_autels() -> void:
 	_verifier("aucun fruit en ville au début", _fruits_dans(autels).is_empty())
 	await _photo_des_autels(autels, "autels_vides")
 	var trouves: Array[String] = []
-	for victoire: int in range(1, 7):
+	# Le château donne quatre fruits ; le Givre et la Ronce ont leur propre donjon.
+	for victoire: int in range(1, 6):
 		await _aller(CHATEAU)
 		_heros.teleporter(Vector3(-2.6, 0.2, -153.3), Vector3(-0.35, 0, -1))
 		Partie.zone_actuelle.get("_entree_du_boss").emit_signal(&"boss_vaincu")
@@ -602,7 +603,7 @@ func _essayer_le_coffre_et_les_autels() -> void:
 			await _photo_du_coffre(coffre, "coffre_b%d" % victoire)
 		var sortis: Array[Fruit] = _fruits_dans(coffre)
 		_verifier("victoire %d : l'or est donné" % victoire, Partie.or_ == or_avant + 100)
-		if victoire == 6:
+		if victoire == 5:
 			_verifier("tous trouvés : plus de fruit, seulement l'or", sortis.is_empty())
 			break
 		if sortis.size() != 1:
@@ -630,8 +631,10 @@ func _essayer_le_coffre_et_les_autels() -> void:
 	await _aller(VILLE)
 	autels = Partie.zone_actuelle.get_node("AutelsDesFruits") as AutelsDesFruits
 	var tous: Array[Fruit] = _fruits_dans(autels)
-	_verifier("cinq autels remplis, le château n'a pas donné le Givre", tous.size() == 5 and not Partie.fruits_trouves.has("givre"))
-	await _essayer_le_coffre_de_la_mine()
+	_verifier("quatre autels remplis, le château n'a donné ni le Givre ni la Ronce", tous.size() == 4
+			and not Partie.fruits_trouves.has("givre") and not Partie.fruits_trouves.has("ronce"))
+	await _essayer_le_coffre_d_un_donjon("la mine", EntreeDuContremaitre.FRUIT_DE_LA_MINE)
+	await _essayer_le_coffre_d_un_donjon("la Roncière", EntreeDuJardinier.FRUIT_DE_LA_RONCIERE)
 	await _aller(VILLE)
 	autels = Partie.zone_actuelle.get_node("AutelsDesFruits") as AutelsDesFruits
 	tous = _fruits_dans(autels)
@@ -651,21 +654,21 @@ func _essayer_le_coffre_et_les_autels() -> void:
 				_heros.pouvoirs().fruit == fruit.pouvoir and revenu)
 
 
-# Le coffre du Contremaître donne le Givre, une seule fois.
-func _essayer_le_coffre_de_la_mine() -> void:
+# Le coffre d'un donjon qui a son propre fruit le donne, une seule fois.
+func _essayer_le_coffre_d_un_donjon(donjon: String, nom: String) -> void:
 	for fois: int in [1, 2]:
 		var coffre := Coffre.new()
-		coffre.fruit_du_donjon = EntreeDuContremaitre.FRUIT_DE_LA_MINE
+		coffre.fruit_du_donjon = nom
 		Partie.zone_actuelle.add_child(coffre)
 		coffre.global_position = _heros.global_position + Vector3(0, 0, -6)
 		coffre.ouvrir()
-		_verifier("coffre de la mine : le Givre est retenu dès l'ouverture", Partie.fruits_trouves.count("givre") == 1)
+		_verifier("coffre de %s : son fruit est retenu dès l'ouverture" % donjon, Partie.fruits_trouves.count(nom) == 1)
 		await _attendre(1.6)
 		if fois == 1:
-			await _photo_du_coffre(coffre, "coffre_de_la_mine")
+			await _photo_du_coffre(coffre, "coffre_du_" + nom)
 		var sortis: Array[Fruit] = _fruits_dans(coffre)
 		if fois == 1:
-			_verifier("le Fruit de Givre sort du coffre", sortis.size() == 1 and sortis[0].pouvoir == "givre")
+			_verifier("le bon fruit sort du coffre", sortis.size() == 1 and sortis[0].pouvoir == nom, nom)
 		else:
 			_verifier("la deuxième fois, seulement l'or", sortis.is_empty())
 		coffre.queue_free()

@@ -41,7 +41,7 @@ const COUPS: Dictionary = {
 	&"Jardinier/abattre": ["La faux plantée du Jardinier",
 		"Elle tombe tout droit : un pas de côté, et sa lame reste coincée dans le sol."],
 	&"Jardinier/moisson": ["La moisson du Jardinier",
-		"Trois fauches puis un coup droit : garder le bouclier levé jusqu'au bout."],
+		"Le bouclier arrête les trois fauches, puis une roulade de côté : le coup droit ferait céder le bras."],
 	&"Jardinier/semer": ["Les ronces du Jardinier",
 		"Elles sortent dans les cercles rouges : se glisser entre deux cercles."],
 	# Les créatures du Néant.

@@ -447,7 +447,7 @@ Le Givre ne gèle pas les grosses bêtes ni les boss (`est_lourde()`, `Boss`), l
 - **Un donjon, un fruit** : la règle voulue par Patron (24 décembre 2026). Un donjon qui a le sien le nomme sur son coffre (`Coffre.fruit_du_donjon`) et l'ajoute à `Partie.FRUITS_DES_AUTRES_DONJONS`, pour que le château ne le donne pas.
 - **Le coffre du Contremaître** (mine de Brumefer) : le Fruit de Givre, la première fois.
 - **Le coffre du Jardinier** (la Roncière) : le Fruit de Ronce, la première fois.
-- **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand ses cinq fruits sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
+- **Le coffre du château** : à chaque victoire, en plus de l'or, un fruit pas encore trouvé en sort. Le premier est toujours celui de Braise (`Partie.PREMIER_FRUIT`), les suivants sont tirés au hasard. Quand ses quatre fruits sont trouvés, il n'y a plus que l'or. `[G]` pour le manger.
 - **La ville d'accueil** : un fruit sorti du coffre compte comme trouvé, même pas mangé. Il attend sur son autel ; l'autel d'un fruit pas trouvé, ou de celui que le héros porte, est vide.
 - La liste est dans `Partie.fruits_trouves`. Elle est dans la sauvegarde.
 - **Tester** : `scenes/outils/essai_fruits/` vérifie tout (cinq parties, voir le haut du script) ; `scenes/outils/essai_salle_test/` (F6) ouvre la salle de test pour essayer tous les fruits à la main ; `scenes/outils/film_fruits/` filme.
@@ -857,7 +857,8 @@ de 32 mètres.
   - le **Semeur** reste loin et sème des `RonceSemee` : un cercle rouge, puis un
     buisson qui pique tant qu'il reste. Elles sèchent quand il meurt.
 - **Le Jardinier** (`scenes/ennemis/jardinier/`) est un `Boss`. Cinq attaques : grande
-  fauche, abattre (sa lame reste plantée), moisson (en rage), semer, boire. Quand il
+  fauche, abattre (sa lame reste plantée), moisson (en rage : le bras tient
+  les trois fauches, pas le coup droit, il faut rouler), semer, boire. Quand il
   boit, quatre `RacineNourriciere` sortent autour du jardin : il se soigne, et rien ne
   le sonne, sauf en trancher une. Une racine tranchée ne revient pas.
 - **`EntreeDuJardinier`** fait la petite scène, ferme la corniche, puis, à la victoire,
