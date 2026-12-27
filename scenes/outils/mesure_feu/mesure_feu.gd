@@ -41,7 +41,10 @@ func _ready() -> void:
 	await _attendre(3.0)
 	await _plan("calme", &"", 2.0)
 	if fruit != "braise":
-		await (_mesurer_la_ronce() if fruit == "ronce" else _mesurer_le_givre())
+		if fruit == "ronce":
+			await _mesurer_la_ronce()
+		else:
+			await _mesurer_le_givre()
 		get_tree().quit()
 		return
 	for tour: int in 3:
