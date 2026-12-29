@@ -3,10 +3,12 @@ extends Resource
 ## Fiche d'un footballeur (fictif). Notes de 1 a 99.
 
 @export var id: int = 0
+@export var source_id: int = -1            ## selection : id du joueur de club d origine
 @export var first_name: String = ""
 @export var last_name: String = ""
 @export var number: int = 0
 @export var age: int = 24
+@export var archetype: String = ""          ## style de jeu, voir data/README.md
 @export var nation: String = ""            ## code de nation fictive ou libre, voir Db
 @export var pos: MT.Pos = MT.Pos.CM         ## poste prefere
 @export var alt_pos: Array[int] = []        ## autres postes (MT.Pos)

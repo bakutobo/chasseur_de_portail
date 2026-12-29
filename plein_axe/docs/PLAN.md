@@ -33,7 +33,9 @@ Jeu de football 3D original (clubs, joueurs, stades, maillots, musique et interf
 |---|---|---|---|---|---|
 | 0 | Plan, contrats, assemblage, enregistrement | `core/`, `docs/`, `match/` | Opus | élevée | Tout en dépend |
 | 1 | Moteur : ballon, déplacements, frappes, duels | `sim/` | Opus | élevée | C'est la sensation du jeu |
-| 1 | Joueurs 3D et gestes de foot | `assets/players/`, `tools/blender_players/` | Opus | élevée | Le plus visible, le plus délicat |
+| 1 | Joueurs 3D : corps, visage, tenue | `assets/players/`, `tools/blender_players/` | Opus | élevée | Très visible |
+| 1 | Animations de foot (biomécanique, IK, contrôles automatiques) | `assets/players/anims/`, `tools/blender_anims/` | Opus | très élevée | Ce qui se voit le plus |
+| 2 | Animations des gardiens, célébrations, chutes, arbitre | `assets/players/anims/` | Opus | élevée | Réutilise l'outil du premier animateur |
 | 1 | Stades, pelouse, public, météo | `stadium/`, `assets/stadium/` | Sonnet | élevée | Beaucoup de travail, technique connue |
 | 1 | Clubs, joueurs, notes | `data/` | Sonnet | moyenne | Génération encadrée |
 | 1 | Sons, foule, musiques | `audio/` | Sonnet | moyenne | Synthèse, mesurable |

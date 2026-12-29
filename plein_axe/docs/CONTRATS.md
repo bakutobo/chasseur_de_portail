@@ -83,7 +83,7 @@ Ordre dans `step` : 1. `HumanControl.apply(state, pads)` ; 2. `AiDirector.think(
 ## Joueurs 3D (`assets/players/`)
 
 - `player.glb` : un footballeur, squelette aux noms d'os Quaternius UAL1 (`DEF-hips`, `DEF-thigh.L`…), regard du modèle vers **+Z** en repos, 1,80 m, origine entre les pieds. Matériaux séparés nommés : `skin`, `shirt`, `shorts`, `socks`, `boots`, `gloves`, `eyes`, `hair`. Maillages séparés pour les coiffures `Hair_00`…, barbes `Beard_00`…, gants `Gloves`, manches longues `Sleeves`. UV du maillot décrits dans `assets/players/README.md` (zone avant, dos pour numéro et nom, manches).
-- `player_anims.glb` (ou `.res` AnimationLibrary) : tous les gestes de `MT.Move`, nommés comme listés dans `assets/players/README.md`, avec le temps de contact de chacun (`assets/players/anims.json` : `{ "nom": { "length", "contact", "loop", "speed" } }`).
+- `anims/player_anims.glb` (gestes de champ) et `anims/special_anims.glb` (gardien, célébrations, chutes, arbitre) : tous les gestes de `MT.Move`, nommés comme listés dans `assets/players/README.md`, avec le temps de contact de chacun (`assets/players/anims/anims.json` et `special_anims.json` : `{ "nom": { "length", "contact", "loop", "speed" } }`).
 - `view/kit_painter.gd` fabrique la texture du maillot (motif, couleurs, numéro, nom).
 
 ## Données

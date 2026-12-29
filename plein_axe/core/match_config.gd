@@ -4,8 +4,8 @@ extends Resource
 
 @export var home: TeamData
 @export var away: TeamData
-@export var home_kit: String = "home"       ## home, away
-@export var away_kit: String = "away"
+@export var home_kit: String = "kit_home"  ## propriete de TeamData, choisie par Db.kits_for
+@export var away_kit: String = "kit_away"
 @export var stadium_id: String = "arena"
 @export var time_of_day: MT.TimeOfDay = MT.TimeOfDay.DAY
 @export var weather: MT.Weather = MT.Weather.CLEAR

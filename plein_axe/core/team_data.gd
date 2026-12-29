@@ -3,6 +3,7 @@ extends Resource
 ## Club ou selection (fictifs).
 
 @export var id: int = 0
+@export var rival_id: int = -1
 @export var name: String = ""
 @export var short_name: String = ""         ## 3 lettres
 @export var city: String = ""
