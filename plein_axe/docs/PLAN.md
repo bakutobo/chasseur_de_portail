@@ -50,6 +50,8 @@ Jeu de football 3D original (clubs, joueurs, stades, maillots, musique et interf
 | 3 | Fluidité | partout | Sonnet | élevée | Mesurer puis réduire |
 | 4 | Relecture finale et corrections | partout | Opus | élevée | Dernier filtre |
 
+Les exigences et leurs preuves sont dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
+
 ## Critères de réussite
 
 1. Un match complet se joue de l'entrée au résultat, sans erreur dans la console.

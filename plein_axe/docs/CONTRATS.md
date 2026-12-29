@@ -127,3 +127,10 @@ func footstep(pos: Vector3, speed: float) -> void
 ## Interface
 
 Tous les écrans vont dans `ui/`, pilotables au clavier, à la souris et à la manette. `ui/boot.tscn` → `ui/main_menu.tscn`. Thème commun `ui/theme/`.
+
+## Modules indépendants (chacun dans son dossier)
+
+- `commentary/commentator.gd` (RefCounted) : `setup(config: MatchConfig)`, `on_event(ev: Dictionary, state: MatchState) -> Dictionary` qui rend `{}` ou `{ text: String, priority: int, duration: float, key: String }`. Texte écrit seulement ; `key` identifie la phrase pour une voix éventuelle plus tard. Ne touche ni aux nœuds ni au son.
+- `trophies/` et `assets/trophies/` : `trophies/trophy.gd` avec `static func make(trophy_id: String, c1: Color, c2: Color) -> Node3D` (0,3 à 0,7 m de haut, origine au pied). Identifiants : `val1, val2, kel1, sol1, cup, continental, nations`.
+- `training/` : ateliers d'entraînement (après la première version jouable).
+- `cinematics/` : entrée des équipes, remise de la coupe (après les animations et les trophées).
