@@ -9,6 +9,7 @@ const MENU_SCENE := "res://ui/main_menu.tscn"
 var pending: MatchConfig            ## lu par match.tscn a son demarrage
 var last_result: MatchResult
 var return_scene: String = MENU_SCENE  ## ecran ou revenir apres le match
+var mode: RefCounted                 ## competition ou carriere en cours (competitions/README.md)
 
 
 ## Lance un match ; a la fin, revient sur `back` (l'ecran relit last_result s'il en a besoin).
