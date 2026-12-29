@@ -79,7 +79,7 @@ func _run() -> void:
 			_check(v >= 1 and v <= 99, "note hors bornes")
 		_check(p.potential >= db.overall(p) - 1 and p.value > 0 and p.wage > 0, "potentiel/valeur " + p.full_name())
 		_check(p.height_cm >= 160 and p.height_cm <= 205, "taille")
-		if not p.has_meta("source_id"):
+		if p.source_id < 0:
 			_check(not club_names.has(p.full_name()), "homonymes : " + p.full_name())
 			club_names[p.full_name()] = true
 

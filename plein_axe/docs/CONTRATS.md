@@ -71,6 +71,10 @@ Ordre dans `step` : 1. `HumanControl.apply(state, pads)` ; 2. `AiDirector.think(
 
 `data` par type : `PASS {kind, to, dist}` ; `SHOT {xg, on_target, dist, speed, header}` ; `GOAL {scorer, assist, own_goal, penalty, minute}` (team = équipe qui marque) ; `SAVE {held, hard}` ; `FOUL {victim, severity 0..1, free_kick_dist}` ; `YELLOW/RED {second}` ; `SUBSTITUTION {out, in}` (PlayerData) ; `BALL_KICK {power 0..1, kind}` ; `BALL_BOUNCE {speed}` ; `POST {speed}` ; `WHISTLE {kind: "short","long","end"}` ; `ADDED_TIME {minutes}` ; `SHOOTOUT_KICK {scored}` ; `OFFSIDE {line_x}` ; `PERIOD_START {period}`.
 
+Champ `team` : `SAVE` = équipe du gardien ; `YELLOW`, `RED`, `FOUL`, `OFFSIDE` = équipe fautive ; `CORNER`, `THROW_IN`, `GOAL_KICK`, `FREE_KICK`, `PENALTY_AWARDED` = équipe qui joue le ballon ; `GOAL` = équipe qui marque. Équipe 0 = équipe locale.
+
+`TACKLE_MISSED` avec `data.contact = true` porte `{victim, severity 0..1, from_behind, ball_played}` : c'est la matière première de l'arbitre pour les fautes.
+
 ## Affichage
 
 - `match/match.tscn` + `match/match.gd` : lit `Game.pending`, crée `MatchSim`, avance dans `_physics_process`, garde les deux dernières photos et un tampon de 12 s pour les ralentis ; en `_process`, demande à l'affichage de dessiner l'interpolation. À la fin : `Game.finish_match(sim.result())`.
